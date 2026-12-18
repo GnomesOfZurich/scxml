@@ -1,0 +1,154 @@
+{
+  "id": "delay-name-with-dot-collides",
+  "claim": "A delay name containing '.' can give the same event type as another node's delay: 'a' on id 'b.c' and 'a.b' on id 'c' are both xstate.after.a.b.c.",
+  "verdict": "CONFIRMED",
+  "observed": "Node b.c with delay 'a' (10 ms) and node c with delay 'a.b' (20 ms) share the event type xstate.after.a.b.c: at 10 ms both one and two run, and at 20 ms both run again.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "states": {
+                "b": {
+                  "initial": "c",
+                  "states": {
+                    "c": {
+                      "id": "b.c",
+                      "after": {
+                        "a": {
+                          "actions": "one"
+                        }
+                      }
+                    }
+                  }
+                },
+                "k": {
+                  "initial": "c2",
+                  "states": {
+                    "c2": {
+                      "id": "c",
+                      "after": {
+                        "a.b": {
+                          "actions": "two"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 10
+          },
+          {
+            "advance": 10
+          }
+        ],
+        "delays": {
+          "a": 10,
+          "a.b": 20
+        }
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": {
+              "$all": [
+                {
+                  "$has": "one"
+                },
+                {
+                  "$has": "two"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "b.c",
+              "c",
+              "m",
+              "m.P",
+              "m.P.b",
+              "m.P.k"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "b": "c",
+                "k": "c2"
+              }
+            },
+            "valueText": "{\"P\":{\"b\":\"c\",\"k\":\"c2\"}}"
+          },
+          {
+            "actions": [
+              "one",
+              "two"
+            ],
+            "guards": [],
+            "nodes": [
+              "b.c",
+              "c",
+              "m",
+              "m.P",
+              "m.P.b",
+              "m.P.k"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 10
+            },
+            "value": {
+              "P": {
+                "b": "c",
+                "k": "c2"
+              }
+            },
+            "valueText": "{\"P\":{\"b\":\"c\",\"k\":\"c2\"}}"
+          },
+          {
+            "actions": [
+              "one",
+              "two"
+            ],
+            "guards": [],
+            "nodes": [
+              "b.c",
+              "c",
+              "m",
+              "m.P",
+              "m.P.b",
+              "m.P.k"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 10
+            },
+            "value": {
+              "P": {
+                "b": "c",
+                "k": "c2"
+              }
+            },
+            "valueText": "{\"P\":{\"b\":\"c\",\"k\":\"c2\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

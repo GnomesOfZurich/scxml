@@ -1,14 +1,13 @@
 name: pages
 
+# Builds the demo page from main and deploys it to GitHub Pages. The build
+# job reads the repository; only the deploy job may write to Pages.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
@@ -17,35 +16,63 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Install wasm-pack
-        uses: taiki-e/install-action@v2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          tool: wasm-pack
+          persist-credentials: false
 
-      - name: Add wasm target
-        run: rustup target add wasm32-unknown-unknown
+      - name: Install the toolchain rust-toolchain.toml names (with wasm32)
+        run: rustup toolchain install
+
+      # The page is built with the tools the release uses: exact versions,
+      # the wasm-bindgen CLI at the version Cargo.lock locks, and nothing
+      # downloaded by wasm-pack (the build fails if its download cache is not
+      # empty afterwards).
+      - name: Install wasm-pack and the wasm-bindgen CLI
+        run: cargo install --locked wasm-pack@0.15.1 wasm-bindgen-cli@0.2.130
+
+      - name: The wasm-bindgen CLI is the version Cargo.lock locks
+        run: |
+          set -eu
+          want=$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/^version = "|"$/, ""); print; exit }' Cargo.lock)
+          have=$(wasm-bindgen --version)
+          if [ -z "$want" ] || [ "$have" != "wasm-bindgen $want" ]; then
+            echo "::error::refused: Cargo.lock locks wasm-bindgen '${want}' and the installed CLI is '${have}'; install wasm-bindgen-cli@${want} here"
+            exit 1
+          fi
+          echo "OK: $have"
 
       - name: Build demo bundle
-        run: ./scripts/build-wasm-package.sh --scope gnomes --sync-demo
+        env:
+          WASM_PACK_CACHE: ${{ runner.temp }}/wasm-pack-cache
+        run: |
+          set -eu
+          ./scripts/build-wasm-package.sh --scope gnomes --sync-demo
+          downloaded=$(find "$WASM_PACK_CACHE" -type f 2> /dev/null | head -n 5)
+          if [ -n "$downloaded" ]; then
+            echo "::error::refused: wasm-pack downloaded a tool during the build: ${downloaded}"
+            exit 1
+          fi
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: demo
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
-
+    timeout-minutes: 10
+    permissions:
+      pages: write      # deploy the uploaded artifact
+      id-token: write   # the OIDC token deploy-pages presents to Pages
+    environment:
+      name: github-pages
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

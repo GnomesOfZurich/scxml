@@ -1,0 +1,310 @@
+{
+  "id": "target-dot-relative",
+  "claim": "A target '.b' is relative to the source S: from a non-root S the key of S plus '.b' is resolved from S's parent; on the root '.b' resolves from the root; deeper paths such as '.x.y' work; '.' alone names S; a key of S containing '.' makes the joined path split wrongly.",
+  "verdict": "CONFIRMED",
+  "observed": "'.a2' from a enters m.a.a2; '.b' on the root enters m.b; '.x.y' enters m.a.x.y; '.' from a runs only the transition's action t (a self transition without reenter); from the key 'p.q', '.s' throws at createMachine: \"Child state 'p' does not exist on 'm'\".",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "initial": "a1",
+              "on": {
+                "GO": ".a2"
+              },
+              "states": {
+                "a1": {},
+                "a2": {}
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.a",
+              "m.a.a2"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a",
+              "m.a.a1"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "a": "a1"
+            },
+            "valueText": "{\"a\":\"a1\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a",
+              "m.a.a2"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "a": "a2"
+            },
+            "valueText": "{\"a\":\"a2\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "on": {
+            "GO": ".b"
+          },
+          "states": {
+            "a": {},
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.b"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "initial": "x",
+              "on": {
+                "GO": ".x.y"
+              },
+              "states": {
+                "x": {
+                  "initial": "z",
+                  "states": {
+                    "z": {},
+                    "y": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.a",
+              "m.a.x",
+              "m.a.x.y"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a",
+              "m.a.x",
+              "m.a.x.z"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "a": {
+                "x": "z"
+              }
+            },
+            "valueText": "{\"a\":{\"x\":\"z\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a",
+              "m.a.x",
+              "m.a.x.y"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "a": {
+                "x": "y"
+              }
+            },
+            "valueText": "{\"a\":{\"x\":\"y\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": "enA",
+              "exit": "exA",
+              "on": {
+                "GO": {
+                  "target": ".",
+                  "actions": "t"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "actions": [
+              "t"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p.q",
+          "states": {
+            "p.q": {
+              "initial": "r",
+              "on": {
+                "GO": ".s"
+              },
+              "states": {
+                "r": {},
+                "s": {}
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine"
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Invalid transition definition for state node 'm.p.q':\nChild state 'p' does not exist on 'm'"
+      }
+    }
+  ]
+}

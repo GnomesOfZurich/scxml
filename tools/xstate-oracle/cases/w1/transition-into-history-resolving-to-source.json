@@ -1,0 +1,323 @@
+{
+  "id": "transition-into-history-resolving-to-source",
+  "claim": "A transition from a into a shallow history whose default is a, without reenter, runs a's entry and not its exit; with reenter: true it exits and re-enters a; from region x of parallel p into a deep history of p's parent whose default is [#x, #y], p's exit does not run but its entry does.",
+  "verdict": "CONFIRMED",
+  "observed": "r from a into h runs entered only; with reenter: true it runs left then entered; go from x into the deep history runs enter_p only, with no exit_p.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "id": "q",
+              "initial": "a",
+              "states": {
+                "a": {
+                  "id": "a",
+                  "entry": "entered",
+                  "exit": "left",
+                  "on": {
+                    "r.*": "#h"
+                  }
+                },
+                "b": {
+                  "id": "b",
+                  "on": {
+                    "s.*": "#a"
+                  }
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history",
+                  "history": "shallow",
+                  "target": "#a"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "r"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "entered"
+            ],
+            "nodes": [
+              "a",
+              "m",
+              "q"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "entered"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "q": "a"
+            },
+            "valueText": "{\"q\":\"a\"}"
+          },
+          {
+            "actions": [
+              "entered"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "q"
+            ],
+            "status": "active",
+            "step": "r",
+            "value": {
+              "q": "a"
+            },
+            "valueText": "{\"q\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "id": "q",
+              "initial": "a",
+              "states": {
+                "a": {
+                  "id": "a",
+                  "entry": "entered",
+                  "exit": "left",
+                  "on": {
+                    "r.*": {
+                      "target": "#h",
+                      "reenter": true
+                    }
+                  }
+                },
+                "b": {
+                  "id": "b"
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history",
+                  "history": "shallow",
+                  "target": "#a"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "r"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "left",
+              "entered"
+            ],
+            "nodes": [
+              "a",
+              "m",
+              "q"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "entered"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "q": "a"
+            },
+            "valueText": "{\"q\":\"a\"}"
+          },
+          {
+            "actions": [
+              "left",
+              "entered"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "q"
+            ],
+            "status": "active",
+            "step": "r",
+            "value": {
+              "q": "a"
+            },
+            "valueText": "{\"q\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "id": "q",
+              "initial": "p",
+              "states": {
+                "p": {
+                  "id": "p",
+                  "type": "parallel",
+                  "entry": "enter_p",
+                  "exit": "exit_p",
+                  "states": {
+                    "r1": {
+                      "id": "r1",
+                      "initial": "x",
+                      "states": {
+                        "x": {
+                          "id": "x",
+                          "on": {
+                            "go.*": "#h"
+                          }
+                        }
+                      }
+                    },
+                    "r2": {
+                      "id": "r2",
+                      "initial": "y",
+                      "states": {
+                        "y": {
+                          "id": "y"
+                        }
+                      }
+                    }
+                  }
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history",
+                  "history": "deep",
+                  "target": [
+                    "#x",
+                    "#y"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "enter_p"
+            ],
+            "nodes": [
+              "m",
+              "p",
+              "q",
+              "r1",
+              "r2",
+              "x",
+              "y"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enter_p"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "p",
+              "q",
+              "r1",
+              "r2",
+              "x",
+              "y"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "q": {
+                "p": {
+                  "r1": "x",
+                  "r2": "y"
+                }
+              }
+            },
+            "valueText": "{\"q\":{\"p\":{\"r1\":\"x\",\"r2\":\"y\"}}}"
+          },
+          {
+            "actions": [
+              "enter_p"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "p",
+              "q",
+              "r1",
+              "r2",
+              "x",
+              "y"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "q": {
+                "p": {
+                  "r1": "x",
+                  "r2": "y"
+                }
+              }
+            },
+            "valueText": "{\"q\":{\"p\":{\"r1\":\"x\",\"r2\":\"y\"}}}"
+          }
+        ]
+      }
+    }
+  ]
+}

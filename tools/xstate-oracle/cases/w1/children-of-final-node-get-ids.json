@@ -1,0 +1,164 @@
+{
+  "id": "children-of-final-node-get-ids",
+  "claim": "The children of a final node (or of a history node) are built and registered by id, the later registration of a duplicate id wins, so #x names the child c of final f, and GO enters f and c and ends the machine.",
+  "verdict": "CONFIRMED",
+  "observed": "GO to #x enters f and its child c (id x), and the machine is done; under a history node with states, #x enters h.c and runs enC, not b.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "#x"
+              }
+            },
+            "b": {
+              "id": "x"
+            },
+            "f": {
+              "type": "final",
+              "states": {
+                "c": {
+                  "id": "x"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "done",
+            "nodes": [
+              "m",
+              "m.f",
+              "x"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.f",
+              "x"
+            ],
+            "status": "done",
+            "step": "GO",
+            "value": "f",
+            "valueText": "\"f\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "GO": "#x"
+                  }
+                },
+                "b": {
+                  "id": "x",
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "states": {
+                    "c": {
+                      "id": "x",
+                      "entry": "enC"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "enC"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [
+              "enC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.h",
+              "x"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": {
+                "h": {
+                  "c": {}
+                }
+              }
+            },
+            "valueText": "{\"p\":{\"h\":{\"c\":{}}}}"
+          }
+        ]
+      }
+    }
+  ]
+}

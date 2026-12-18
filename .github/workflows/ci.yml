@@ -1,200 +1,1006 @@
 name: CI
 
+# What runs here is what a contributor runs before a pull request. Every
+# cargo job calls a script under scripts/gates/ (the feature matrix, the
+# minimum Rust, the docs.rs build, the semver check) or scripts/ci/, so the
+# required checks and a local run are the same steps:
+#
+#   scripts/gates/matrix.sh <results-file> [step ... | @group ...]
+#
+# Branches: every change lands on release/next by pull request; main holds
+# releases only and changes by the release pull request; a fix to a released
+# line goes to release/X.Y.x. Every job runs on a pull request into any of
+# them, and on a push to a release line alone: a push to release/next or
+# main is the head of a pull request whose run already checked it, and a
+# second run of the same commit only takes runners from the first. The
+# release workflow calls this one on
+# the tag's commit (`ref`), and every job that checks it out first asserts
+# that the checkout is that commit. The weekly schedule also runs the
+# dependency jobs: the newest versions the manifest admits, and the lowest.
+#
+# Compilers: every job builds on the stable channel rust-toolchain.toml
+# names, and each results file names the rustc and cargo it ran on. msrv
+# checks the library on its minimum Rust (rust-version in Cargo.toml) and
+# must pass. beta runs the lints and the rustdoc build on the beta channel
+# and may fail (continue-on-error): it is an early warning of lints that the
+# next stable brings, not a required check. The docs.rs build and the fuzz
+# build use the nightly scripts/gates/nightly-toolchain names. The semver
+# check runs on the exact release scripts/gates/semver-toolchain names, one
+# the pinned cargo-semver-checks reads.
+#
+# Every action is pinned to a commit and every tool to a version, every
+# cargo call passes --locked, no job holds a secret, and the workflow grants
+# nothing at its top: each job asks for what it needs. No job restores a
+# cache: the release runs this workflow on the tag's commit as its own
+# check, and a cache that a pull request's run wrote must not change what
+# that check builds and runs, so every job builds from the sources and the
+# lockfile. scripts/ci/check-workflows.sh checks all of that.
 on:
   push:
-    branches: [main, develop]
+    branches: ['release/*.x']
   pull_request:
-    branches: [main, develop]
+    branches: [main, release/next, 'release/*.x']
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      wall_clock:
+        description: Run the benchmarks for their wall-clock figures (slow).
+        required: false
+        type: boolean
+        default: false
   workflow_call:
+    inputs:
+      ref:
+        description: The commit every job checks out (the release passes its tag's commit).
+        required: true
+        type: string
+
+permissions: {}
+
+# A newer push to a branch or a pull request cancels the run it supersedes.
+# A run for a tag (the release's call) is never cancelled.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
-  RUST_BACKTRACE: 1
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: 1
 
 jobs:
-  fmt:
-    name: Format
+  checks:
+    name: Repository checks
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          components: rustfmt
-      - run: cargo fmt --all -- --check
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Workflows pin actions and tools and grant the least
+        run: |
+          bash scripts/ci/check-workflows.sh
+          bash scripts/ci/check-workflows.sh --self-test
+      - name: No unsafe code in the library or the bindings
+        run: |
+          bash scripts/ci/check-unsafe.sh
+          bash scripts/ci/check-unsafe.sh --self-test
+      - name: No lint suppression in the sources, manifests, cargo configuration or scripts beyond the listed one
+        run: |
+          bash scripts/ci/check-allows.sh
+          bash scripts/ci/check-allows.sh --self-test
+      - name: No test carries a W3C test number
+        run: |
+          bash scripts/ci/check-test-labels.sh
+          bash scripts/ci/check-test-labels.sh --self-test
+      - name: Every feature gates code or enables a dependency, and every target names its features
+        run: bash scripts/gates/check-features.sh
+      - name: The release agreement check, on its own table
+        run: bash scripts/ci/check-release-agreement.sh --self-test
+      - name: The publish steps of release.yml, on their own table
+        run: bash scripts/ci/release-publish-tests.sh
+      - name: The level check, on its own table
+        run: bash scripts/ci/check-level.sh --self-test "$RUNNER_TEMP/level"
+      - name: The coverage script, on its own table
+        run: bash scripts/ci/coverage.sh --self-test
+      - name: The cooldown check, on its own table
+        run: bash scripts/ci/check-cooldown.sh --self-test
+      - name: fuzz/Cargo.lock keeps the root lockfile's versions
+        run: |
+          bash scripts/ci/check-fuzz-lock.sh
+          bash scripts/ci/check-fuzz-lock.sh --self-test
+      - name: The matrix, semver and toolchain-pin scripts, on their own tables
+        run: |
+          bash scripts/gates/matrix.sh --self-test
+          bash scripts/gates/semver.sh --self-test
+          bash scripts/gates/check-toolchain-pin.sh --self-test
+      - name: The documents
+        run: |
+          bash scripts/ci/check-docs.sh
+          bash scripts/ci/check-docs.sh --self-test
+      - name: The demo page
+        run: |
+          bash scripts/ci/check-demo.sh
+          bash scripts/ci/check-demo.sh --self-test
+      # The ShellCheck scripts/ci/install-shellcheck.sh pins, ahead of the
+      # runner image's own on the path, over every tracked shell script: no
+      # error or warning (the notes below that level flag the single-quoted
+      # test strings the tables mean literally).
+      - name: Install the ShellCheck scripts/ci/install-shellcheck.sh pins
+        run: |
+          bash scripts/ci/install-shellcheck.sh "$RUNNER_TEMP/shellcheck"
+          echo "$RUNNER_TEMP/shellcheck" >> "$GITHUB_PATH"
+      - name: Every tracked shell script passes shellcheck
+        run: |
+          shellcheck --version
+          git ls-files -z -- '*.sh' | xargs -0 shellcheck --severity=warning
+      - name: release/next holds every commit of main
+        if: github.event_name == 'pull_request' && github.base_ref == 'release/next'
+        run: |
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
+          bash scripts/ci/check-level.sh --main origin/main --next HEAD
 
-  clippy:
-    name: Clippy
+  lint:
+    name: Format and clippy
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          components: clippy
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy --all-features --all-targets -- -D warnings
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      - name: Format, clippy for the default build, all features, each feature alone and wasm32
+        run: bash scripts/gates/matrix.sh "$RUNNER_TEMP/lint.results" @lint
 
-  test:
-    name: Test (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Run all tests
-        run: cargo test --all-features --all-targets
-      - name: Run doc-tests
-        run: cargo test --all-features --doc
-
-  bench:
-    name: Benchmark (${{ matrix.os }})
+  # The tests run in parts, each on a runner of its own, so that the
+  # longest part, not the sum of every feature set, sets the time:
+  # scripts/gates/matrix.sh names the parts (@tests/<part>; --list prints
+  # them). Every feature set runs on Linux, all features on macOS and
+  # Windows, and each target of each feature set runs once on each system.
+  # The jobs named "Tests (<system>)" are the required checks: each waits
+  # for its parts and fails unless every part ran and passed, so a part that
+  # failed, was cancelled or did not run fails it. The Linux one also reads
+  # the logs of every part for the required tests. scripts/ci/check-workflows.sh
+  # checks that the rows of each system run each of its steps once.
+  test-parts-ubuntu:
+    name: Tests (ubuntu-latest, ${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            label: linux-x64
-          - os: macos-latest
-            label: macos-arm64
-          - os: windows-latest
-            label: windows-x64
-    runs-on: ${{ matrix.os }}
+          - part: proptest
+            gates: '@tests/proptest'
+          - part: generated
+            gates: '@tests/generated'
+          - part: rest
+            gates: '@tests/rest'
+          - part: arbitrary-precision
+            gates: '@tests/arbitrary-precision'
+          - part: feature-sets
+            gates: '@tests/feature-sets'
     steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-
-      - name: Run benchmarks
-        run: cargo bench --bench statechart 2>&1 | tee bench-output.txt
-
-      - name: Upload benchmark results
-        uses: actions/upload-artifact@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: bench-${{ matrix.label }}
-          path: bench-output.txt
-
-  bench-summary:
-    name: Benchmark Summary
-    needs: bench
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download all benchmark results
-        uses: actions/download-artifact@v5
-        with:
-          pattern: bench-*
-          merge-multiple: false
-
-      - name: Print results
-        shell: bash
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
         run: |
-          echo "## Benchmark Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          for dir in bench-*; do
-            label="${dir#bench-}"
-            echo "### ${label}" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-            cat "${dir}/bench-output.txt" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-          done
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      - name: Tests and doc-tests
+        env:
+          GATES: ${{ matrix.gates }}
+        # GATES is split into step, group and part names on purpose.
+        run: bash scripts/gates/matrix.sh "$RUNNER_TEMP/test.results" $GATES
+      # The aggregate job below reads the logs of every part. A re-run of a
+      # part replaces the logs its earlier attempt kept.
+      - name: Keep the logs of the part
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-logs-ubuntu-latest-${{ matrix.part }}
+          path: ${{ runner.temp }}/test-logs/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+  test-ubuntu:
+    name: Tests (ubuntu-latest)
+    needs: test-parts-ubuntu
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Every part ran and passed
+        env:
+          RESULT: ${{ needs.test-parts-ubuntu.result }}
+        run: |
+          set -eu
+          if [ "$RESULT" != success ]; then
+            echo "::error::refused: the parts of the ubuntu-latest tests ended '${RESULT}', not success"
+            exit 1
+          fi
+          echo "OK: every part of the ubuntu-latest tests ran and passed"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Gather the logs of every part
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: test-logs-ubuntu-latest-*
+          path: ${{ runner.temp }}/test-logs
+          merge-multiple: true
+      # The matrix keeps each step's log beside its results file; every test
+      # scripts/ci/required-tests.txt names must have run and passed in the
+      # log of its step, or in the logs of that step's parts.
+      - name: Every required test ran and passed
+        run: |
+          bash scripts/ci/require-tests.sh --self-test
+          bash scripts/ci/require-tests.sh --logs "$RUNNER_TEMP/test-logs" --list scripts/ci/required-tests.txt
+
+  test-parts-macos:
+    name: Tests (macos-latest, ${{ matrix.part }})
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: proptest
+            gates: '@tests/proptest'
+          - part: generated
+            gates: '@tests/generated'
+          - part: rest
+            gates: '@tests/rest test-wasm-crate-xstate'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      - name: Tests and doc-tests
+        env:
+          GATES: ${{ matrix.gates }}
+        # GATES is split into step, group and part names on purpose.
+        run: bash scripts/gates/matrix.sh "$RUNNER_TEMP/test.results" $GATES
+
+  test-macos:
+    name: Tests (macos-latest)
+    needs: test-parts-macos
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - name: Every part ran and passed
+        env:
+          RESULT: ${{ needs.test-parts-macos.result }}
+        run: |
+          set -eu
+          if [ "$RESULT" != success ]; then
+            echo "::error::refused: the parts of the macos-latest tests ended '${RESULT}', not success"
+            exit 1
+          fi
+          echo "OK: every part of the macos-latest tests ran and passed"
+
+  test-parts-windows:
+    name: Tests (windows-latest, ${{ matrix.part }})
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: proptest
+            gates: '@tests/proptest'
+          - part: generated
+            gates: '@tests/generated'
+          - part: rest
+            gates: '@tests/rest test-wasm-crate-xstate'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      - name: Tests and doc-tests
+        env:
+          GATES: ${{ matrix.gates }}
+        # GATES is split into step, group and part names on purpose.
+        run: bash scripts/gates/matrix.sh "$RUNNER_TEMP/test.results" $GATES
+
+  test-windows:
+    name: Tests (windows-latest)
+    needs: test-parts-windows
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - name: Every part ran and passed
+        env:
+          RESULT: ${{ needs.test-parts-windows.result }}
+        run: |
+          set -eu
+          if [ "$RESULT" != success ]; then
+            echo "::error::refused: the parts of the windows-latest tests ended '${RESULT}', not success"
+            exit 1
+          fi
+          echo "OK: every part of the windows-latest tests ran and passed"
+
+  # The Lean model of the interpretation algorithm in lean/, on the release
+  # lean/lean-toolchain names, installed from its archive checked against
+  # the SHA-256 scripts/ci/install-lean.sh pins. lake build --wfail checks
+  # the proofs and the examples, fails on any warning (a sorry anywhere
+  # among them) and on a constant of the model or the oracle that depends on
+  # an axiom past the three standard ones, and builds the model as an
+  # executable; tests/lean_oracle.rs then replays
+  # every case stored under tests/lean_oracle/regressions/ and compares the
+  # interpreter and the validator with the model on the cases of a fixed
+  # seed. Like every job here it restores no cache: the model builds from
+  # its sources.
+  lean:
+    name: Lean model
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      - name: Install the Lean release lean/lean-toolchain names
+        run: |
+          bash scripts/ci/install-lean.sh "$RUNNER_TEMP/lean"
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+      - name: Build the model and check its proofs, then compare the interpreter and the validator with it
+        env:
+          SCXML_LEAN_ORACLE_SEED: '0'
+          SCXML_LEAN_ORACLE_CASES: '500'
+        run: bash scripts/gates/matrix.sh "$RUNNER_TEMP/lean.results" lean-build lean-oracle
+      # The oracle test is ignored by default: a rename or a filter would
+      # leave the step above running no test and passing.
+      - name: The oracle test ran and passed
+        run: bash scripts/ci/require-tests.sh --logs "$RUNNER_TEMP/lean-logs" --list scripts/ci/required-tests-lean.txt
+
+  docs:
+    name: Rustdoc and the docs.rs build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install the toolchain rust-toolchain.toml names and the nightly the docs.rs build uses
+        run: |
+          rustup toolchain install
+          rustup toolchain install "$(cat scripts/gates/nightly-toolchain)" --profile minimal
+      - name: Rustdoc with warnings denied for every feature set, and the docs.rs build
+        run: bash scripts/gates/matrix.sh "$RUNNER_TEMP/docs.results" @docs
+
+  msrv:
+    name: Minimum Rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install 1.88.0 and the generated code's floor, 1.85.0, beside the toolchain rust-toolchain.toml names
+        run: |
+          rustup toolchain install
+          rustup toolchain install 1.88.0 --profile minimal
+          rustup toolchain install 1.85.0 --profile minimal
+      # The first step of the group fails unless `cargo +1.88.0 -V` prints
+      # 1.88; the others check the library for the default build, all
+      # features, no default features and each feature alone, and every
+      # target (tests, benches, examples) with all features, in a target
+      # folder of their own. The last, codegen-floor, compiles the code
+      # generator's goldens with rustc 1.85.0, the oldest Rust a generated
+      # module supports (GENERATED_CODE_MIN_RUST in src/codegen/mod.rs).
+      - name: cargo +1.88.0 check for every feature set, and the goldens at the generated code's floor
+        run: bash scripts/gates/matrix.sh "$RUNNER_TEMP/msrv.results" @msrv
+
+  # The next stable, ahead of its release: a lint it adds, or a change to
+  # rustfmt or rustdoc, shows here first. The job may fail without failing
+  # the run.
+  beta:
+    name: Lints on beta (allowed to fail)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      # The channel in this checkout's rust-toolchain.toml becomes beta, with
+      # the same components and targets, so the matrix and its toolchain step
+      # run on beta as they run on stable elsewhere.
+      - name: Install beta in place of stable
+        run: |
+          set -eu
+          sed -i -E 's/^channel *= *"stable"$/channel = "beta"/' rust-toolchain.toml
+          grep -qx 'channel = "beta"' rust-toolchain.toml
+          rustup toolchain install
+      - name: Format, clippy and rustdoc on beta
+        run: bash scripts/gates/matrix.sh "$RUNNER_TEMP/beta.results" @lint rustdoc-all-features
+
+  bench:
+    name: Benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      # Every group once, as a test: this lists the groups (resolve among
+      # them) and fails on a bench that panics. The test job already
+      # compiles every bench target.
+      - name: Every benchmark once
+        run: bash scripts/gates/matrix.sh "$RUNNER_TEMP/bench.results" bench-smoke
+      - name: Wall-clock figures (manual runs only)
+        if: github.event_name == 'workflow_dispatch' && inputs.wall_clock
+        run: bash scripts/gates/matrix.sh "$RUNNER_TEMP/bench.results" bench-wall-clock
 
   coverage:
     name: Coverage
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
-      contents: write
+      contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          components: llvm-tools-preview
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo install cargo-llvm-cov
-      - name: Generate coverage
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
         run: |
-          cargo llvm-cov --all-features --summary-only 2>&1 | tee coverage-summary.txt
-          cargo llvm-cov --all-features --html --output-dir coverage-html
-      - name: Extract coverage percentage
-        id: cov
-        run: |
-          # Extract the TOTAL line coverage percentage (10th field = Lines Cover)
-          pct=$(grep TOTAL coverage-summary.txt | awk '{print $10}' | tr -d '%')
-          echo "pct=${pct}" >> $GITHUB_OUTPUT
-          echo "Coverage: ${pct}%"
-      - name: Print summary
-        run: |
-          echo "## Coverage: ${{ steps.cov.outputs.pct }}%" >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          cat coverage-summary.txt >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-      - name: Upload coverage report
-        uses: actions/upload-artifact@v5
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      # Instrumented tests, measured with the llvm-tools of the stable
+      # toolchain (no further tool to install).
+      - name: Measure, and fail under the threshold
+        run: bash scripts/ci/coverage.sh "$RUNNER_TEMP/coverage"
+      # The report, kept with the run; this job writes nothing elsewhere.
+      # coverage-badge.yml measures again on a push to main and writes the
+      # badge from its own figure.
+      - name: Upload the report and the figure
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-report
-          path: coverage-html/
-      - name: Update coverage badge
-        if: github.ref == 'refs/heads/main'
-        run: |
-          pct=${{ steps.cov.outputs.pct }}
-          if [ $(echo "$pct >= 80" | bc) -eq 1 ]; then color="brightgreen";
-          elif [ $(echo "$pct >= 60" | bc) -eq 1 ]; then color="yellow";
-          else color="red"; fi
-          ./scripts/generate-badge.sh coverage "${pct}%" "$color" .github/badges/coverage.svg
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote set-url origin https://x-access-token:${{ secrets.GHA_CONTENT_PUSH }}@github.com/${{ github.repository }}.git
-          git add .github/badges/coverage.svg
-          git diff --cached --quiet || (git commit -m "ci: update coverage badge to ${pct}%" && git push)
+          name: coverage
+          path: ${{ runner.temp }}/coverage/
+          if-no-files-found: error
+          retention-days: 14
 
-  docs:
-    name: Docs
+  wasm:
+    name: WASM package and its tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Check docs build without warnings
-        run: RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps
-
-  wasm-package:
-    name: WASM Package
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Install wasm-pack
-        run: cargo install wasm-pack
-      - name: Add wasm32 target
-        run: rustup target add wasm32-unknown-unknown
-      - name: Rebuild package and demo copy
-        run: ./scripts/build-wasm-package.sh --scope gnomes --sync-demo
-
-  msrv:
-    name: MSRV (1.87)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@1.87.0
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo check
-
-  audit:
-    name: Security Audit
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-      - run: cargo install cargo-audit cargo-deny@0.18.3 --locked cargo-cyclonedx
-      - run: cargo audit --deny warnings
-      - run: cargo deny check licenses sources
-      - name: Generate SBOM (CycloneDX)
-        run: cargo cyclonedx --all --format json
-      - uses: actions/upload-artifact@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: sbom
-          path: "*.cdx.json"
-          retention-days: 90
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install the toolchain rust-toolchain.toml names (with wasm32)
+        run: rustup toolchain install
+      # The tools that write and test the package are installed here at
+      # exact versions, the wasm-bindgen CLI at the version Cargo.lock locks,
+      # and wasm-pack is kept from downloading anything: the job fails if its
+      # download cache is not empty afterwards.
+      - name: Install wasm-pack and the wasm-bindgen CLI
+        run: cargo install --locked wasm-pack@0.15.1 wasm-bindgen-cli@0.2.130
+      - name: The wasm-bindgen CLI is the version Cargo.lock locks
+        run: |
+          set -eu
+          want=$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/^version = "|"$/, ""); print; exit }' Cargo.lock)
+          have=$(wasm-bindgen --version)
+          if [ -z "$want" ] || [ "$have" != "wasm-bindgen $want" ]; then
+            echo "::error::refused: Cargo.lock locks wasm-bindgen '${want}' and the installed CLI is '${have}'; install wasm-bindgen-cli@${want} here"
+            exit 1
+          fi
+          echo "OK: $have"
+      # Before the build: the build script's own table (the bindgen check,
+      # with a stub CLI) and its command lines with stub tools.
+      - name: The wasm package build script, on its own table and with stub tools
+        run: |
+          bash scripts/build-wasm-package.sh --self-test
+          bash scripts/ci/check-build-wasm-package.sh
+      - name: Build the package and the demo copy, and test the exported functions under Node.js
+        env:
+          WASM_PACK_CACHE: ${{ runner.temp }}/wasm-pack-cache
+        run: |
+          set -eu
+          ./scripts/build-wasm-package.sh --scope gnomes --sync-demo
+          wasm-pack test --node --mode no-install wasm --locked
+          wasm-pack test --node --mode no-install wasm --features xstate --locked
+          downloaded=$(find "$WASM_PACK_CACHE" -type f 2> /dev/null | head -n 5)
+          if [ -n "$downloaded" ]; then
+            echo "::error::refused: wasm-pack downloaded a tool: ${downloaded}"
+            exit 1
+          fi
+      # rustc's optimised wasm32 builds can miscompile a function that
+      # returns a pair of values (rust-lang/rust#127318): no function of the
+      # package's WebAssembly but an export returns more than one value.
+      - name: No internal function of the package's WebAssembly returns more than one value
+        run: |
+          set -eu
+          node scripts/ci/check-wasm-multivalue.mjs --self-test
+          node scripts/ci/check-wasm-multivalue.mjs pkg/*.wasm demo/pkg/*.wasm
+
+  # The release's package job, run on every change so that its first run
+  # is not the tag's: the crate is packaged, the npm package is built with
+  # the XState bridge and wasm-opt, built a second time and compared byte
+  # for byte, checked for multi-value functions, and the SBOMs are made from
+  # the locked tree. Then the files the release downloads into the checkout
+  # (attested/, release-files/) are put there, and the crate must still
+  # package. Nothing is uploaded, signed or published.
+  release-package:
+    name: The release's package build, without publishing
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install the toolchain rust-toolchain.toml names (with wasm32)
+        run: rustup toolchain install
+      - name: Install wasm-pack, the wasm-bindgen CLI and cargo-cyclonedx
+        run: cargo install --locked wasm-pack@0.15.1 wasm-bindgen-cli@0.2.130 cargo-cyclonedx@0.5.10
+      - name: The wasm-bindgen CLI is the version Cargo.lock locks
+        run: |
+          set -eu
+          want=$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/^version = "|"$/, ""); print; exit }' Cargo.lock)
+          have=$(wasm-bindgen --version)
+          if [ -z "$want" ] || [ "$have" != "wasm-bindgen $want" ]; then
+            echo "::error::refused: Cargo.lock locks wasm-bindgen '${want}' and the installed CLI is '${have}'; install wasm-bindgen-cli@${want} here"
+            exit 1
+          fi
+          echo "OK: $have"
+      - name: Package the crate
+        run: |
+          set -eu
+          cargo package --locked -p scxml
+          mkdir -p "$RUNNER_TEMP/files"
+          cp target/package/*.crate "$RUNNER_TEMP/files/"
+      # The same binaryen release and digest as release.yml's package job.
+      - name: Fetch and check wasm-opt from binaryen
+        run: |
+          set -eu
+          binaryen_version=version_130
+          binaryen_sha256=0a18362361ad05465118cd8eeb72edaeec89de6894bc283576ef4e07aa3babcc
+          tarball="binaryen-${binaryen_version}-x86_64-linux.tar.gz"
+          if ! curl --silent --show-error --fail --location --max-time 120 --retry 2 \
+               --output "$RUNNER_TEMP/$tarball" \
+               --url "https://github.com/WebAssembly/binaryen/releases/download/${binaryen_version}/${tarball}"; then
+            echo "::error::refused: binaryen ${binaryen_version} could not be fetched; nothing was built."
+            exit 1
+          fi
+          got=$(sha256sum -- "$RUNNER_TEMP/$tarball")
+          if [ "${got%% *}" != "$binaryen_sha256" ]; then
+            echo "::error::refused: the binaryen ${binaryen_version} tarball is not the one whose SHA-256 this workflow names; nothing was built."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/binaryen"
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/binaryen" "binaryen-${binaryen_version}/bin/wasm-opt"
+          rm -f "$RUNNER_TEMP/$tarball"
+          echo "WASM_OPT=$RUNNER_TEMP/binaryen/binaryen-${binaryen_version}/bin/wasm-opt" >> "$GITHUB_ENV"
+      - name: Build and pack the npm package, build it again, and compare
+        env:
+          WASM_PACK_CACHE: ${{ runner.temp }}/wasm-pack-cache
+        run: |
+          set -eu
+          ./scripts/build-wasm-package.sh --scope gnomes --with-xstate --wasm-opt "$WASM_OPT"
+          (cd pkg && npm pack --pack-destination "$RUNNER_TEMP/files")
+          mkdir -p "$RUNNER_TEMP/first"
+          cp pkg/*.wasm pkg/*.js "$RUNNER_TEMP/first/"
+          ./scripts/build-wasm-package.sh --scope gnomes --with-xstate --wasm-opt "$WASM_OPT"
+          for f in "$RUNNER_TEMP"/first/*; do
+            if ! cmp -- "$f" "pkg/$(basename -- "$f")"; then
+              echo "::error::refused: the second build wrote another $(basename -- "$f")"
+              exit 1
+            fi
+          done
+          downloaded=$(find "$WASM_PACK_CACHE" -type f 2> /dev/null | head -n 5)
+          if [ -n "$downloaded" ]; then
+            echo "::error::refused: wasm-pack downloaded a tool during the build: ${downloaded}"
+            exit 1
+          fi
+      - name: No internal function of the optimised WebAssembly returns more than one value
+        run: |
+          set -eu
+          node scripts/ci/check-wasm-multivalue.mjs --self-test
+          node scripts/ci/check-wasm-multivalue.mjs pkg/*.wasm
+      - name: Make the SBOMs from the same locked tree
+        run: |
+          set -eu
+          cargo fetch --locked
+          cp Cargo.lock "$RUNNER_TEMP/Cargo.lock.packaged"
+          cargo cyclonedx --all --format json
+          cmp Cargo.lock "$RUNNER_TEMP/Cargo.lock.packaged"
+          set -- wasm/*.cdx.json
+          if [ "$#" -ne 1 ] || [ ! -f "$1" ] || [ ! -f scxml.cdx.json ]; then
+            echo "::error::refused: cargo-cyclonedx did not write one SBOM for each crate (scxml.cdx.json, wasm/*.cdx.json: $*)"
+            exit 1
+          fi
+          rm -f -- scxml.cdx.json "$1"
+      # publish-crate downloads the attested files into attested/ and
+      # packages the crate again; release.yml's package job writes
+      # release-files/. Cargo refuses to package with files in the tree
+      # that git does not ignore.
+      - name: The crate packages with the release's downloaded files in the checkout
+        run: |
+          set -eu
+          mkdir -p attested release-files
+          cp "$RUNNER_TEMP"/files/* attested/
+          cp "$RUNNER_TEMP"/files/* release-files/
+          cargo package --locked -p scxml --no-verify
+          rm -rf attested release-files
+
+  supply-chain:
+    name: Supply chain
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      - name: Install cargo-deny and cargo-machete
+        run: cargo install --locked cargo-deny@0.22.3 cargo-machete@0.10.1
+      # Advisories, bans, licenses and sources, as deny.toml's header says.
+      - name: cargo deny check
+        run: cargo deny --locked check
+      - name: The fuzz crate's lockfile agrees with the root's, and cargo deny passes on it
+        run: bash scripts/gates/check-fuzz-supply-chain.sh
+      # The unused-dependency lint of [lints.cargo] (cargo 1.100 and later)
+      # denies a declared normal or build dependency that no target uses and
+      # no other dependency pulls in; it never reads dev-dependencies, and it
+      # is silent in builds of the library alone. The probe proves it fires
+      # in the builds the gate relies on; cargo-machete covers what it does
+      # not, the dev-dependencies among them.
+      - name: The unused-dependency lint fires on a probe crate
+        run: bash scripts/gates/check-unused-lint.sh
+      - name: No unused dependency
+        run: cargo machete
+      # A locked version younger than seven days is refused unless a commit
+      # of the change names an advisory (.cargo/config.toml keeps the
+      # resolver to the same age).
+      - name: No lockfile entry younger than seven days
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          cargo fetch --locked
+          cargo fetch --locked --manifest-path fuzz/Cargo.toml
+          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          bash scripts/ci/check-cooldown.sh --base "origin/${BASE_REF}"
+
+  semver:
+    name: Semver against the last release
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # cargo-semver-checks reads the rustdoc JSON of the compiler it runs
+      # with, and a new stable may write a format the pinned version does
+      # not read yet. The check runs on the exact release
+      # scripts/gates/semver-toolchain names, one cargo-semver-checks 0.52.0
+      # reads; the two move together.
+      - name: Install the release scripts/gates/semver-toolchain names in place of stable
+        run: |
+          set -eu
+          release=$(cat scripts/gates/semver-toolchain)
+          if ! [[ "$release" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
+            echo "::error::refused: scripts/gates/semver-toolchain names '${release}', not one exact release (X.Y.Z)"
+            exit 1
+          fi
+          sed -i -E "s/^channel *= *\"stable\"$/channel = \"${release}\"/" rust-toolchain.toml
+          grep -qxF "channel = \"${release}\"" rust-toolchain.toml
+          rustup toolchain install
+          found=$(rustc --version)
+          if [[ "$found" != "rustc ${release} "* ]]; then
+            echo "::error::refused: the semver check would run on '${found}', not ${release}"
+            exit 1
+          fi
+          echo "OK: the semver check runs on ${found}."
+      - name: Install cargo-semver-checks
+        run: cargo install --locked cargo-semver-checks@0.52.0
+      # Every break against the last tag, run as a minor release, must have
+      # its row on the migration page and its changelog line. Status 77 (the
+      # check could not run) fails the job here.
+      - name: Every break against the last tag is documented
+        run: bash scripts/ci/check-breaks.sh --page MIGRATION.md --changelog CHANGELOG.md
+
+  workflow-lint:
+    name: Workflow linter
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      - name: Install zizmor
+        run: cargo install --locked zizmor@1.33.1
+      # Offline audits only: unpinned actions, excessive permissions,
+      # template injection, credentials left in a checkout.
+      - name: zizmor
+        run: zizmor --offline .github/workflows
+
+  fuzz-build:
+    name: Fuzz targets build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install the toolchain rust-toolchain.toml names and the nightly the fuzz build uses
+        run: |
+          rustup toolchain install
+          rustup toolchain install "$(cat scripts/gates/nightly-toolchain)" --profile minimal
+      - name: Build every fuzz target
+        run: bash scripts/gates/matrix.sh "$RUNNER_TEMP/fuzz.results" fuzz-build
+
+  dependencies-newest:
+    name: Tests on the newest dependencies
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      # The lockfile is moved to the newest versions the manifest admits
+      # (and the cooldown in .cargo/config.toml allows); the tests then run
+      # locked to it.
+      - name: cargo update
+        run: cargo update
+      - name: Tests with all features and with each feature alone
+        run: bash scripts/gates/matrix.sh "$RUNNER_TEMP/newest.results" @tests
+
+  dependencies-lowest:
+    name: Build on the lowest declared versions
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain rust-toolchain.toml names and the nightly scripts/gates/nightly-toolchain names
+        run: |
+          rustup toolchain install
+          rustup toolchain install "$(cat scripts/gates/nightly-toolchain)" --profile minimal
+      # Direct dependencies at the lower bounds the manifest declares, their
+      # own dependencies as the resolver picks them.
+      - name: cargo update to the direct minimal versions
+        run: cargo +"$(cat scripts/gates/nightly-toolchain)" update -Z direct-minimal-versions
+      - name: Tests with all features and with no default features
+        run: bash scripts/gates/matrix.sh "$RUNNER_TEMP/lowest.results" test-all-features test-no-default test-wasm-crate-xstate

@@ -1,0 +1,245 @@
+{
+  "id": "target-naming-no-node",
+  "claim": "A transition target naming no node throws at createMachine for on, always, after and onDone (\"Invalid transition definition for state node '<S.id>':\\nChild state 'x' does not exist on '<P.id>'\"); an unknown initial key is found only at start (status error); a history default naming no node fails only when the history is entered with nothing recorded.",
+  "verdict": "CONFIRMED",
+  "observed": "An unknown target throws at createMachine under on, always, after and onDone, each with \"Invalid transition definition for state node 'm.a':\\nChild state 'x' does not exist on 'm'\". An unknown initial key passes createMachine and gives status error on entry (\"Initial state node \\\"zz\\\" not found on parent state node #m.b\"). An unknown history default passes createMachine and gives status error when the history is entered (\"Child state 'nowhere' does not exist on 'm.p'\").",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "x"
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "Invalid transition definition for state node 'm.a':\nChild state 'x' does not exist on 'm'"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Invalid transition definition for state node 'm.a':\nChild state 'x' does not exist on 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "always": {
+                "target": "x",
+                "guard": "no"
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [],
+        "guards": {
+          "no": false
+        }
+      },
+      "expect": {
+        "at": "createMachine"
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Invalid transition definition for state node 'm.a':\nChild state 'x' does not exist on 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "100": "x"
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine"
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Invalid transition definition for state node 'm.a':\nChild state 'x' does not exist on 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "initial": "f",
+              "states": {
+                "f": {
+                  "type": "final"
+                }
+              },
+              "onDone": "x"
+            },
+            "b": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine"
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Invalid transition definition for state node 'm.a':\nChild state 'x' does not exist on 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "b"
+              }
+            },
+            "b": {
+              "initial": "zz",
+              "states": {
+                "c": {}
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Initial state node \"zz\" not found on parent state node #m.b",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "p.h"
+              }
+            },
+            "p": {
+              "initial": "c",
+              "states": {
+                "c": {},
+                "h": {
+                  "type": "history",
+                  "target": "nowhere"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Child state 'nowhere' does not exist on 'm.p'",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

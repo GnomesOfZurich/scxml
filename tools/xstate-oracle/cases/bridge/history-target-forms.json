@@ -1,0 +1,2308 @@
+{
+  "id": "history-target-forms",
+  "claim": "A history node whose target key is absent, the empty string or an array holding the empty string enters its parent's initial state when no record exists; a target that is null, an array holding null, false, 0 or an object puts the machine in the error status when the history is entered without a record; an empty array makes the transition into the history one without a target; with a record every form restores it.",
+  "verdict": "CONFIRMED",
+  "observed": "Without a record, GO into the history enters p and a for the absent key, '' and [''], and every region of a parallel parent for the absent key and ''. For null, [null], false, 0 and {} the status becomes error and the machine stays in x; for [] nothing is exited or entered. After p.b was active, GO restores b for every form.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": {
+              "p": "a"
+            },
+            "actions": [
+              "enP",
+              "enA"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "3": {
+            "status": "active",
+            "value": {
+              "p": "b"
+            },
+            "actions": [
+              "enP",
+              "enB"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": ""
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": {
+              "p": "a"
+            },
+            "actions": [
+              "enP",
+              "enA"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": ""
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "3": {
+            "status": "active",
+            "value": {
+              "p": "b"
+            },
+            "actions": [
+              "enP",
+              "enB"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": [
+                    ""
+                  ]
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": {
+              "p": "a"
+            },
+            "actions": [
+              "enP",
+              "enA"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": [
+                    ""
+                  ]
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "3": {
+            "status": "active",
+            "value": {
+              "p": "b"
+            },
+            "actions": [
+              "enP",
+              "enB"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": null
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: Cannot read properties of null (reading 'type')",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": null
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "3": {
+            "status": "active",
+            "value": {
+              "p": "b"
+            },
+            "actions": [
+              "enP",
+              "enB"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": [
+                    null
+                  ]
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: Cannot read properties of null (reading 'type')",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": [
+                    null
+                  ]
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "3": {
+            "status": "active",
+            "value": {
+              "p": "b"
+            },
+            "actions": [
+              "enP",
+              "enB"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": false
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": false
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "3": {
+            "status": "active",
+            "value": {
+              "p": "b"
+            },
+            "actions": [
+              "enP",
+              "enB"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": 0
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": 0
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "3": {
+            "status": "active",
+            "value": {
+              "p": "b"
+            },
+            "actions": [
+              "enP",
+              "enB"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": {}
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": {}
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "3": {
+            "status": "active",
+            "value": {
+              "p": "b"
+            },
+            "actions": [
+              "enP",
+              "enB"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": []
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": []
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "3": {
+            "status": "active",
+            "value": {
+              "p": "b"
+            },
+            "actions": [
+              "enP",
+              "enB"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": "b"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "p": "b"
+            },
+            "actions": [
+              "enP",
+              "enB"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                },
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": "b"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h",
+                "IN": "p.b"
+              }
+            }
+          }
+        },
+        "events": [
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "3": {
+            "status": "active",
+            "value": {
+              "p": "b"
+            },
+            "actions": [
+              "enP",
+              "enB"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "r1": {
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "entry": "enA"
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "c",
+                  "states": {
+                    "c": {
+                      "entry": "enC"
+                    }
+                  }
+                },
+                "h": {
+                  "type": "history"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": {
+              "p": {
+                "r1": "a",
+                "r2": "c"
+              }
+            },
+            "actions": [
+              "enP",
+              "enA",
+              "enC"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enA",
+              "enC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.a",
+              "m.p.r2",
+              "m.p.r2.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": {
+                "r1": "a",
+                "r2": "c"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"a\",\"r2\":\"c\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "r1": {
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "entry": "enA"
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "c",
+                  "states": {
+                    "c": {
+                      "entry": "enC"
+                    }
+                  }
+                },
+                "h": {
+                  "type": "history",
+                  "target": ""
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": {
+              "p": {
+                "r1": "a",
+                "r2": "c"
+              }
+            },
+            "actions": [
+              "enP",
+              "enA",
+              "enC"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enA",
+              "enC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.a",
+              "m.p.r2",
+              "m.p.r2.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": {
+                "r1": "a",
+                "r2": "c"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"a\",\"r2\":\"c\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "entry": "enP",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "r1": {
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "entry": "enA"
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "c",
+                  "states": {
+                    "c": {
+                      "entry": "enC"
+                    }
+                  }
+                },
+                "h": {
+                  "type": "history",
+                  "target": null
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: Cannot read properties of null (reading 'type')",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    }
+  ]
+}

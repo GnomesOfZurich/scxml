@@ -1,0 +1,171 @@
+{
+  "id": "initial-object-form",
+  "claim": "initial may be an object {target, actions}; guard and reenter in it are ignored; its actions run only on default entry, after the node's entry actions and before its child is entered.",
+  "verdict": "CONFIRMED",
+  "observed": "Default entry of P runs enP, initP, enA, with the guard false and reenter true ignored. Entering P.b directly runs enP, enB: no initP.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "Z",
+          "states": {
+            "Z": {
+              "on": {
+                "GO": "P",
+                "DIRECT": "#m.P.b"
+              }
+            },
+            "P": {
+              "entry": "enP",
+              "initial": {
+                "target": "a",
+                "actions": "initP",
+                "guard": "no",
+                "reenter": true
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "no": false
+        }
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "enP",
+              "initP",
+              "enA"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Z"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "Z",
+            "valueText": "\"Z\""
+          },
+          {
+            "actions": [
+              "enP",
+              "initP",
+              "enA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.a"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "P": "a"
+            },
+            "valueText": "{\"P\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "Z",
+          "states": {
+            "Z": {
+              "on": {
+                "GO": "P",
+                "DIRECT": "#m.P.b"
+              }
+            },
+            "P": {
+              "entry": "enP",
+              "initial": {
+                "target": "a",
+                "actions": "initP"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {
+                  "entry": "enB"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "DIRECT"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "enP",
+              "enB"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Z"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "Z",
+            "valueText": "\"Z\""
+          },
+          {
+            "actions": [
+              "enP",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.b"
+            ],
+            "status": "active",
+            "step": "DIRECT",
+            "value": {
+              "P": "b"
+            },
+            "valueText": "{\"P\":\"b\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

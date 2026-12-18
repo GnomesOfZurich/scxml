@@ -1,0 +1,38 @@
+{
+  "id": "empty-on-key-throws",
+  "claim": "An on key \"\" makes createMachine throw: Null events (\"\") cannot be specified as a transition key.",
+  "verdict": "CONFIRMED",
+  "observed": "createMachine throws: Null events (\"\") cannot be specified as a transition key. Use `always: { ... }` instead.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "id": "a",
+              "on": {
+                "": "#b"
+              }
+            },
+            "b": {
+              "id": "b"
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "Null events (\"\") cannot be specified as a transition key"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Null events (\"\") cannot be specified as a transition key. Use `always: { ... }` instead."
+      }
+    }
+  ]
+}

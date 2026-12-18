@@ -1,0 +1,427 @@
+{
+  "id": "parallel-domain-and-extra-target",
+  "claim": "A transition between regions of a parallel state P has P as its domain: every region is exited and entered again but P is neither exited nor entered; adding '#P' as the last extra target makes the domain climb above P so P is exited and entered too, as SCXML does (inferred, and said to depend on target order).",
+  "verdict": "CONFIRMED",
+  "observed": "The transition r1.a to r2.y runs exX, exR2, exA, exR1, enR1, enA, enR2, enY: both regions exited and entered, P untouched. With targets [#m.P.r2.y, #m.P] it runs the same with exP and enP between the exits and entries, and ends in the right configuration. With the order reversed, [#m.P, #m.P.r2.y], it also runs exP and enP but enters r2's default x as well as y: m.P.r2.x and m.P.r2.y are both active. The construction works only with #P last.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "entry": "enP",
+              "exit": "exP",
+              "states": {
+                "r1": {
+                  "entry": "enR1",
+                  "exit": "exR1",
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "entry": "enA",
+                      "exit": "exA",
+                      "on": {
+                        "GO": {
+                          "target": "#m.P.r2.y"
+                        }
+                      }
+                    },
+                    "b": {}
+                  }
+                },
+                "r2": {
+                  "entry": "enR2",
+                  "exit": "exR2",
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "entry": "enX",
+                      "exit": "exX"
+                    },
+                    "y": {
+                      "entry": "enY"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.a",
+              "m.P.r2",
+              "m.P.r2.y"
+            ],
+            "actions": {
+              "$all": [
+                {
+                  "$has": "exA"
+                },
+                {
+                  "$has": "exR1"
+                },
+                {
+                  "$has": "enR1"
+                },
+                {
+                  "$has": "enA"
+                },
+                {
+                  "$has": "exX"
+                },
+                {
+                  "$has": "enY"
+                },
+                {
+                  "$not": {
+                    "$has": "exP"
+                  }
+                },
+                {
+                  "$not": {
+                    "$has": "enP"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enP",
+              "enR1",
+              "enA",
+              "enR2",
+              "enX"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.a",
+              "m.P.r2",
+              "m.P.r2.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": "a",
+                "r2": "x"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"a\",\"r2\":\"x\"}}"
+          },
+          {
+            "actions": [
+              "exX",
+              "exR2",
+              "exA",
+              "exR1",
+              "enR1",
+              "enA",
+              "enR2",
+              "enY"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.a",
+              "m.P.r2",
+              "m.P.r2.y"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "P": {
+                "r1": "a",
+                "r2": "y"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"a\",\"r2\":\"y\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "entry": "enP",
+              "exit": "exP",
+              "states": {
+                "r1": {
+                  "entry": "enR1",
+                  "exit": "exR1",
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "entry": "enA",
+                      "exit": "exA",
+                      "on": {
+                        "GO": {
+                          "target": [
+                            "#m.P.r2.y",
+                            "#m.P"
+                          ]
+                        }
+                      }
+                    },
+                    "b": {}
+                  }
+                },
+                "r2": {
+                  "entry": "enR2",
+                  "exit": "exR2",
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "entry": "enX",
+                      "exit": "exX"
+                    },
+                    "y": {
+                      "entry": "enY"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.a",
+              "m.P.r2",
+              "m.P.r2.y"
+            ],
+            "actions": {
+              "$all": [
+                {
+                  "$has": "exP"
+                },
+                {
+                  "$has": "enP"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enP",
+              "enR1",
+              "enA",
+              "enR2",
+              "enX"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.a",
+              "m.P.r2",
+              "m.P.r2.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": "a",
+                "r2": "x"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"a\",\"r2\":\"x\"}}"
+          },
+          {
+            "actions": [
+              "exX",
+              "exR2",
+              "exA",
+              "exR1",
+              "exP",
+              "enP",
+              "enR1",
+              "enA",
+              "enR2",
+              "enY"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.a",
+              "m.P.r2",
+              "m.P.r2.y"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "P": {
+                "r1": "a",
+                "r2": "y"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"a\",\"r2\":\"y\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "entry": "enP",
+              "exit": "exP",
+              "states": {
+                "r1": {
+                  "entry": "enR1",
+                  "exit": "exR1",
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "entry": "enA",
+                      "exit": "exA",
+                      "on": {
+                        "GO": {
+                          "target": [
+                            "#m.P",
+                            "#m.P.r2.y"
+                          ]
+                        }
+                      }
+                    },
+                    "b": {}
+                  }
+                },
+                "r2": {
+                  "entry": "enR2",
+                  "exit": "exR2",
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "entry": "enX",
+                      "exit": "exX"
+                    },
+                    "y": {
+                      "entry": "enY"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {},
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enP",
+              "enR1",
+              "enA",
+              "enR2",
+              "enX"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.a",
+              "m.P.r2",
+              "m.P.r2.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": "a",
+                "r2": "x"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"a\",\"r2\":\"x\"}}"
+          },
+          {
+            "actions": [
+              "exX",
+              "exR2",
+              "exA",
+              "exR1",
+              "exP",
+              "enP",
+              "enR1",
+              "enA",
+              "enR2",
+              "enX",
+              "enY"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.a",
+              "m.P.r2",
+              "m.P.r2.x",
+              "m.P.r2.y"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "P": {
+                "r1": "a",
+                "r2": "x"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"a\",\"r2\":\"x\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

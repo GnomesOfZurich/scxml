@@ -1,67 +1,341 @@
 [package]
 name = "scxml"
-version = "0.2.3"
+version = "0.3.0"
 edition = "2024"
-authors = ["Gnomes"]
 license = "MIT OR Apache-2.0"
-description = "W3C SCXML statechart library — parse, validate, export, and simulate Harel statecharts. Framework-agnostic, WASM-ready, rkyv zero-copy."
+description = "W3C SCXML statechart library: parse, validate, resolve, export, interpret and generate Rust code for Harel statecharts. Framework-agnostic, WASM-ready, rkyv zero-copy."
 readme = "README.md"
 repository = "https://github.com/GnomesOfZurich/scxml"
-homepage = "https://github.com/GnomesOfZurich/scxml"
 documentation = "https://docs.rs/scxml"
 keywords = ["scxml", "statechart", "state-machine", "workflow", "xstate"]
 categories = ["data-structures", "parser-implementations", "wasm", "visualization", "simulation"]
-rust-version = "1.87"
-exclude = ["demo/", "pkg/", "target/", ".github/", ".claude/"]
+rust-version = "1.88"
+exclude = ["demo/", "pkg/", "target/", ".github/", ".claude/", ".cargo/", "fuzz/", "tools/", "scripts/", "wasm/", "lean/"]
 
-[lib]
-# cdylib is required for wasm-pack WASM builds.
-# rlib is the standard Rust library target for native consumers.
-# Both are always declared — Cargo only builds the targets relevant to the
-# current build command (cdylib is ignored by `cargo test` and native `cargo build`).
-crate-type = ["cdylib", "rlib"]
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+# The workspace: this library, and the WebAssembly bindings in wasm/ (the
+# crate scxml-wasm, from which scripts/build-wasm-package.sh builds the npm
+# package; it is not published to crates.io). A cargo command run here
+# without -p builds the library only. fuzz/ is a workspace of its own, with
+# a lockfile of its own.
+[workspace]
+members = [".", "wasm"]
+exclude = ["fuzz"]
+
+# The unused-dependency lint (cargo 1.100 and later) fails a build for a
+# declared normal or build dependency that no target of the selected build
+# uses and that no other dependency of the build also pulls in (a crate that
+# is in the tree anyway is exempt). It never reads dev-dependencies. The
+# table is the workspace's: this library and the bindings in wasm/ take it
+# with `[lints] workspace = true` (without it the lint only warns, its
+# default level in cargo 1.100). It is silent in a build of a library target
+# alone (`cargo build --lib`, `cargo check --lib`) and reports in `cargo
+# clippy --all-targets` and `cargo check --all-targets`, and for this
+# library in the build `cargo package` verifies with;
+# scripts/gates/check-unused-lint.sh proves that on a probe crate in each
+# member. Cargo 1.88 runs no such lint: a build there warns that the key
+# `lints.cargo` is unused, and `cargo +1.88.0 metadata --locked` reads both
+# manifests and the lockfile without a warning. The
+# unused-dependency job of CI (cargo-machete) covers what the lint does not.
+[workspace.lints.cargo]
+unused_dependencies = "deny"
 
 [features]
-default = ["xml", "json", "validate", "export"]
-xml = ["dep:quick-xml"]
-json = ["dep:serde_json"]
+default = ["xml", "validate", "export"]
+xml = ["dep:quick-xml", "validate"]
+json = ["dep:serde_json", "validate"]
 validate = []
 export = []
-dot = ["export"]
-flatten = ["export"]
 rkyv = ["dep:rkyv", "compact_str/rkyv"]
-xstate = ["dep:serde_json"]
-wasm = ["dep:wasm-bindgen", "dep:js-sys", "xml", "json", "validate", "export"]
+xstate = ["dep:serde_json", "validate"]
+interpret = []
+codegen = []
 
 [dependencies]
 compact_str = { version = "0.10.0", features = ["serde"] }
-serde = { version = "1.0.229", features = ["derive"] }
-thiserror = "2.0.20"
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.21"
 
-# Optional — XML parsing
+# SHA-256 for `ResolvedChart::fingerprint`. sha2 0.11.0 declares rust-version
+# 1.85 and 0.11.1 declares 1.88, this crate's own, so either builds on
+# this crate's minimum Rust, whether or not a consumer's resolver reads
+# rust-version. Its default features are off: the fingerprint calls only
+# `Sha256::digest`, which returns a fixed-size array, so it needs neither
+# `alloc` (the boxed outputs of the dynamic digest trait) nor `oid` (the
+# algorithm's object identifier, which would bring const-oid). sha2 0.11
+# brings digest, block-buffer, crypto-common and hybrid-array (with typenum),
+# and on aarch64, x86 and x86_64 cpufeatures, which reads the CPU's features
+# through libc on aarch64 Linux, Android and Apple targets. Every crate it
+# brings is under MIT or Apache-2.0; deny.toml allows both.
+sha2 = { version = "0.11.0", default-features = false }
+
+# Optional: XML parsing
 quick-xml = { version = "0.42.0", optional = true }
 
-# Optional — JSON parsing/export
-serde_json = { version = "1.0.151", optional = true }
+# Optional: JSON parsing/export. `unbounded_depth` only permits a reader to
+# disable serde_json's recursion limit of 128; it changes nothing by itself.
+# The IR's JSON nests five levels per level of `else_ifs`, so an IR that
+# `to_json` writes for a chart at the action bound sits past 128 levels. The
+# readers scan the text's nesting iteratively and refuse past a stated bound
+# before serde reads it, then read with the limit disabled.
+serde_json = { version = "1.0.157", optional = true, features = ["unbounded_depth"] }
 
-# Optional — zero-copy serialization
-rkyv = { version = "0.8.18", optional = true }
-
-# Optional — WebAssembly
-wasm-bindgen = { version = "0.2.128", optional = true }
-js-sys = { version = "0.3.105", optional = true }
+# Optional: zero-copy serialization. `alloc` serializes into an `AlignedVec`
+# and deserializes into the owned model; `bytecheck` validates an archive
+# before it is read (`from_archived_bytes` and its forms). rkyv's `std`, a
+# default, is off: no type of this crate archives a std-only type, and std
+# changes no archive's bytes. A consumer that uses rkyv's std items (an
+# `io::Write` writer, the impls for std's `HashMap`) turns `std` on in its
+# own rkyv requirement, as any crate of the build can.
+rkyv = { version = "0.8.18", optional = true, default-features = false, features = ["alloc", "bytecheck"] }
 
 [dev-dependencies]
-criterion = { version = "0.8.2", features = ["html_reports"] }
-proptest = "1.11.0"
-serde_json = "1.0.151"
-pretty_assertions = "1.4.1"
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support", "plotters", "html_reports"] }
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+# raw_value: tests/serde_json_raw_value.rs reads and writes JSON in a build
+# where another crate turns the feature on, as any crate of a build can.
+serde_json = { version = "1.0.157", features = ["raw_value"] }
+
+[lints]
+workspace = true
+
+# Every test, bench and example names the features it needs, so a build with
+# any feature set compiles all targets and cargo skips the ones it cannot build.
+# scripts/gates/check-features.sh fails on a file that cargo would build as a
+# target of this package and that has no entry here.
+
+[[test]]
+name = "edge_cases"
+required-features = ["xml", "validate", "export"]
+
+[[test]]
+name = "roundtrip"
+required-features = ["xml", "validate", "export"]
+
+[[test]]
+name = "proptest_invariants"
+required-features = ["xml", "validate", "export"]
+
+[[test]]
+name = "examples"
+required-features = ["xml", "validate", "export"]
+
+[[test]]
+name = "w3c_subset"
+required-features = ["xml", "validate"]
+
+[[test]]
+name = "xstate"
+required-features = ["xstate", "xml", "export"]
+
+[[test]]
+name = "xstate_oracle"
+required-features = ["xstate"]
+
+[[test]]
+name = "xstate_time"
+required-features = ["xstate"]
+
+[[test]]
+name = "rkyv_roundtrip"
+required-features = ["rkyv", "validate"]
+
+[[test]]
+name = "parser_hardening"
+required-features = ["xml", "export"]
+
+[[test]]
+name = "untrusted_entry"
+required-features = ["json"]
+
+[[test]]
+name = "depth_limit"
+required-features = ["xml", "export"]
+
+[[test]]
+name = "validation_rules"
+required-features = ["validate", "xml"]
+
+[[test]]
+name = "reachability"
+required-features = ["validate", "xml"]
+
+[[test]]
+name = "history_legal"
+required-features = ["validate", "xml"]
+
+[[test]]
+name = "resolve_inheritance"
+
+[[test]]
+name = "export_escaping"
+required-features = ["xml", "export"]
+
+[[test]]
+name = "dot_allocations"
+required-features = ["export"]
+
+[[test]]
+name = "xml_allocations"
+required-features = ["xml", "export"]
+
+[[test]]
+name = "perf_parse"
+required-features = ["xml"]
+
+[[test]]
+name = "perf_export"
+required-features = ["export", "xml"]
+
+[[test]]
+name = "diff_fields"
+
+[[test]]
+name = "archive_limits"
+required-features = ["rkyv"]
+
+[[test]]
+name = "model_allocations"
+
+[[test]]
+name = "send_sync"
+
+[[test]]
+name = "never_panic"
+required-features = ["xml", "json", "validate", "export"]
+
+[[test]]
+name = "ir_canonical"
+required-features = ["xml"]
+
+[[test]]
+name = "ir_entry_exit"
+required-features = ["xml"]
+
+[[test]]
+name = "ir_fingerprint"
+required-features = ["xml"]
+
+[[test]]
+name = "ir_json"
+required-features = ["xml", "json"]
+
+[[test]]
+name = "ir_refs"
+required-features = ["xml"]
+
+[[test]]
+name = "interpret_semantics"
+required-features = ["interpret", "xml"]
+
+[[test]]
+name = "codegen"
+required-features = ["codegen", "xml"]
+
+[[test]]
+name = "xstate_cost"
+required-features = ["xstate"]
+
+[[test]]
+name = "graph_export"
+required-features = ["xml", "validate", "export"]
+
+# The targets below hold a placeholder until their first test or benchmark
+# replaces the marker line of the file.
+
+[[test]]
+name = "type_shapes"
+
+[[test]]
+name = "simulator"
+required-features = ["interpret"]
+
+[[test]]
+name = "interpret_behaviour"
+required-features = ["interpret", "xml"]
+
+[[test]]
+name = "interpret_reachability"
+required-features = ["interpret", "xml"]
+
+[[test]]
+name = "ir_behaviour"
+required-features = ["xml"]
+
+[[test]]
+name = "semantics_properties"
+required-features = ["interpret", "xml"]
+
+[[test]]
+name = "codegen_differential"
+required-features = ["codegen", "interpret", "xml"]
+
+[[test]]
+name = "generated_modules"
+required-features = ["codegen", "interpret", "xml"]
+
+[[test]]
+name = "generated_properties"
+required-features = ["codegen", "interpret", "validate", "xml"]
+
+[[test]]
+name = "w3c_conformance"
+required-features = ["interpret", "codegen", "xml"]
+
+[[test]]
+name = "serde_json_raw_value"
+required-features = ["json", "xstate"]
+
+[[test]]
+name = "lean_oracle"
+required-features = ["interpret", "json"]
+
+[[test]]
+name = "perf_validate"
+required-features = ["xml"]
+
+[[example]]
+name = "codegen"
+required-features = ["codegen", "xml", "validate"]
+
+[[example]]
+name = "compile_to_dispatcher"
+required-features = ["xml", "validate"]
 
 [[bench]]
 name = "statechart"
 harness = false
+required-features = ["xml", "json", "validate", "export"]
 
 [[bench]]
 name = "rkyv_bench"
 harness = false
-required-features = ["rkyv"]
+required-features = ["rkyv", "xml"]
+
+[[bench]]
+name = "ir"
+harness = false
+required-features = ["xml", "json"]
+
+[[bench]]
+name = "interpret"
+harness = false
+required-features = ["interpret", "xml"]
+
+[[bench]]
+name = "codegen"
+harness = false
+required-features = ["codegen", "interpret", "xml"]
+
+[[bench]]
+name = "step_scale"
+harness = false
+required-features = ["codegen", "interpret", "xml"]
+
+[[bench]]
+name = "step_allocations"
+harness = false
+required-features = ["codegen", "interpret", "xml"]

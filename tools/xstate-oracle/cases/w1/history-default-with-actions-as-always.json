@@ -1,0 +1,98 @@
+{
+  "id": "history-default-with-actions-as-always",
+  "claim": "A history node written with always {target: #b, actions} and no target is never run: entering it enters the parent's initial a and runs none of the always's actions.",
+  "verdict": "CONFIRMED",
+  "observed": "in enters q.a and runs no action; the always to b with the raise is never taken.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "z",
+          "states": {
+            "z": {
+              "id": "z",
+              "on": {
+                "in.*": "#h"
+              }
+            },
+            "q": {
+              "id": "q",
+              "initial": "a",
+              "states": {
+                "a": {
+                  "id": "a"
+                },
+                "b": {
+                  "id": "b"
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history",
+                  "history": "shallow",
+                  "always": {
+                    "target": "#b",
+                    "actions": [
+                      {
+                        "type": "scxml.raise",
+                        "params": {
+                          "event": "restored"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "in"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [],
+            "nodes": [
+              "a",
+              "m",
+              "q"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "z"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "z",
+            "valueText": "\"z\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "q"
+            ],
+            "status": "active",
+            "step": "in",
+            "value": {
+              "q": "a"
+            },
+            "valueText": "{\"q\":\"a\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

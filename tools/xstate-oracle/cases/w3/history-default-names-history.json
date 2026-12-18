@@ -1,0 +1,101 @@
+{
+  "id": "history-default-names-history",
+  "claim": "When a history state's default names another history state, XState adds that history node to the entry set as a state: its entry action runs and it stays among the active nodes, beside the state its own default enters.",
+  "verdict": "CONFIRMED",
+  "observed": "IN to p.h1 with no record runs en:p, en:b, en:h2, and the active nodes are m, m.p, m.p.b, m.p.h2: h2 is entered as a state and its own default b is entered too; the value reads {p: b}.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": "en:p",
+              "states": {
+                "a": {
+                  "entry": "en:a"
+                },
+                "b": {
+                  "entry": "en:b"
+                },
+                "h1": {
+                  "type": "history",
+                  "target": "h2",
+                  "entry": "en:h1"
+                },
+                "h2": {
+                  "type": "history",
+                  "target": "b",
+                  "entry": "en:h2"
+                }
+              }
+            },
+            "q": {
+              "on": {
+                "IN": "p.h1"
+              }
+            }
+          }
+        },
+        "events": [
+          "IN"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "en:p",
+              "en:b",
+              "en:h2"
+            ],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b",
+              "m.p.h2"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [
+              "en:p",
+              "en:b",
+              "en:h2"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b",
+              "m.p.h2"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,326 @@
+{
+  "id": "empty-state-key",
+  "claim": "A state with the empty key can be entered, but when it is the active child of a region in a parallel state with two or more regions XState skips the region for events (its value is the falsy empty string), while with one region the state is asked; an initial that is the empty string is refused at createMachine.",
+  "verdict": "CONFIRMED",
+  "observed": "With two regions, GO enters the empty-key state (value {r1: '', r2: x}), E then runs nothing, and STOP from the parallel state still ends the machine. With one region, E runs act. initial '' throws at createMachine: 'No initial state specified for compound state node \"#m.c1\"'.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "on": {
+                "STOP": "end"
+              },
+              "states": {
+                "r1": {
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "on": {
+                        "GO": "#e1"
+                      }
+                    },
+                    "": {
+                      "id": "e1",
+                      "on": {
+                        "E": {
+                          "actions": [
+                            "act"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "on": {
+                        "GO2": "#e2"
+                      }
+                    },
+                    "": {
+                      "id": "e2"
+                    }
+                  }
+                }
+              }
+            },
+            "end": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E",
+          "STOP"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "p": {
+                "r1": "",
+                "r2": "x"
+              }
+            }
+          },
+          "2": {
+            "actions": [],
+            "value": {
+              "p": {
+                "r1": "",
+                "r2": "x"
+              }
+            }
+          },
+          "3": {
+            "status": "done"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.a",
+              "m.p.r2",
+              "m.p.r2.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r1": "a",
+                "r2": "x"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"a\",\"r2\":\"x\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "e1",
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r2",
+              "m.p.r2.x"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": {
+                "r1": "",
+                "r2": "x"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"\",\"r2\":\"x\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "e1",
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r2",
+              "m.p.r2.x"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "p": {
+                "r1": "",
+                "r2": "x"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"\",\"r2\":\"x\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.end"
+            ],
+            "status": "done",
+            "step": "STOP",
+            "value": "end",
+            "valueText": "\"end\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "on": {
+                        "GO": "#e1"
+                      }
+                    },
+                    "": {
+                      "id": "e1",
+                      "on": {
+                        "E": {
+                          "actions": [
+                            "act"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "actions": [
+              "act"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r1": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"a\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "e1",
+              "m",
+              "m.p",
+              "m.p.r1"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": {
+                "r1": ""
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"\"}}"
+          },
+          {
+            "actions": [
+              "act"
+            ],
+            "guards": [],
+            "nodes": [
+              "e1",
+              "m",
+              "m.p",
+              "m.p.r1"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "p": {
+                "r1": ""
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c1",
+          "states": {
+            "c1": {
+              "initial": "",
+              "states": {
+                "": {
+                  "on": {
+                    "GO": "#k"
+                  }
+                }
+              }
+            },
+            "c2": {
+              "id": "k",
+              "initial": "",
+              "states": {
+                "": {
+                  "on": {
+                    "BACK": "#j"
+                  }
+                }
+              }
+            },
+            "j": {
+              "id": "j",
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "No initial state specified for compound state node"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: No initial state specified for compound state node \"#m.c1\". Try adding { initial: \"\" } to the state config."
+      }
+    }
+  ]
+}

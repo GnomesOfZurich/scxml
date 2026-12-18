@@ -1,0 +1,249 @@
+{
+  "id": "after-keys-same-milliseconds",
+  "claim": "Two after keys of one node that convert to the same number share one event type xstate.after.<ms>.<id>, so their transitions are merged under it and the first in key order wins; the two raises carry the same id (whether one or both fire was unsettled).",
+  "verdict": "CONFIRMED",
+  "observed": "With keys 1000 and 1e3 on one node, nothing fires at 999 ms; at 1000 ms the action k1 runs twice and k2 never: both raises fire, and each event takes the first transition under the shared type. Keys 1000 and 01000 with targets b and c go to b. Sending xstate.after.1000.m.a by hand takes the merged transition to b.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "1000": {
+                  "actions": "k1"
+                },
+                "1e3": {
+                  "actions": "k2"
+                }
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 999
+          },
+          {
+            "advance": 1
+          },
+          {
+            "advance": 5000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": []
+          },
+          "2": {
+            "actions": {
+              "$all": [
+                {
+                  "$has": "k1"
+                },
+                {
+                  "$not": {
+                    "$has": "k2"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 999
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "k1",
+              "k1"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 5000
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "1000": "b",
+                "01000": "c"
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.b"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "1000": "b",
+                "1e3": "c"
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          {
+            "type": "xstate.after.1000.m.a"
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.b"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": {
+              "type": "xstate.after.1000.m.a"
+            },
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    }
+  ]
+}

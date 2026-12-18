@@ -1,0 +1,105 @@
+{
+  "id": "eventless-selection-walks-up-from-every-atomic-state",
+  "claim": "XState selects eventless transitions as SCXML does, walking up from every active atomic state: although region r1 selects x's always, the walk from y (whose guard fails) reaches P's always in the same microstep, which loses the conflict to x's; P's always runs in the next microstep.",
+  "verdict": "CONFIRMED",
+  "observed": "The start step evaluates gx, gy, gp in the first microstep (P's guard is asked through y although r1 selected), then gy, gp, gp; it runs tx and then tp and rests in out.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "always": {
+                "target": "#m.out",
+                "guard": "gp",
+                "actions": "tp"
+              },
+              "states": {
+                "r1": {
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "always": {
+                        "target": "x2",
+                        "guard": "gx",
+                        "actions": "tx"
+                      }
+                    },
+                    "x2": {}
+                  }
+                },
+                "r2": {
+                  "initial": "y",
+                  "states": {
+                    "y": {
+                      "always": {
+                        "target": "y2",
+                        "guard": "gy"
+                      }
+                    },
+                    "y2": {}
+                  }
+                }
+              }
+            },
+            "out": {}
+          }
+        },
+        "events": [],
+        "guards": {
+          "gp": true,
+          "gx": true,
+          "gy": false
+        }
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "guards": {
+              "0": "gx",
+              "1": "gy",
+              "2": "gp"
+            },
+            "actions": [
+              "tx",
+              "tp"
+            ],
+            "nodes": [
+              "m",
+              "m.out"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "tx",
+              "tp"
+            ],
+            "guards": [
+              "gx",
+              "gy",
+              "gp",
+              "gy",
+              "gp",
+              "gp"
+            ],
+            "nodes": [
+              "m",
+              "m.out"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "out",
+            "valueText": "\"out\""
+          }
+        ]
+      }
+    }
+  ]
+}

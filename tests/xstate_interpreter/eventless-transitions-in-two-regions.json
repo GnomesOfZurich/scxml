@@ -1,0 +1,61 @@
+{
+  "question": "Does the chart, run by SCXML's selection in document order, enter c and run seen before it leaves for out? The machine and its export run alike in XState, so only a run of the chart can tell.",
+  "chart_is": "the chart the strict importer reads from the machine",
+  "chart": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<scxml xmlns=\"http://www.w3.org/2005/07/scxml\" xmlns:gnomes=\"http://gnomes.dev/scxml\" version=\"1.0\" initial=\"p\" name=\"m\">\n  <parallel id=\"p\">\n    <state id=\"r1\" initial=\"a\">\n      <state id=\"a\">\n        <transition target=\"b\"/>\n      </state>\n      <state id=\"b\">\n        <transition target=\"c\"/>\n      </state>\n      <state id=\"c\">\n        <onentry>\n          <gnomes:action name=\"seen\"/>\n        </onentry>\n        <transition event=\"reset\" target=\"a\"/>\n      </state>\n    </state>\n    <state id=\"r2\" initial=\"d\">\n      <state id=\"d\">\n        <transition target=\"out\"/>\n      </state>\n    </state>\n  </parallel>\n  <final id=\"out\"/>\n</scxml>\n",
+  "machine": {
+    "id": "m",
+    "initial": "p",
+    "states": {
+      "p": {
+        "type": "parallel",
+        "states": {
+          "r1": {
+            "initial": "a",
+            "states": {
+              "a": {
+                "always": "b"
+              },
+              "b": {
+                "always": "c"
+              },
+              "c": {
+                "entry": "seen",
+                "on": {
+                  "reset": "a"
+                }
+              }
+            }
+          },
+          "r2": {
+            "initial": "d",
+            "states": {
+              "d": {
+                "always": "#m.out"
+              }
+            }
+          }
+        }
+      },
+      "out": {
+        "type": "final"
+      }
+    }
+  },
+  "runs": [
+    {
+      "events": [],
+      "guards": {},
+      "xstate": [
+        {
+          "status": "done",
+          "nodes": [
+            "m",
+            "m.out"
+          ],
+          "actions": []
+        }
+      ],
+      "answer": "at step 0, the stated difference: XState selects eventless transitions in the order their states were entered"
+    }
+  ]
+}

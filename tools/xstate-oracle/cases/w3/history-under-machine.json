@@ -1,0 +1,120 @@
+{
+  "id": "history-under-machine",
+  "claim": "A history node directly under the machine takes the machine's initial state as its default, and a transition into it from that initial state keeps the source: the source is entered again without being exited.",
+  "verdict": "CONFIRMED",
+  "observed": "BACK from a: en:a only, no ex:a; after GO to b, BACK runs ex:b, en:a.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": "en:a",
+              "exit": "ex:a",
+              "on": {
+                "BACK": "h",
+                "GO": "b"
+              }
+            },
+            "b": {
+              "entry": "en:b",
+              "exit": "ex:b",
+              "on": {
+                "BACK": "h"
+              }
+            },
+            "h": {
+              "history": true
+            }
+          }
+        },
+        "events": [
+          "BACK",
+          "GO",
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "en:a"
+            ],
+            "value": "a"
+          },
+          "3": {
+            "actions": [
+              "ex:b",
+              "en:a"
+            ],
+            "value": "a"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "ex:a",
+              "en:b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          },
+          {
+            "actions": [
+              "ex:b",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

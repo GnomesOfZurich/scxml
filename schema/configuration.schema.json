@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GnomesOfZurich/scxml/schema/configuration.schema.json",
+  "title": "scxml interpreter values",
+  "description": "The JSON forms of the values of scxml::interpret, as serde writes them: a Configuration (the document's own form), and under $defs a Snapshot, an Event, an ActionRef, a Phase, an Outcome, a Blocked, a Microstep, a StepResult, a Diagnosis and a TimerRequest. Every property listed is always present, optional values are null when absent, and no other property is allowed. States, transitions, actions and guards are named by their positions in the resolved chart's tables, except in a configuration and a snapshot, which name states by id. A history record maps the id of a history state to the ids of the states it recorded, in document order.",
+  "$ref": "#/$defs/configuration",
+  "$defs": {
+    "index": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "indices": { "type": "array", "items": { "$ref": "#/$defs/index" } },
+    "ids": { "type": "array", "items": { "type": "string" } },
+    "history": {
+      "description": "The recorded history: each property is the id of a history state, and its value the ids of the states it recorded, in document order.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/ids" }
+    },
+    "configuration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["active", "history"],
+      "properties": {
+        "active": { "$ref": "#/$defs/ids" },
+        "history": { "$ref": "#/$defs/history" }
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fingerprint", "fingerprint_version", "active", "history"],
+      "properties": {
+        "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "fingerprint_version": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "active": { "$ref": "#/$defs/ids" },
+        "history": { "$ref": "#/$defs/history" }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": { "name": { "type": "string" } }
+    },
+    "phase": { "enum": ["exit", "transition", "entry"] },
+    "outcome": { "enum": ["taken", "no_transition", "halted"] },
+    "action_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "phase", "state"],
+      "properties": {
+        "id": { "$ref": "#/$defs/index" },
+        "phase": { "$ref": "#/$defs/phase" },
+        "state": { "type": "string" }
+      }
+    },
+    "blocked": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "transition", "guard"],
+          "properties": {
+            "kind": { "const": "guard" },
+            "transition": { "$ref": "#/$defs/index" },
+            "guard": { "$ref": "#/$defs/index" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "transition", "required"],
+          "properties": {
+            "kind": { "const": "quorum" },
+            "transition": { "$ref": "#/$defs/index" },
+            "required": { "$ref": "#/$defs/index" }
+          }
+        }
+      ]
+    },
+    "microstep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "transitions", "exited", "entered"],
+      "properties": {
+        "event": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/event" }] },
+        "transitions": { "$ref": "#/$defs/indices" },
+        "exited": { "$ref": "#/$defs/indices" },
+        "entered": { "$ref": "#/$defs/indices" }
+      }
+    },
+    "step_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["configuration", "actions", "outcome", "halted", "blocked", "microsteps"],
+      "properties": {
+        "configuration": { "$ref": "#/$defs/configuration" },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/action_ref" } },
+        "outcome": { "$ref": "#/$defs/outcome" },
+        "halted": { "type": ["integer", "null"], "minimum": 0, "maximum": 4294967295 },
+        "blocked": { "type": "array", "items": { "$ref": "#/$defs/blocked" } },
+        "microsteps": { "type": "array", "items": { "$ref": "#/$defs/microstep" } }
+      }
+    },
+    "diagnosis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fires", "blocked"],
+      "properties": {
+        "fires": { "type": "boolean" },
+        "blocked": { "type": "array", "items": { "$ref": "#/$defs/blocked" } }
+      }
+    },
+    "duration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["years", "months", "weeks", "days", "hours", "minutes", "seconds", "nanos"],
+      "properties": {
+        "years": { "$ref": "#/$defs/index" },
+        "months": { "$ref": "#/$defs/index" },
+        "weeks": { "$ref": "#/$defs/index" },
+        "days": { "$ref": "#/$defs/index" },
+        "hours": { "$ref": "#/$defs/index" },
+        "minutes": { "$ref": "#/$defs/index" },
+        "seconds": { "$ref": "#/$defs/index" },
+        "nanos": { "type": "integer", "minimum": 0, "maximum": 999999999 }
+      }
+    },
+    "timer_request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "state", "transition", "delay"],
+          "properties": {
+            "kind": { "const": "start" },
+            "state": { "$ref": "#/$defs/index" },
+            "transition": { "$ref": "#/$defs/index" },
+            "delay": { "$ref": "#/$defs/duration" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "state"],
+          "properties": {
+            "kind": { "const": "cancel" },
+            "state": { "$ref": "#/$defs/index" }
+          }
+        }
+      ]
+    }
+  }
+}

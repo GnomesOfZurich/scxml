@@ -1,0 +1,124 @@
+{
+  "id": "target-bare-key",
+  "claim": "A bare target 'b' resolves from the source's parent, so it names a sibling and the source's own key names the source; on the root it throws at createMachine with 'Did you mean \".b\"?'.",
+  "verdict": "CONFIRMED",
+  "observed": "",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "SIB": "b",
+                "SELF": {
+                  "target": "a",
+                  "actions": "t"
+                }
+              },
+              "entry": "enA",
+              "exit": "exA"
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "SELF",
+          "SIB"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "actions": [
+              "t"
+            ]
+          },
+          "2": {
+            "nodes": [
+              "m",
+              "m.b"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "SELF",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "exA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "SIB",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "on": {
+            "GO": "b"
+          },
+          "states": {
+            "a": {},
+            "b": {}
+          }
+        }
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "Invalid target: \"b\" is not a valid target from the root node. Did you mean \".b\"?"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Invalid target: \"b\" is not a valid target from the root node. Did you mean \".b\"?"
+      }
+    }
+  ]
+}

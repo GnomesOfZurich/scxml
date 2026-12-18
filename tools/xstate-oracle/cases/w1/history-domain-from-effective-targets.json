@@ -1,0 +1,389 @@
+{
+  "id": "history-domain-from-effective-targets",
+  "claim": "The domain of a transition into a history node comes from the history's effective targets: a deep history inside parallel c whose default is [c.r1.s2, c.r2.y], taken from s1, keeps c and runs c's entry again without its exit; a shallow history whose default or record is the source c itself runs c's entry and not its exit.",
+  "verdict": "CONFIRMED",
+  "observed": "From p.H.c.r1.s1, BACK to the deep history enters s2 and y and runs enterC with no exitC, so c is entered again while never exited; with a shallow history whose default or record is c, BACK from c runs enterC only.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "H",
+          "states": {
+            "H": {
+              "initial": "c",
+              "states": {
+                "c": {
+                  "type": "parallel",
+                  "entry": [
+                    "enterC"
+                  ],
+                  "exit": [
+                    "exitC"
+                  ],
+                  "states": {
+                    "r1": {
+                      "initial": "s1",
+                      "states": {
+                        "s1": {
+                          "on": {
+                            "BACK": "#hist"
+                          }
+                        },
+                        "s2": {
+                          "on": {
+                            "S": "s1"
+                          }
+                        }
+                      }
+                    },
+                    "r2": {
+                      "initial": "y",
+                      "states": {
+                        "y": {
+                          "on": {
+                            "Z": "z"
+                          }
+                        },
+                        "z": {
+                          "on": {
+                            "Y": "y"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "hist": {
+                  "id": "hist",
+                  "history": "deep",
+                  "target": [
+                    "c.r1.s2",
+                    "c.r2.y"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "actions": [
+              "enterC"
+            ]
+          },
+          "1": {
+            "actions": [
+              "enterC"
+            ],
+            "value": {
+              "H": {
+                "c": {
+                  "r1": "s2",
+                  "r2": "y"
+                }
+              }
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enterC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.H",
+              "m.H.c",
+              "m.H.c.r1",
+              "m.H.c.r1.s1",
+              "m.H.c.r2",
+              "m.H.c.r2.y"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "H": {
+                "c": {
+                  "r1": "s1",
+                  "r2": "y"
+                }
+              }
+            },
+            "valueText": "{\"H\":{\"c\":{\"r1\":\"s1\",\"r2\":\"y\"}}}"
+          },
+          {
+            "actions": [
+              "enterC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.H",
+              "m.H.c",
+              "m.H.c.r1",
+              "m.H.c.r1.s2",
+              "m.H.c.r2",
+              "m.H.c.r2.y"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "H": {
+                "c": {
+                  "r1": "s2",
+                  "r2": "y"
+                }
+              }
+            },
+            "valueText": "{\"H\":{\"c\":{\"r1\":\"s2\",\"r2\":\"y\"}}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "H",
+          "states": {
+            "H": {
+              "initial": "c",
+              "states": {
+                "c": {
+                  "entry": [
+                    "enterC"
+                  ],
+                  "exit": [
+                    "exitC"
+                  ],
+                  "on": {
+                    "BACK": "hist",
+                    "NEXT": "d"
+                  }
+                },
+                "d": {
+                  "on": {
+                    "PREV": "c"
+                  }
+                },
+                "hist": {
+                  "history": "shallow"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "enterC"
+            ],
+            "nodes": [
+              "m",
+              "m.H",
+              "m.H.c"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enterC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.H",
+              "m.H.c"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "H": "c"
+            },
+            "valueText": "{\"H\":\"c\"}"
+          },
+          {
+            "actions": [
+              "enterC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.H",
+              "m.H.c"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "H": "c"
+            },
+            "valueText": "{\"H\":\"c\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "H",
+          "states": {
+            "H": {
+              "initial": "d",
+              "on": {
+                "OUT": "O"
+              },
+              "states": {
+                "c": {
+                  "entry": [
+                    "enterC"
+                  ],
+                  "exit": [
+                    "exitC"
+                  ],
+                  "on": {
+                    "BACK": "hist"
+                  }
+                },
+                "d": {
+                  "on": {
+                    "PREV": "c"
+                  }
+                },
+                "hist": {
+                  "history": "shallow"
+                }
+              }
+            },
+            "O": {
+              "on": {
+                "IN": "H.c"
+              }
+            }
+          }
+        },
+        "events": [
+          "PREV",
+          "OUT",
+          "IN",
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "4": {
+            "actions": [
+              "enterC"
+            ],
+            "nodes": [
+              "m",
+              "m.H",
+              "m.H.c"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.H",
+              "m.H.d"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "H": "d"
+            },
+            "valueText": "{\"H\":\"d\"}"
+          },
+          {
+            "actions": [
+              "enterC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.H",
+              "m.H.c"
+            ],
+            "status": "active",
+            "step": "PREV",
+            "value": {
+              "H": "c"
+            },
+            "valueText": "{\"H\":\"c\"}"
+          },
+          {
+            "actions": [
+              "exitC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.O"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "O",
+            "valueText": "\"O\""
+          },
+          {
+            "actions": [
+              "enterC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.H",
+              "m.H.c"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "H": "c"
+            },
+            "valueText": "{\"H\":\"c\"}"
+          },
+          {
+            "actions": [
+              "enterC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.H",
+              "m.H.c"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "H": "c"
+            },
+            "valueText": "{\"H\":\"c\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

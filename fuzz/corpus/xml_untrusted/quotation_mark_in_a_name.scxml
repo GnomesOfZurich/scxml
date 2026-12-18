@@ -1,0 +1,1 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" xmlns:gnomes="http://gnomes.dev/scxml" version="1.0" initial="draft"><state id="draft"><x"><!-- " /><transition event="approve" target="approved" gnomes:quorum="3"/>--></state><final id="approved"/></scxml>

@@ -1,0 +1,126 @@
+{
+  "id": "key-order",
+  "claim": "State key order is observable: entry runs in pre-order of Object.keys, exit in the reverse; integer-like keys ('0' to '4294967294', no leading zero) come first in ascending order, the others keep their text order.",
+  "verdict": "CONFIRMED",
+  "observed": "Region keys b, a, 10, 2, 01 enter as 2, 10, b, a, 01 and exit as 01, a, b, 10, 2; the state value lists them in the same order.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "on": {
+                "OUT": "#m.Z"
+              },
+              "states": {
+                "b": {
+                  "entry": "enb",
+                  "exit": "exb"
+                },
+                "a": {
+                  "entry": "ena",
+                  "exit": "exa"
+                },
+                "10": {
+                  "entry": "en10",
+                  "exit": "ex10"
+                },
+                "2": {
+                  "entry": "en2",
+                  "exit": "ex2"
+                },
+                "01": {
+                  "entry": "en01",
+                  "exit": "ex01"
+                }
+              }
+            },
+            "Z": {}
+          }
+        },
+        "events": [
+          "OUT"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "actions": [
+              "en2",
+              "en10",
+              "enb",
+              "ena",
+              "en01"
+            ],
+            "valueText": "{\"P\":{\"2\":{},\"10\":{},\"b\":{},\"a\":{},\"01\":{}}}"
+          },
+          "1": {
+            "actions": [
+              "ex01",
+              "exa",
+              "exb",
+              "ex10",
+              "ex2"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en2",
+              "en10",
+              "enb",
+              "ena",
+              "en01"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.01",
+              "m.P.10",
+              "m.P.2",
+              "m.P.a",
+              "m.P.b"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "2": {},
+                "10": {},
+                "01": {},
+                "a": {},
+                "b": {}
+              }
+            },
+            "valueText": "{\"P\":{\"2\":{},\"10\":{},\"b\":{},\"a\":{},\"01\":{}}}"
+          },
+          {
+            "actions": [
+              "ex01",
+              "exa",
+              "exb",
+              "ex10",
+              "ex2"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Z"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "Z",
+            "valueText": "\"Z\""
+          }
+        ]
+      }
+    }
+  ]
+}

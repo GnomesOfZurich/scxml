@@ -1,0 +1,100 @@
+{
+  "id": "event-key-with-space",
+  "claim": "A key with a space is one literal event type; XState never splits keys on whitespace.",
+  "verdict": "CONFIRMED",
+  "observed": "The key 'a b' ignores 'a' and 'b' and takes the event 'a b'.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "a b": "hit"
+              }
+            },
+            "hit": {},
+            "x": {},
+            "y": {},
+            "w1": {},
+            "w2": {},
+            "w3": {},
+            "ex": {}
+          }
+        },
+        "events": [
+          "a",
+          "b",
+          "a b"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "s"
+          },
+          "2": {
+            "value": "s"
+          },
+          "3": {
+            "value": "hit"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "a",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "b",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.hit"
+            ],
+            "status": "active",
+            "step": "a b",
+            "value": "hit",
+            "valueText": "\"hit\""
+          }
+        ]
+      }
+    }
+  ]
+}

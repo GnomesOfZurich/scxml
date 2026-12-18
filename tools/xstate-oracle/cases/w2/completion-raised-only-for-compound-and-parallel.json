@@ -1,0 +1,126 @@
+{
+  "id": "completion-raised-only-for-compound-and-parallel",
+  "claim": "XState raises a completion event only for a compound or parallel state, never for an atomic or final one, so the usual shape with repeated child keys and onDone runs: NEXT in step1 reaches its final child and onDone takes the machine to step2, and no completion key of step1's children is ever taken.",
+  "verdict": "CONFIRMED",
+  "observed": "NEXT reaches step1.done, onDone takes the machine to step2.editing, and no action of the completion keys for step1.editing or step1.done runs; the second NEXT reaches step2.done.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "step1",
+          "states": {
+            "step1": {
+              "initial": "editing",
+              "onDone": "step2",
+              "on": {
+                "xstate.done.state.m.step1.done": {
+                  "actions": "atomicDone"
+                },
+                "xstate.done.state.m.step1.editing": {
+                  "actions": "atomicDone"
+                }
+              },
+              "states": {
+                "editing": {
+                  "on": {
+                    "NEXT": "done"
+                  }
+                },
+                "done": {
+                  "type": "final"
+                }
+              }
+            },
+            "step2": {
+              "initial": "editing",
+              "states": {
+                "editing": {
+                  "on": {
+                    "NEXT": "done"
+                  }
+                },
+                "done": {
+                  "type": "final"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "NEXT",
+          "NEXT"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [],
+            "nodes": [
+              "m",
+              "m.step2",
+              "m.step2.editing"
+            ]
+          },
+          "2": {
+            "actions": [],
+            "nodes": [
+              "m",
+              "m.step2",
+              "m.step2.done"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.step1",
+              "m.step1.editing"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "step1": "editing"
+            },
+            "valueText": "{\"step1\":\"editing\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.step2",
+              "m.step2.editing"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {
+              "step2": "editing"
+            },
+            "valueText": "{\"step2\":\"editing\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.step2",
+              "m.step2.done"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {
+              "step2": "done"
+            },
+            "valueText": "{\"step2\":\"done\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,332 @@
+{
+  "id": "eventless-order-parallel-regions",
+  "claim": "XState selects eventless transitions by scanning the atomic states in the order they were entered, not in document order: after a region moves, a later region's eventless transition is selected first, preempts the moved region's conflicting one, and orders the actions when both are kept.",
+  "verdict": "CONFIRMED",
+  "observed": "At start a->b runs first (d->out preempted, as in document order); then the scan meets d before b, so d->out is taken, b->c is preempted, c is never entered and 'seen' never runs: actions ex:a, en:b, ex:d, ex:b, en:out, status done in out. With a guard that holds after 'go', d's eventless transition to y is selected before b's to x and the machine ends in y. When both are kept, the transition actions run td then tb, the order of entry, not document order.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "always": "b",
+                      "exit": "ex:a"
+                    },
+                    "b": {
+                      "always": "c",
+                      "entry": "en:b",
+                      "exit": "ex:b"
+                    },
+                    "c": {
+                      "entry": "seen",
+                      "on": {
+                        "reset": "a"
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "d",
+                  "states": {
+                    "d": {
+                      "always": "#m.out",
+                      "exit": "ex:d"
+                    }
+                  }
+                }
+              }
+            },
+            "out": {
+              "type": "final",
+              "entry": "en:out"
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "done",
+            "nodes": [
+              "m",
+              "m.out"
+            ],
+            "actions": [
+              "ex:a",
+              "en:b",
+              "ex:d",
+              "ex:b",
+              "en:out"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "ex:a",
+              "en:b",
+              "ex:d",
+              "ex:b",
+              "en:out"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.out"
+            ],
+            "status": "done",
+            "step": "start",
+            "value": "out",
+            "valueText": "\"out\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "on": {
+                        "go": "b"
+                      }
+                    },
+                    "b": {
+                      "always": "#m.x"
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "d",
+                  "states": {
+                    "d": {
+                      "always": {
+                        "target": "#m.y",
+                        "guard": "afterGo"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "x": {
+              "entry": "en:x"
+            },
+            "y": {
+              "entry": "en:y"
+            }
+          }
+        },
+        "guards": {
+          "afterGo": {
+            "eventTypes": [
+              "go"
+            ]
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.y"
+            ],
+            "actions": [
+              "en:y"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [
+              "afterGo"
+            ],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.a",
+              "m.p.r2",
+              "m.p.r2.d"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r1": "a",
+                "r2": "d"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"a\",\"r2\":\"d\"}}"
+          },
+          {
+            "actions": [
+              "en:y"
+            ],
+            "guards": [
+              "afterGo"
+            ],
+            "nodes": [
+              "m",
+              "m.y"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": "y",
+            "valueText": "\"y\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "on": {
+                        "go": "b"
+                      }
+                    },
+                    "b": {
+                      "always": {
+                        "target": "c",
+                        "actions": "tb"
+                      }
+                    },
+                    "c": {}
+                  }
+                },
+                "r2": {
+                  "initial": "d",
+                  "states": {
+                    "d": {
+                      "always": {
+                        "target": "d2",
+                        "guard": "afterGo",
+                        "actions": "td"
+                      }
+                    },
+                    "d2": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "guards": {
+          "afterGo": {
+            "eventTypes": [
+              "go"
+            ]
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "p": {
+                "r1": "c",
+                "r2": "d2"
+              }
+            },
+            "actions": [
+              "td",
+              "tb"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [
+              "afterGo"
+            ],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.a",
+              "m.p.r2",
+              "m.p.r2.d"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r1": "a",
+                "r2": "d"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"a\",\"r2\":\"d\"}}"
+          },
+          {
+            "actions": [
+              "td",
+              "tb"
+            ],
+            "guards": [
+              "afterGo"
+            ],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.c",
+              "m.p.r2",
+              "m.p.r2.d2"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "p": {
+                "r1": "c",
+                "r2": "d2"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"c\",\"r2\":\"d2\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

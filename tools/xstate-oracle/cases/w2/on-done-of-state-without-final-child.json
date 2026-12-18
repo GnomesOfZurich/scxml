@@ -1,0 +1,184 @@
+{
+  "id": "on-done-of-state-without-final-child",
+  "claim": "A compound state whose only child is a compound state never completes in XState when that child reaches its final state, whatever its key holds: with the key p. or wait here, go puts the inner p in f, the onDone of the outer state never fires, and the machine rests in f.",
+  "verdict": "CONFIRMED",
+  "observed": "go puts the inner p in f and the machine stays active in f under p. and under wait here; neither outer onDone fires.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p.",
+          "states": {
+            "p.": {
+              "initial": "p",
+              "onDone": "end",
+              "states": {
+                "p": {
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "on": {
+                        "go": "f"
+                      }
+                    },
+                    "f": {
+                      "type": "final"
+                    }
+                  }
+                }
+              }
+            },
+            "end": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "nodes": [
+              "m",
+              "m.p.",
+              "m.p..p",
+              "m.p..p.f"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p.",
+              "m.p..p",
+              "m.p..p.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p.": {
+                "p": "x"
+              }
+            },
+            "valueText": "{\"p.\":{\"p\":\"x\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p.",
+              "m.p..p",
+              "m.p..p.f"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "p.": {
+                "p": "f"
+              }
+            },
+            "valueText": "{\"p.\":{\"p\":\"f\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "wait here",
+          "states": {
+            "wait here": {
+              "initial": "p",
+              "onDone": "end",
+              "states": {
+                "p": {
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "on": {
+                        "go": "f"
+                      }
+                    },
+                    "f": {
+                      "type": "final"
+                    }
+                  }
+                }
+              }
+            },
+            "end": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "nodes": [
+              "m",
+              "m.wait here",
+              "m.wait here.p",
+              "m.wait here.p.f"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.wait here",
+              "m.wait here.p",
+              "m.wait here.p.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "wait here": {
+                "p": "x"
+              }
+            },
+            "valueText": "{\"wait here\":{\"p\":\"x\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.wait here",
+              "m.wait here.p",
+              "m.wait here.p.f"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "wait here": {
+                "p": "f"
+              }
+            },
+            "valueText": "{\"wait here\":{\"p\":\"f\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

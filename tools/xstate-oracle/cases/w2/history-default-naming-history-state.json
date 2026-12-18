@@ -1,0 +1,417 @@
+{
+  "id": "history-default-naming-history-state",
+  "claim": "When a history default names another history state, XState follows the chain to its end for the domain but enters the intermediate history nodes themselves: from s, GO to h (default h2, default c.s) exits nothing (no leaveS), runs enterS again and puts h2 into the configuration ({p:{c:'s',h2:{}}}); a chain of three histories puts h1 and h2 into the value beside x; with a default that spans a parallel state the domain is the parallel state c, which is not exited though its entry runs again; and a history whose default names itself recurses without end.",
+  "verdict": "CONFIRMED",
+  "observed": "GO from s runs only enterS (no leaveS) and the configuration becomes {m, p, c, s, h2} with value {p:{c:'s',h2:{}}}. The chain h0 to h1 to h2 to x gives the value {p:{h1:{},h2:{},x:{}}}. With the default spanning the parallel c, go runs enC and not exC: c is kept and entered again, and h2 joins the configuration. A history whose default names itself puts the actor in status error with RangeError: Maximum call stack size exceeded when GO is sent.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "c",
+              "states": {
+                "h": {
+                  "type": "history",
+                  "target": "h2"
+                },
+                "h2": {
+                  "type": "history",
+                  "history": "deep",
+                  "target": "c.s"
+                },
+                "c": {
+                  "initial": "s",
+                  "states": {
+                    "s": {
+                      "entry": [
+                        "enterS"
+                      ],
+                      "exit": [
+                        "leaveS"
+                      ],
+                      "on": {
+                        "GO": "#m.p.h"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "enterS"
+            ],
+            "value": {
+              "p": {
+                "c": "s",
+                "h2": {}
+              }
+            },
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c",
+              "m.p.c.s",
+              "m.p.h2"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enterS"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c",
+              "m.p.c.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "c": "s"
+              }
+            },
+            "valueText": "{\"p\":{\"c\":\"s\"}}"
+          },
+          {
+            "actions": [
+              "enterS"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c",
+              "m.p.c.s",
+              "m.p.h2"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": {
+                "c": "s",
+                "h2": {}
+              }
+            },
+            "valueText": "{\"p\":{\"c\":\"s\",\"h2\":{}}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "e0": "#m.p.h0"
+              }
+            },
+            "p": {
+              "initial": "x",
+              "on": {
+                "back": "#m.a"
+              },
+              "states": {
+                "h0": {
+                  "type": "history",
+                  "history": "deep",
+                  "target": "h1"
+                },
+                "h1": {
+                  "type": "history",
+                  "history": "deep",
+                  "target": "h2"
+                },
+                "h2": {
+                  "type": "history",
+                  "history": "deep",
+                  "target": "x"
+                },
+                "x": {}
+              }
+            }
+          }
+        },
+        "events": [
+          "e0"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "p": {
+                "h1": {},
+                "h2": {},
+                "x": {}
+              }
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.h1",
+              "m.p.h2",
+              "m.p.x"
+            ],
+            "status": "active",
+            "step": "e0",
+            "value": {
+              "p": {
+                "h1": {},
+                "h2": {},
+                "x": {}
+              }
+            },
+            "valueText": "{\"p\":{\"h1\":{},\"h2\":{},\"x\":{}}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "c",
+              "states": {
+                "h": {
+                  "type": "history",
+                  "target": "h2"
+                },
+                "h2": {
+                  "type": "history",
+                  "history": "deep",
+                  "target": [
+                    "c.r1.s",
+                    "c.r2.y"
+                  ]
+                },
+                "c": {
+                  "type": "parallel",
+                  "entry": "enC",
+                  "exit": "exC",
+                  "states": {
+                    "r1": {
+                      "initial": "s",
+                      "states": {
+                        "s": {
+                          "on": {
+                            "go": {
+                              "target": "#m.p.h",
+                              "reenter": true
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "r2": {
+                      "initial": "y",
+                      "states": {
+                        "y": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "enC"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c",
+              "m.p.c.r1",
+              "m.p.c.r1.s",
+              "m.p.c.r2",
+              "m.p.c.r2.y"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "c": {
+                  "r1": "s",
+                  "r2": "y"
+                }
+              }
+            },
+            "valueText": "{\"p\":{\"c\":{\"r1\":\"s\",\"r2\":\"y\"}}}"
+          },
+          {
+            "actions": [
+              "enC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c",
+              "m.p.c.r1",
+              "m.p.c.r1.s",
+              "m.p.c.r2",
+              "m.p.c.r2.y",
+              "m.p.h2"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "p": {
+                "c": {
+                  "r1": "s",
+                  "r2": "y"
+                },
+                "h2": {}
+              }
+            },
+            "valueText": "{\"p\":{\"c\":{\"r1\":\"s\",\"r2\":\"y\"},\"h2\":{}}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "c",
+              "states": {
+                "h": {
+                  "type": "history",
+                  "target": "h"
+                },
+                "c": {
+                  "initial": "s",
+                  "states": {
+                    "s": {
+                      "on": {
+                        "GO": "#m.p.h"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "call stack"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c",
+              "m.p.c.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "c": "s"
+              }
+            },
+            "valueText": "{\"p\":{\"c\":\"s\"}}"
+          },
+          {
+            "actions": [],
+            "error": "RangeError: Maximum call stack size exceeded",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c",
+              "m.p.c.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": {
+              "p": {
+                "c": "s"
+              }
+            },
+            "valueText": "{\"p\":{\"c\":\"s\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,232 @@
+{
+  "id": "guard-shape",
+  "claim": "A guard is a string or {type, params}; a guard without implementation throws when evaluated, rethrown as 'Unable to evaluate guard ...'; 'cond' throws in development builds.",
+  "verdict": "CONFIRMED",
+  "observed": "A guard object with params is evaluated. An unimplemented guard gives status error \"Unable to evaluate guard 'g' in transition for event 'GO' in state node 'm.a':\\nGuard 'g' is not implemented.'.\" in both builds. 'cond' throws at createMachine in the development build (\"... has declared `cond` ... renamed to `guard`\").",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "guard": {
+                    "type": "g",
+                    "params": {
+                      "n": 1
+                    }
+                  }
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "b",
+            "guards": [
+              "g"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "g"
+            ],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "guard": "g"
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "g"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "Unable to evaluate guard"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Unable to evaluate guard 'g' in transition for event 'GO' in state node 'm.a':\nGuard 'g' is not implemented.'.",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "guard": "g"
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "g"
+        ],
+        "build": "development"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "Unable to evaluate guard"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Unable to evaluate guard 'g' in transition for event 'GO' in state node 'm.a':\nGuard 'g' is not implemented.'.",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "cond": "g"
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [],
+        "build": "development"
+      },
+      "expect": {
+        "at": "createMachine"
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: State \"m.a\" has declared `cond` for one of its transitions. This property has been renamed to `guard`. Please update your code."
+      }
+    }
+  ]
+}

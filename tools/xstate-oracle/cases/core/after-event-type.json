@@ -1,0 +1,243 @@
+{
+  "id": "after-event-type",
+  "claim": "A delayed transition is an ordinary transition under the event type xstate.after.<ms>.<state id>, so sending that type by hand takes it; the timer is cancelled when the state is exited.",
+  "verdict": "CONFIRMED",
+  "observed": "Sending xstate.after.1000.m.p.a by hand takes the delayed transition. Leaving a at 600 ms and coming back restarts the timer: nothing at 600 ms after the return, the transition 1000 ms after it.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "after": {
+                    "1000": "b"
+                  },
+                  "on": {
+                    "LEAVE": "c"
+                  }
+                },
+                "b": {},
+                "c": {
+                  "on": {
+                    "BACK": "a"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "type": "xstate.after.1000.m.p.a"
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "p": "b"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": {
+              "type": "xstate.after.1000.m.p.a"
+            },
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "after": {
+                    "1000": "b"
+                  },
+                  "on": {
+                    "LEAVE": "c"
+                  }
+                },
+                "b": {},
+                "c": {
+                  "on": {
+                    "BACK": "a"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 600
+          },
+          "LEAVE",
+          "BACK",
+          {
+            "advance": 600
+          },
+          {
+            "advance": 400
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "4": {
+            "value": {
+              "p": "a"
+            }
+          },
+          "5": {
+            "value": {
+              "p": "b"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 600
+            },
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c"
+            ],
+            "status": "active",
+            "step": "LEAVE",
+            "value": {
+              "p": "c"
+            },
+            "valueText": "{\"p\":\"c\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 600
+            },
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 400
+            },
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

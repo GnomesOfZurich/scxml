@@ -1,0 +1,99 @@
+{
+  "id": "self-transition-atomic",
+  "claim": "A self transition of an atomic state without reenter exits and enters nothing and runs only the transition's actions, like a targetless transition.",
+  "verdict": "CONFIRMED",
+  "observed": "GO (target a) runs only t; a targetless NT runs only t2; a stays active with no exA or enA.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": "enA",
+              "exit": "exA",
+              "on": {
+                "GO": {
+                  "target": "a",
+                  "actions": "t"
+                },
+                "NT": {
+                  "actions": "t2"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "NT"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "t"
+            ],
+            "nodes": [
+              "m",
+              "m.a"
+            ]
+          },
+          "2": {
+            "actions": [
+              "t2"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "t2"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "NT",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

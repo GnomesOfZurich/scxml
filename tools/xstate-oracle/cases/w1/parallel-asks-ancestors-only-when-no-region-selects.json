@@ -1,0 +1,335 @@
+{
+  "id": "parallel-asks-ancestors-only-when-no-region-selects",
+  "claim": "For an event, XState asks a parallel state (and its ancestors) only when no region selected a transition: a targetless go in one region and go to out on the parallel p run only the region's actions and stay in p; a targetless go on p beside a region's go to y2 runs only the region's; eventless transitions are selected per atomic state up its ancestors, so a region's targetless always and p's always to out both run.",
+  "verdict": "CONFIRMED",
+  "observed": "On go, the region x runs noted and p stays (p.go to out is not taken); with a targetless go on p and go to y2 in r2, r2 moves to y2 and pAct does not run; with eventless transitions, x runs noted and p runs leave and the machine ends in out.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "id": "p",
+              "type": "parallel",
+              "on": {
+                "go.*": {
+                  "target": "#out",
+                  "actions": "leave"
+                }
+              },
+              "states": {
+                "r1": {
+                  "id": "r1",
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "id": "x",
+                      "on": {
+                        "go.*": {
+                          "actions": "noted"
+                        }
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "id": "r2",
+                  "initial": "y",
+                  "states": {
+                    "y": {
+                      "id": "y"
+                    }
+                  }
+                }
+              }
+            },
+            "out": {
+              "id": "out"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "noted"
+            ],
+            "nodes": [
+              "m",
+              "p",
+              "r1",
+              "r2",
+              "x",
+              "y"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "p",
+              "r1",
+              "r2",
+              "x",
+              "y"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r1": "x",
+                "r2": "y"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"x\",\"r2\":\"y\"}}"
+          },
+          {
+            "actions": [
+              "noted"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "p",
+              "r1",
+              "r2",
+              "x",
+              "y"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "p": {
+                "r1": "x",
+                "r2": "y"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"x\",\"r2\":\"y\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "id": "p",
+              "type": "parallel",
+              "on": {
+                "go.*": {
+                  "actions": "pAct"
+                }
+              },
+              "states": {
+                "r1": {
+                  "id": "r1",
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "id": "x"
+                    }
+                  }
+                },
+                "r2": {
+                  "id": "r2",
+                  "initial": "y",
+                  "states": {
+                    "y": {
+                      "id": "y",
+                      "on": {
+                        "go.*": {
+                          "target": "#y2"
+                        }
+                      }
+                    },
+                    "y2": {
+                      "id": "y2"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [],
+            "nodes": [
+              "m",
+              "p",
+              "r1",
+              "r2",
+              "x",
+              "y2"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "p",
+              "r1",
+              "r2",
+              "x",
+              "y"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r1": "x",
+                "r2": "y"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"x\",\"r2\":\"y\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "p",
+              "r1",
+              "r2",
+              "x",
+              "y2"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "p": {
+                "r1": "x",
+                "r2": "y2"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"x\",\"r2\":\"y2\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "w",
+          "states": {
+            "w": {
+              "id": "w",
+              "on": {
+                "start": {
+                  "target": "#p"
+                }
+              }
+            },
+            "p": {
+              "id": "p",
+              "type": "parallel",
+              "always": {
+                "target": "#out",
+                "actions": "leave"
+              },
+              "states": {
+                "r1": {
+                  "id": "r1",
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "id": "x",
+                      "always": {
+                        "actions": "noted"
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "id": "r2",
+                  "initial": "y",
+                  "states": {
+                    "y": {
+                      "id": "y"
+                    }
+                  }
+                }
+              }
+            },
+            "out": {
+              "id": "out"
+            }
+          }
+        },
+        "events": [
+          "start"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "noted",
+              "leave"
+            ],
+            "nodes": [
+              "m",
+              "out"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "w"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "w",
+            "valueText": "\"w\""
+          },
+          {
+            "actions": [
+              "noted",
+              "leave"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "out"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "out",
+            "valueText": "\"out\""
+          }
+        ]
+      }
+    }
+  ]
+}

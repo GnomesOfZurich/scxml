@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" xmlns:gnomes="http://gnomes.dev/scxml" version="1.0" initial="intake" name="onboarding-approval">
+  <datamodel>
+    <data id="client_id"/>
+    <data id="risk_rating"/>
+  </datamodel>
+  <state id="intake">
+    <transition event="submit" cond="has_required_documents" target="parallel_checks"/>
+    <transition event="cancel" target="rejected"/>
+  </state>
+  <parallel id="parallel_checks">
+    <transition event="checks_complete" cond="approval.all_checks_passed" target="committee_review"/>
+    <transition event="checks_failed" target="rejected"/>
+    <transition event="timeout" target="rejected" delay="P14D"/>
+    <state id="kyc" initial="kyc_pending">
+      <state id="kyc_pending">
+        <transition event="kyc_pass" target="kyc_ok"/>
+        <transition event="kyc_fail" target="kyc_rejected"/>
+      </state>
+      <final id="kyc_ok"/>
+      <final id="kyc_rejected"/>
+    </state>
+    <state id="credit" initial="credit_pending">
+      <state id="credit_pending">
+        <transition event="credit_pass" target="credit_ok"/>
+        <transition event="credit_fail" target="credit_rejected"/>
+      </state>
+      <final id="credit_ok"/>
+      <final id="credit_rejected"/>
+    </state>
+    <state id="aml" initial="aml_pending">
+      <state id="aml_pending">
+        <transition event="aml_clear" target="aml_ok"/>
+        <transition event="aml_flag" target="aml_review"/>
+      </state>
+      <state id="aml_review">
+        <transition event="aml_clear" target="aml_ok"/>
+        <transition event="aml_reject" target="aml_rejected"/>
+      </state>
+      <final id="aml_ok"/>
+      <final id="aml_rejected"/>
+    </state>
+  </parallel>
+  <state id="committee_review">
+    <transition event="approve" cond="approval.committee" target="approved" gnomes:quorum="2"/>
+    <transition event="reject" target="rejected"/>
+  </state>
+  <state id="approved">
+    <transition event="activate" target="active"/>
+  </state>
+  <final id="active"/>
+  <final id="rejected"/>
+</scxml>

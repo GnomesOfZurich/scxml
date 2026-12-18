@@ -1,0 +1,68 @@
+digraph statechart {
+  rankdir=TB;
+  node [fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9];
+  compound=true;
+  newrank=true;
+
+  __start [shape=point, width=0.2, height=0.2];
+  __start -> "intake";
+
+  "intake" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="intake"];
+  "intake" -> "parallel_checks\@" [label="submit [has_required_documents]", lhead="cluster_parallel_checks"];
+  "intake" -> "rejected" [label="cancel"];
+  subgraph "cluster_parallel_checks" {
+    label="parallel_checks";
+    style=dashed; color="#FF8C00";
+    "parallel_checks\@" [shape=point, style=invis, width=0, height=0];
+    subgraph "cluster_kyc" {
+      label="kyc";
+      style=solid; color="#7B68EE";
+      "kyc\@" [shape=point, style=invis, width=0, height=0];
+      "kyc\i" [shape=point, width=0.12, height=0.12];
+      "kyc\i" -> "kyc_pending";
+      "kyc_pending" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="kyc_pending"];
+      "kyc_pending" -> "kyc_ok" [label="kyc_pass"];
+      "kyc_pending" -> "kyc_rejected" [label="kyc_fail"];
+      "kyc_ok" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="kyc_ok"];
+      "kyc_rejected" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="kyc_rejected"];
+    }
+    subgraph "cluster_credit" {
+      label="credit";
+      style=solid; color="#7B68EE";
+      "credit\@" [shape=point, style=invis, width=0, height=0];
+      "credit\i" [shape=point, width=0.12, height=0.12];
+      "credit\i" -> "credit_pending";
+      "credit_pending" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="credit_pending"];
+      "credit_pending" -> "credit_ok" [label="credit_pass"];
+      "credit_pending" -> "credit_rejected" [label="credit_fail"];
+      "credit_ok" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="credit_ok"];
+      "credit_rejected" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="credit_rejected"];
+    }
+    subgraph "cluster_aml" {
+      label="aml";
+      style=solid; color="#7B68EE";
+      "aml\@" [shape=point, style=invis, width=0, height=0];
+      "aml\i" [shape=point, width=0.12, height=0.12];
+      "aml\i" -> "aml_pending";
+      "aml_pending" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="aml_pending"];
+      "aml_pending" -> "aml_ok" [label="aml_clear"];
+      "aml_pending" -> "aml_review" [label="aml_flag"];
+      "aml_review" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="aml_review"];
+      "aml_review" -> "aml_ok" [label="aml_clear"];
+      "aml_review" -> "aml_rejected" [label="aml_reject"];
+      "aml_ok" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="aml_ok"];
+      "aml_rejected" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="aml_rejected"];
+    }
+  }
+  "parallel_checks\@" -> "committee_review" [label="checks_complete [approval.all_checks_passed]", ltail="cluster_parallel_checks"];
+  "parallel_checks\@" -> "rejected" [label="checks_failed", ltail="cluster_parallel_checks"];
+  "parallel_checks\@" -> "rejected" [label="timeout ⏱P14D", style=dashed, color="#E74C3C", ltail="cluster_parallel_checks"];
+  "committee_review" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="committee_review"];
+  "committee_review" -> "approved" [label="approve [approval.committee] ⚡2"];
+  "committee_review" -> "rejected" [label="reject"];
+  "approved" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="approved"];
+  "approved" -> "active" [label="activate"];
+  "active" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="active"];
+  "rejected" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="rejected"];
+}

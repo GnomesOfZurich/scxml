@@ -1,0 +1,1803 @@
+{
+  "id": "history-row-from-inside-its-parent",
+  "source": "the comparison of the bridge with the crate's interpreter",
+  "claim": "A transition into a deep history state from inside the history state's parent, whose domain lies below that parent, runs the entry actions of the states between the domain and the parent again, without their exit actions; a shallow history state's targets are children of the parent, so the domain is the parent and nothing is entered twice. With a parallel state between the source and the parent, the parallel state, both regions and their children are entered again and one region holds two active children.",
+  "verdict": "CONFIRMED",
+  "observed": "With a deep history state, BACK from a or b runs en_s between the exit of the source and the entry of the restored state, and never ex_s, with the default and with a record. With a shallow history state, s exits and enters. On the example with a parallel state, again runs en_Q, en_R1, en_a2, en_R2 and en_b1 and no exit action, and the active nodes hold both a1 and a2.",
+  "for_the_interpreter": {
+    "chart_is": "the chart the strict importer reads from the machine, for the runs whose machine has no parallel state; the readers refuse the machine with a parallel state, and the exporter refuses its chart",
+    "question": "Does the chart enter only below the transition's domain, so that the only difference from XState's run is the entry actions of the states between the domain and the history state's parent?"
+  },
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "entry": [
+                "en_p"
+              ],
+              "exit": [
+                "ex_p"
+              ],
+              "initial": "s",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "h": {
+                  "type": "history",
+                  "history": "deep",
+                  "target": "s.a"
+                },
+                "s": {
+                  "entry": [
+                    "en_s"
+                  ],
+                  "exit": [
+                    "ex_s"
+                  ],
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "entry": [
+                        "en_a"
+                      ],
+                      "exit": [
+                        "ex_a"
+                      ],
+                      "on": {
+                        "N": "b",
+                        "BACK": {
+                          "target": "#m.p.h",
+                          "reenter": true
+                        }
+                      }
+                    },
+                    "b": {
+                      "entry": [
+                        "en_b"
+                      ],
+                      "exit": [
+                        "ex_b"
+                      ],
+                      "on": {
+                        "P": "a",
+                        "BACK": {
+                          "target": "#m.p.h",
+                          "reenter": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "q": {
+              "on": {
+                "IN": "p"
+              }
+            }
+          }
+        },
+        "events": [
+          "N",
+          "BACK"
+        ],
+        "paths": true
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "actions": [
+              "ex_b",
+              "en_s",
+              "en_a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en_p",
+              "en_s",
+              "en_a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "a"
+              ]
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex_a",
+              "en_b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.b"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "b"
+              ]
+            ],
+            "status": "active",
+            "step": "N",
+            "value": {
+              "p": {
+                "s": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"b\"}}"
+          },
+          {
+            "actions": [
+              "ex_b",
+              "en_s",
+              "en_a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "a"
+              ]
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "entry": [
+                "en_p"
+              ],
+              "exit": [
+                "ex_p"
+              ],
+              "initial": "s",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "h": {
+                  "type": "history",
+                  "history": "deep",
+                  "target": "s.a"
+                },
+                "s": {
+                  "entry": [
+                    "en_s"
+                  ],
+                  "exit": [
+                    "ex_s"
+                  ],
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "entry": [
+                        "en_a"
+                      ],
+                      "exit": [
+                        "ex_a"
+                      ],
+                      "on": {
+                        "N": "b",
+                        "BACK": {
+                          "target": "#m.p.h",
+                          "reenter": true
+                        }
+                      }
+                    },
+                    "b": {
+                      "entry": [
+                        "en_b"
+                      ],
+                      "exit": [
+                        "ex_b"
+                      ],
+                      "on": {
+                        "P": "a",
+                        "BACK": {
+                          "target": "#m.p.h",
+                          "reenter": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "q": {
+              "on": {
+                "IN": "p"
+              }
+            }
+          }
+        },
+        "events": [
+          "N",
+          "OUT",
+          "IN",
+          "N",
+          "BACK"
+        ],
+        "paths": true
+      },
+      "expect": {
+        "steps": {
+          "5": {
+            "actions": [
+              "ex_b",
+              "en_s",
+              "en_b"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en_p",
+              "en_s",
+              "en_a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "a"
+              ]
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex_a",
+              "en_b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.b"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "b"
+              ]
+            ],
+            "status": "active",
+            "step": "N",
+            "value": {
+              "p": {
+                "s": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"b\"}}"
+          },
+          {
+            "actions": [
+              "ex_b",
+              "ex_s",
+              "ex_p"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "paths": [
+              [],
+              [
+                "q"
+              ]
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [
+              "en_p",
+              "en_s",
+              "en_a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "a"
+              ]
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex_a",
+              "en_b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.b"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "b"
+              ]
+            ],
+            "status": "active",
+            "step": "N",
+            "value": {
+              "p": {
+                "s": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"b\"}}"
+          },
+          {
+            "actions": [
+              "ex_b",
+              "en_s",
+              "en_b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.b"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "b"
+              ]
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": {
+                "s": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"b\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "entry": [
+                "en_p"
+              ],
+              "exit": [
+                "ex_p"
+              ],
+              "initial": "s",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "h": {
+                  "type": "history",
+                  "history": "deep",
+                  "target": "s.a"
+                },
+                "s": {
+                  "entry": [
+                    "en_s"
+                  ],
+                  "exit": [
+                    "ex_s"
+                  ],
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "entry": [
+                        "en_a"
+                      ],
+                      "exit": [
+                        "ex_a"
+                      ],
+                      "on": {
+                        "N": "b",
+                        "BACK": {
+                          "target": "#m.p.h",
+                          "reenter": true
+                        }
+                      }
+                    },
+                    "b": {
+                      "entry": [
+                        "en_b"
+                      ],
+                      "exit": [
+                        "ex_b"
+                      ],
+                      "on": {
+                        "P": "a",
+                        "BACK": {
+                          "target": "#m.p.h",
+                          "reenter": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "q": {
+              "on": {
+                "IN": "p"
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ],
+        "paths": true
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "ex_a",
+              "en_s",
+              "en_a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en_p",
+              "en_s",
+              "en_a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "a"
+              ]
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex_a",
+              "en_s",
+              "en_a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "a"
+              ]
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "entry": [
+                "en_p"
+              ],
+              "exit": [
+                "ex_p"
+              ],
+              "initial": "s",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": "s"
+                },
+                "s": {
+                  "entry": [
+                    "en_s"
+                  ],
+                  "exit": [
+                    "ex_s"
+                  ],
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "entry": [
+                        "en_a"
+                      ],
+                      "exit": [
+                        "ex_a"
+                      ],
+                      "on": {
+                        "N": "b",
+                        "BACK": {
+                          "target": "#m.p.h",
+                          "reenter": true
+                        }
+                      }
+                    },
+                    "b": {
+                      "entry": [
+                        "en_b"
+                      ],
+                      "exit": [
+                        "ex_b"
+                      ],
+                      "on": {
+                        "P": "a",
+                        "BACK": {
+                          "target": "#m.p.h",
+                          "reenter": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "q": {
+              "on": {
+                "IN": "p"
+              }
+            }
+          }
+        },
+        "events": [
+          "N",
+          "BACK"
+        ],
+        "paths": true
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "actions": [
+              "ex_b",
+              "ex_s",
+              "en_s",
+              "en_a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en_p",
+              "en_s",
+              "en_a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "a"
+              ]
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex_a",
+              "en_b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.b"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "b"
+              ]
+            ],
+            "status": "active",
+            "step": "N",
+            "value": {
+              "p": {
+                "s": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"b\"}}"
+          },
+          {
+            "actions": [
+              "ex_b",
+              "ex_s",
+              "en_s",
+              "en_a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "a"
+              ]
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "entry": [
+                "en_p"
+              ],
+              "exit": [
+                "ex_p"
+              ],
+              "initial": "s",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": "s"
+                },
+                "s": {
+                  "entry": [
+                    "en_s"
+                  ],
+                  "exit": [
+                    "ex_s"
+                  ],
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "entry": [
+                        "en_a"
+                      ],
+                      "exit": [
+                        "ex_a"
+                      ],
+                      "on": {
+                        "N": "b",
+                        "BACK": {
+                          "target": "#m.p.h",
+                          "reenter": true
+                        }
+                      }
+                    },
+                    "b": {
+                      "entry": [
+                        "en_b"
+                      ],
+                      "exit": [
+                        "ex_b"
+                      ],
+                      "on": {
+                        "P": "a",
+                        "BACK": {
+                          "target": "#m.p.h",
+                          "reenter": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "q": {
+              "on": {
+                "IN": "p"
+              }
+            }
+          }
+        },
+        "events": [
+          "N",
+          "OUT",
+          "IN",
+          "N",
+          "BACK"
+        ],
+        "paths": true
+      },
+      "expect": {
+        "steps": {
+          "5": {
+            "actions": [
+              "ex_b",
+              "ex_s",
+              "en_s",
+              "en_a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en_p",
+              "en_s",
+              "en_a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "a"
+              ]
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex_a",
+              "en_b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.b"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "b"
+              ]
+            ],
+            "status": "active",
+            "step": "N",
+            "value": {
+              "p": {
+                "s": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"b\"}}"
+          },
+          {
+            "actions": [
+              "ex_b",
+              "ex_s",
+              "ex_p"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "paths": [
+              [],
+              [
+                "q"
+              ]
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [
+              "en_p",
+              "en_s",
+              "en_a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "a"
+              ]
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex_a",
+              "en_b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.b"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "b"
+              ]
+            ],
+            "status": "active",
+            "step": "N",
+            "value": {
+              "p": {
+                "s": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"b\"}}"
+          },
+          {
+            "actions": [
+              "ex_b",
+              "ex_s",
+              "en_s",
+              "en_a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "paths": [
+              [],
+              [
+                "p"
+              ],
+              [
+                "p",
+                "s"
+              ],
+              [
+                "p",
+                "s",
+                "a"
+              ]
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "root",
+          "initial": "s0",
+          "states": {
+            "s0": {
+              "entry": [
+                "en_s0"
+              ],
+              "exit": [
+                "ex_s0"
+              ],
+              "on": {
+                "go": "#a1"
+              }
+            },
+            "P": {
+              "entry": [
+                "en_P"
+              ],
+              "exit": [
+                "ex_P"
+              ],
+              "id": "P",
+              "initial": "Q",
+              "on": {
+                "quit": "#end"
+              },
+              "states": {
+                "h": {
+                  "type": "history",
+                  "history": "deep",
+                  "target": "Q.R2.b1",
+                  "id": "h"
+                },
+                "Q": {
+                  "entry": [
+                    "en_Q"
+                  ],
+                  "exit": [
+                    "ex_Q"
+                  ],
+                  "type": "parallel",
+                  "states": {
+                    "R1": {
+                      "entry": [
+                        "en_R1"
+                      ],
+                      "exit": [
+                        "ex_R1"
+                      ],
+                      "initial": "a2",
+                      "states": {
+                        "a1": {
+                          "entry": [
+                            "en_a1"
+                          ],
+                          "exit": [
+                            "ex_a1"
+                          ],
+                          "id": "a1"
+                        },
+                        "a2": {
+                          "entry": [
+                            "en_a2"
+                          ],
+                          "exit": [
+                            "ex_a2"
+                          ]
+                        }
+                      }
+                    },
+                    "R2": {
+                      "entry": [
+                        "en_R2"
+                      ],
+                      "exit": [
+                        "ex_R2"
+                      ],
+                      "initial": "b1",
+                      "states": {
+                        "b1": {
+                          "entry": [
+                            "en_b1"
+                          ],
+                          "exit": [
+                            "ex_b1"
+                          ],
+                          "on": {
+                            "again": "#h",
+                            "next": "b2"
+                          }
+                        },
+                        "b2": {
+                          "entry": [
+                            "en_b2"
+                          ],
+                          "exit": [
+                            "ex_b2"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "end": {
+              "id": "end",
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "go",
+          "again"
+        ],
+        "paths": true
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "actions": [
+              "en_Q",
+              "en_R1",
+              "en_a2",
+              "en_R2",
+              "en_b1"
+            ],
+            "nodes": {
+              "$all": [
+                {
+                  "$has": "a1"
+                },
+                {
+                  "$has": "root.P.Q.R1.a2"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en_s0"
+            ],
+            "guards": [],
+            "nodes": [
+              "root",
+              "root.s0"
+            ],
+            "paths": [
+              [],
+              [
+                "s0"
+              ]
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s0",
+            "valueText": "\"s0\""
+          },
+          {
+            "actions": [
+              "ex_s0",
+              "en_P",
+              "en_Q",
+              "en_R1",
+              "en_a1",
+              "en_R2",
+              "en_b1"
+            ],
+            "guards": [],
+            "nodes": [
+              "P",
+              "a1",
+              "root",
+              "root.P.Q",
+              "root.P.Q.R1",
+              "root.P.Q.R2",
+              "root.P.Q.R2.b1"
+            ],
+            "paths": [
+              [],
+              [
+                "P"
+              ],
+              [
+                "P",
+                "Q"
+              ],
+              [
+                "P",
+                "Q",
+                "R1"
+              ],
+              [
+                "P",
+                "Q",
+                "R1",
+                "a1"
+              ],
+              [
+                "P",
+                "Q",
+                "R2"
+              ],
+              [
+                "P",
+                "Q",
+                "R2",
+                "b1"
+              ]
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "P": {
+                "Q": {
+                  "R1": "a1",
+                  "R2": "b1"
+                }
+              }
+            },
+            "valueText": "{\"P\":{\"Q\":{\"R1\":\"a1\",\"R2\":\"b1\"}}}"
+          },
+          {
+            "actions": [
+              "en_Q",
+              "en_R1",
+              "en_a2",
+              "en_R2",
+              "en_b1"
+            ],
+            "guards": [],
+            "nodes": [
+              "P",
+              "a1",
+              "root",
+              "root.P.Q",
+              "root.P.Q.R1",
+              "root.P.Q.R1.a2",
+              "root.P.Q.R2",
+              "root.P.Q.R2.b1"
+            ],
+            "paths": [
+              [],
+              [
+                "P"
+              ],
+              [
+                "P",
+                "Q"
+              ],
+              [
+                "P",
+                "Q",
+                "R1"
+              ],
+              [
+                "P",
+                "Q",
+                "R1",
+                "a1"
+              ],
+              [
+                "P",
+                "Q",
+                "R1",
+                "a2"
+              ],
+              [
+                "P",
+                "Q",
+                "R2"
+              ],
+              [
+                "P",
+                "Q",
+                "R2",
+                "b1"
+              ]
+            ],
+            "status": "active",
+            "step": "again",
+            "value": {
+              "P": {
+                "Q": {
+                  "R1": "a1",
+                  "R2": "b1"
+                }
+              }
+            },
+            "valueText": "{\"P\":{\"Q\":{\"R1\":\"a1\",\"R2\":\"b1\"}}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "root",
+          "initial": "s0",
+          "states": {
+            "s0": {
+              "entry": [
+                "en_s0"
+              ],
+              "exit": [
+                "ex_s0"
+              ],
+              "on": {
+                "go": "#a1"
+              }
+            },
+            "P": {
+              "entry": [
+                "en_P"
+              ],
+              "exit": [
+                "ex_P"
+              ],
+              "id": "P",
+              "initial": "Q",
+              "on": {
+                "quit": "#end"
+              },
+              "states": {
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "target": "Q.R2.b1",
+                  "id": "h"
+                },
+                "Q": {
+                  "entry": [
+                    "en_Q"
+                  ],
+                  "exit": [
+                    "ex_Q"
+                  ],
+                  "type": "parallel",
+                  "states": {
+                    "R1": {
+                      "entry": [
+                        "en_R1"
+                      ],
+                      "exit": [
+                        "ex_R1"
+                      ],
+                      "initial": "a2",
+                      "states": {
+                        "a1": {
+                          "entry": [
+                            "en_a1"
+                          ],
+                          "exit": [
+                            "ex_a1"
+                          ],
+                          "id": "a1"
+                        },
+                        "a2": {
+                          "entry": [
+                            "en_a2"
+                          ],
+                          "exit": [
+                            "ex_a2"
+                          ]
+                        }
+                      }
+                    },
+                    "R2": {
+                      "entry": [
+                        "en_R2"
+                      ],
+                      "exit": [
+                        "ex_R2"
+                      ],
+                      "initial": "b1",
+                      "states": {
+                        "b1": {
+                          "entry": [
+                            "en_b1"
+                          ],
+                          "exit": [
+                            "ex_b1"
+                          ],
+                          "on": {
+                            "again": "#h",
+                            "next": "b2"
+                          }
+                        },
+                        "b2": {
+                          "entry": [
+                            "en_b2"
+                          ],
+                          "exit": [
+                            "ex_b2"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "end": {
+              "id": "end",
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "go",
+          "again"
+        ],
+        "paths": true
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "actions": [
+              "en_Q",
+              "en_R1",
+              "en_a2",
+              "en_R2",
+              "en_b1"
+            ],
+            "nodes": {
+              "$all": [
+                {
+                  "$has": "a1"
+                },
+                {
+                  "$has": "root.P.Q.R1.a2"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en_s0"
+            ],
+            "guards": [],
+            "nodes": [
+              "root",
+              "root.s0"
+            ],
+            "paths": [
+              [],
+              [
+                "s0"
+              ]
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s0",
+            "valueText": "\"s0\""
+          },
+          {
+            "actions": [
+              "ex_s0",
+              "en_P",
+              "en_Q",
+              "en_R1",
+              "en_a1",
+              "en_R2",
+              "en_b1"
+            ],
+            "guards": [],
+            "nodes": [
+              "P",
+              "a1",
+              "root",
+              "root.P.Q",
+              "root.P.Q.R1",
+              "root.P.Q.R2",
+              "root.P.Q.R2.b1"
+            ],
+            "paths": [
+              [],
+              [
+                "P"
+              ],
+              [
+                "P",
+                "Q"
+              ],
+              [
+                "P",
+                "Q",
+                "R1"
+              ],
+              [
+                "P",
+                "Q",
+                "R1",
+                "a1"
+              ],
+              [
+                "P",
+                "Q",
+                "R2"
+              ],
+              [
+                "P",
+                "Q",
+                "R2",
+                "b1"
+              ]
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "P": {
+                "Q": {
+                  "R1": "a1",
+                  "R2": "b1"
+                }
+              }
+            },
+            "valueText": "{\"P\":{\"Q\":{\"R1\":\"a1\",\"R2\":\"b1\"}}}"
+          },
+          {
+            "actions": [
+              "en_Q",
+              "en_R1",
+              "en_a2",
+              "en_R2",
+              "en_b1"
+            ],
+            "guards": [],
+            "nodes": [
+              "P",
+              "a1",
+              "root",
+              "root.P.Q",
+              "root.P.Q.R1",
+              "root.P.Q.R1.a2",
+              "root.P.Q.R2",
+              "root.P.Q.R2.b1"
+            ],
+            "paths": [
+              [],
+              [
+                "P"
+              ],
+              [
+                "P",
+                "Q"
+              ],
+              [
+                "P",
+                "Q",
+                "R1"
+              ],
+              [
+                "P",
+                "Q",
+                "R1",
+                "a1"
+              ],
+              [
+                "P",
+                "Q",
+                "R1",
+                "a2"
+              ],
+              [
+                "P",
+                "Q",
+                "R2"
+              ],
+              [
+                "P",
+                "Q",
+                "R2",
+                "b1"
+              ]
+            ],
+            "status": "active",
+            "step": "again",
+            "value": {
+              "P": {
+                "Q": {
+                  "R1": "a1",
+                  "R2": "b1"
+                }
+              }
+            },
+            "valueText": "{\"P\":{\"Q\":{\"R1\":\"a1\",\"R2\":\"b1\"}}}"
+          }
+        ]
+      }
+    }
+  ]
+}

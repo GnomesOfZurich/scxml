@@ -1,0 +1,660 @@
+{
+  "id": "region-order-after-reentry",
+  "claim": "After a region of a parallel state is exited and entered again, its key may move to the end of the state value, and the region asked first for a transition, so the winner of a conflict between regions, moves with it.",
+  "verdict": "CONTRADICTED",
+  "observed": "No form moved a region's key. A reentering self transition on region r1, a transition from r1's child to r1, a transition from r2 into r1 and a transition inside r1 all leave the value as {\"r1\":...,\"r2\":...}: every transition whose domain is the parallel state exits and enters all its regions, which go back into the node set in document order, and a transition inside one region does not exit the region. After the reentry, event E is still taken by r1 (out1), as before it.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "x",
+                  "on": {
+                    "RE": {
+                      "target": "r1",
+                      "reenter": true
+                    }
+                  },
+                  "states": {
+                    "x": {
+                      "on": {
+                        "UP": "#m.P.r1",
+                        "E": "#m.out1",
+                        "XY": "y"
+                      }
+                    },
+                    "y": {
+                      "on": {
+                        "E": "#m.out1"
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "u",
+                  "states": {
+                    "u": {
+                      "on": {
+                        "E": "#m.out2",
+                        "TO1": "#m.P.r1.y"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "out1": {},
+            "out2": {}
+          }
+        },
+        "events": [
+          "RE"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "valueText": "{\"P\":{\"r2\":\"u\",\"r1\":\"x\"}}"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.x",
+              "m.P.r2",
+              "m.P.r2.u"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": "x",
+                "r2": "u"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"x\",\"r2\":\"u\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.x",
+              "m.P.r2",
+              "m.P.r2.u"
+            ],
+            "status": "active",
+            "step": "RE",
+            "value": {
+              "P": {
+                "r1": "x",
+                "r2": "u"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"x\",\"r2\":\"u\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "x",
+                  "on": {
+                    "RE": {
+                      "target": "r1",
+                      "reenter": true
+                    }
+                  },
+                  "states": {
+                    "x": {
+                      "on": {
+                        "UP": "#m.P.r1",
+                        "E": "#m.out1",
+                        "XY": "y"
+                      }
+                    },
+                    "y": {
+                      "on": {
+                        "E": "#m.out1"
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "u",
+                  "states": {
+                    "u": {
+                      "on": {
+                        "E": "#m.out2",
+                        "TO1": "#m.P.r1.y"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "out1": {},
+            "out2": {}
+          }
+        },
+        "events": [
+          "UP"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "valueText": "{\"P\":{\"r2\":\"u\",\"r1\":\"x\"}}"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.x",
+              "m.P.r2",
+              "m.P.r2.u"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": "x",
+                "r2": "u"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"x\",\"r2\":\"u\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.x",
+              "m.P.r2",
+              "m.P.r2.u"
+            ],
+            "status": "active",
+            "step": "UP",
+            "value": {
+              "P": {
+                "r1": "x",
+                "r2": "u"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"x\",\"r2\":\"u\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "x",
+                  "on": {
+                    "RE": {
+                      "target": "r1",
+                      "reenter": true
+                    }
+                  },
+                  "states": {
+                    "x": {
+                      "on": {
+                        "UP": "#m.P.r1",
+                        "E": "#m.out1",
+                        "XY": "y"
+                      }
+                    },
+                    "y": {
+                      "on": {
+                        "E": "#m.out1"
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "u",
+                  "states": {
+                    "u": {
+                      "on": {
+                        "E": "#m.out2",
+                        "TO1": "#m.P.r1.y"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "out1": {},
+            "out2": {}
+          }
+        },
+        "events": [
+          "TO1"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "valueText": "{\"P\":{\"r2\":\"u\",\"r1\":\"y\"}}"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.x",
+              "m.P.r2",
+              "m.P.r2.u"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": "x",
+                "r2": "u"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"x\",\"r2\":\"u\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.y",
+              "m.P.r2",
+              "m.P.r2.u"
+            ],
+            "status": "active",
+            "step": "TO1",
+            "value": {
+              "P": {
+                "r1": "y",
+                "r2": "u"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"y\",\"r2\":\"u\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "x",
+                  "on": {
+                    "RE": {
+                      "target": "r1",
+                      "reenter": true
+                    }
+                  },
+                  "states": {
+                    "x": {
+                      "on": {
+                        "UP": "#m.P.r1",
+                        "E": "#m.out1",
+                        "XY": "y"
+                      }
+                    },
+                    "y": {
+                      "on": {
+                        "E": "#m.out1"
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "u",
+                  "states": {
+                    "u": {
+                      "on": {
+                        "E": "#m.out2",
+                        "TO1": "#m.P.r1.y"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "out1": {},
+            "out2": {}
+          }
+        },
+        "events": [
+          "XY"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "valueText": "{\"P\":{\"r1\":\"y\",\"r2\":\"u\"}}"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.x",
+              "m.P.r2",
+              "m.P.r2.u"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": "x",
+                "r2": "u"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"x\",\"r2\":\"u\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.y",
+              "m.P.r2",
+              "m.P.r2.u"
+            ],
+            "status": "active",
+            "step": "XY",
+            "value": {
+              "P": {
+                "r1": "y",
+                "r2": "u"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"y\",\"r2\":\"u\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "x",
+                  "on": {
+                    "RE": {
+                      "target": "r1",
+                      "reenter": true
+                    }
+                  },
+                  "states": {
+                    "x": {
+                      "on": {
+                        "UP": "#m.P.r1",
+                        "E": "#m.out1",
+                        "XY": "y"
+                      }
+                    },
+                    "y": {
+                      "on": {
+                        "E": "#m.out1"
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "u",
+                  "states": {
+                    "u": {
+                      "on": {
+                        "E": "#m.out2",
+                        "TO1": "#m.P.r1.y"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "out1": {},
+            "out2": {}
+          }
+        },
+        "events": [
+          "RE",
+          "E"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "nodes": [
+              "m",
+              "m.out2"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.x",
+              "m.P.r2",
+              "m.P.r2.u"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": "x",
+                "r2": "u"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"x\",\"r2\":\"u\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.x",
+              "m.P.r2",
+              "m.P.r2.u"
+            ],
+            "status": "active",
+            "step": "RE",
+            "value": {
+              "P": {
+                "r1": "x",
+                "r2": "u"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"x\",\"r2\":\"u\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.out1"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": "out1",
+            "valueText": "\"out1\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "x",
+                  "on": {
+                    "RE": {
+                      "target": "r1",
+                      "reenter": true
+                    }
+                  },
+                  "states": {
+                    "x": {
+                      "on": {
+                        "UP": "#m.P.r1",
+                        "E": "#m.out1",
+                        "XY": "y"
+                      }
+                    },
+                    "y": {
+                      "on": {
+                        "E": "#m.out1"
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "u",
+                  "states": {
+                    "u": {
+                      "on": {
+                        "E": "#m.out2",
+                        "TO1": "#m.P.r1.y"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "out1": {},
+            "out2": {}
+          }
+        },
+        "events": [
+          "E"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.out1"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.x",
+              "m.P.r2",
+              "m.P.r2.u"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": "x",
+                "r2": "u"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"x\",\"r2\":\"u\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.out1"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": "out1",
+            "valueText": "\"out1\""
+          }
+        ]
+      }
+    }
+  ]
+}

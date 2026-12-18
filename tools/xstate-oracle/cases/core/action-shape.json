@@ -1,0 +1,110 @@
+{
+  "id": "action-shape",
+  "claim": "An action is a string or {type, params}; params may be any value; other keys pass through; an action without implementation is skipped silently.",
+  "verdict": "CONFIRMED",
+  "observed": "Entry actions run as s, o(5), p([1,2]), q(null), u (the extra key ignored), last; the unimplemented skip is passed over with no error.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "s",
+                {
+                  "type": "o",
+                  "params": 5
+                },
+                {
+                  "type": "p",
+                  "params": [
+                    1,
+                    2
+                  ]
+                },
+                {
+                  "type": "q",
+                  "params": null
+                },
+                {
+                  "type": "u",
+                  "extra": 1
+                },
+                "skip",
+                "last"
+              ]
+            }
+          }
+        },
+        "events": [],
+        "missingActions": [
+          "skip"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "actions": [
+              "s",
+              {
+                "type": "o",
+                "params": 5
+              },
+              {
+                "type": "p",
+                "params": [
+                  1,
+                  2
+                ]
+              },
+              {
+                "type": "q",
+                "params": null
+              },
+              "u",
+              "last"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "s",
+              {
+                "params": 5,
+                "type": "o"
+              },
+              {
+                "params": [
+                  1,
+                  2
+                ],
+                "type": "p"
+              },
+              {
+                "params": null,
+                "type": "q"
+              },
+              "u",
+              "last"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

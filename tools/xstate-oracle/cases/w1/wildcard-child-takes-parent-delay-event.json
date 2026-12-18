@@ -1,0 +1,169 @@
+{
+  "id": "wildcard-child-takes-parent-delay-event",
+  "claim": "A '*' key matches every event, including the internal delay event of an ancestor: with '*' on the child c of a state p that has after 1000 to q, the delay event goes to c's '*' and p never moves to q.",
+  "verdict": "CONFIRMED",
+  "observed": "A * key on s takes any event to x; with * on the child c, at 1000 ms the machine goes to p.d and stays there, p never reaches q.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "*": "x"
+              }
+            },
+            "x": {}
+          }
+        },
+        "events": [
+          "anything"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.x"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "anything",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "c",
+              "after": {
+                "1000": "q"
+              },
+              "states": {
+                "c": {
+                  "on": {
+                    "*": "d"
+                  }
+                },
+                "d": {}
+              }
+            },
+            "q": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          },
+          {
+            "advance": 5000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.d"
+            ]
+          },
+          "2": {
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.d"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "c"
+            },
+            "valueText": "{\"p\":\"c\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.d"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "p": "d"
+            },
+            "valueText": "{\"p\":\"d\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.d"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 5000
+            },
+            "value": {
+              "p": "d"
+            },
+            "valueText": "{\"p\":\"d\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+[install]
+# Refuse to resolve a package version published less than seven days ago
+# (604800 seconds). This guards resolution only: when bun picks a version for
+# a range or a new dependency. A version the committed lockfile already holds
+# is installed as locked and is not checked again, and the setting says
+# nothing about what a version contains.
+minimumReleaseAge = 604800

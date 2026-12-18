@@ -1,0 +1,119 @@
+name: Tag release
+
+# A squash merge of the release pull request into main is a release. On
+# every push to main this workflow reads the version from Cargo.toml; when
+# scripts/ci/check-release-agreement.sh passes (Cargo.toml, wasm/Cargo.toml
+# and the newest CHANGELOG.md heading agree) and no tag v<version> exists,
+# it creates that tag at the pushed commit and starts release.yml from it.
+#
+# It tags only the head of main, and only while rulesets protect main
+# (pull request required, no force push, no deletion): a run for any other
+# ref, or for a commit main has moved past, ends by name. A tag that exists
+# already at the pushed commit ends the run with "already tagged"; a tag
+# that exists at another commit ends it with an error, since that version
+# can then never be released from main. A patch release on release/X.Y.x is
+# tagged by hand.
+#
+# A tag created with the workflow's own token starts no workflow by itself,
+# hence the explicit start of release.yml from the tag. If this workflow
+# fails, the maintainer pushes the tag by hand on the head of main, which is
+# what it replaces.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: tag-main
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Tag the release on main
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # create the tag
+      actions: write    # start release.yml from it
+    steps:
+      # The ref is checked before anything is read from the checkout: a
+      # dispatch from another branch would otherwise tag that branch's head.
+      - name: The run is for main
+        run: |
+          set -eu
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::refused: release tags are made on main only, and this run is for $GITHUB_REF"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: The commit is the head of main, and rulesets protect main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
+          head=$(git rev-parse origin/main)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::refused: main is at ${head} now, not at ${GITHUB_SHA}; only the head of main is tagged"
+            exit 1
+          fi
+          rules=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/rules/branches/main" --jq '.[].type')
+          for want in pull_request non_fast_forward deletion; do
+            if ! grep -qx "$want" <<<"$rules"; then
+              echo "::error::refused: main has no active ruleset rule '$want'; nothing is tagged until rulesets protect main"
+              exit 1
+            fi
+          done
+          echo "OK: ${GITHUB_SHA} is the head of main, which rulesets protect"
+
+      - name: Cargo.toml, wasm/Cargo.toml and CHANGELOG.md agree on the version
+        id: version
+        run: |
+          set -eu
+          bash scripts/ci/check-release-agreement.sh
+          version=$(sed -n '/^\[package\]/,/^\[/s/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)
+          tag="v${version}"
+          bash scripts/ci/check-release-agreement.sh --tag "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Create the tag at the pushed commit, unless it exists
+        id: create
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -eu
+          # Not a pipeline: a pipeline's status is its last command's.
+          listed=$(git ls-remote --tags origin "refs/tags/${TAG}")
+          if [ -n "$listed" ]; then
+            git fetch --no-tags origin "+refs/tags/${TAG}:refs/tag-check/tag"
+            at=$(git rev-parse "refs/tag-check/tag^{commit}")
+            if [ "$at" != "$GITHUB_SHA" ]; then
+              echo "::error::refused: ${TAG} exists at ${at}, not at ${GITHUB_SHA}; this version cannot be released from main"
+              exit 1
+            fi
+            echo "already tagged: ${TAG} is at ${at}; nothing to do"
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f ref="refs/tags/${TAG}" -f sha="${GITHUB_SHA}" > /dev/null
+          echo "created=true" >> "$GITHUB_OUTPUT"
+          echo "OK: ${TAG} created at ${GITHUB_SHA}"
+
+      - name: Start the release workflow from the tag
+        if: steps.create.outputs.created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -eu
+          gh workflow run release.yml --repo "${GITHUB_REPOSITORY}" --ref "${TAG}"
+          echo "OK: release.yml started from ${TAG}; approve the release deployment when it asks"

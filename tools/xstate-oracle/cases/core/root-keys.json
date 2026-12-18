@@ -1,0 +1,196 @@
+{
+  "id": "root-keys",
+  "claim": "entry, exit, on, always and after are legal on the root; root entry runs at start; root exit runs when the machine reaches done and on a reentering root transition, not on stop.",
+  "verdict": "CONFIRMED",
+  "observed": "Root entry runs at start, the root's on and after keys run, and the root's exit runs when the final child is reached. Stopping the actor runs no exit action (status stopped).",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "entry": "enM",
+          "exit": "exM",
+          "on": {
+            "E": {
+              "actions": "rootE"
+            }
+          },
+          "after": {
+            "100": {
+              "actions": "late"
+            }
+          },
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "FIN": "f"
+              }
+            },
+            "f": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "E",
+          {
+            "advance": 100
+          },
+          "FIN"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "actions": [
+              "enM"
+            ]
+          },
+          "1": {
+            "actions": [
+              "rootE"
+            ]
+          },
+          "2": {
+            "actions": [
+              "late"
+            ]
+          },
+          "3": {
+            "status": "done",
+            "actions": {
+              "$has": "exM"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enM"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "rootE"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "late"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "exM"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.f"
+            ],
+            "status": "done",
+            "step": "FIN",
+            "value": "f",
+            "valueText": "\"f\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "entry": "enM",
+          "exit": "exM",
+          "initial": "a",
+          "states": {
+            "a": {
+              "exit": "exA"
+            }
+          }
+        },
+        "events": [
+          {
+            "stop": true
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "stopped",
+            "actions": {
+              "$not": {
+                "$has": "exM"
+              }
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enM"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "stopped",
+            "step": {
+              "stop": true
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

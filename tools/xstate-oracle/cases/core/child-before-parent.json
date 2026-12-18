@@ -1,0 +1,357 @@
+{
+  "id": "child-before-parent",
+  "claim": "Selection starts at each active atomic state and climbs; a selected transition, even a targetless one, stops the climb; in a parallel state every region is asked in the key order of the state value and the parallel state's own transitions are tried only when no region selected one; of two conflicting transitions the earlier one wins.",
+  "verdict": "CONFIRMED",
+  "observed": "The child's transition wins, also when targetless against a targeted parent transition. In a parallel state a region's E blocks the parallel state's own E; on F, which no region takes, the parallel state's runs. Two regions both taking E to targets outside: the first region's (t1, out1) wins.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "c",
+              "on": {
+                "E": {
+                  "actions": "parent"
+                }
+              },
+              "states": {
+                "c": {
+                  "on": {
+                    "E": {
+                      "actions": "child"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "E"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "child"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "c"
+            },
+            "valueText": "{\"p\":\"c\"}"
+          },
+          {
+            "actions": [
+              "child"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "p": "c"
+            },
+            "valueText": "{\"p\":\"c\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "c",
+              "on": {
+                "E": "q"
+              },
+              "states": {
+                "c": {
+                  "on": {
+                    "E": {
+                      "actions": "child"
+                    }
+                  }
+                }
+              }
+            },
+            "q": {}
+          }
+        },
+        "events": [
+          "E"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "child"
+            ],
+            "value": {
+              "p": "c"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "c"
+            },
+            "valueText": "{\"p\":\"c\"}"
+          },
+          {
+            "actions": [
+              "child"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "p": "c"
+            },
+            "valueText": "{\"p\":\"c\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "on": {
+                "E": {
+                  "actions": "par"
+                },
+                "F": {
+                  "actions": "par"
+                }
+              },
+              "states": {
+                "r1": {
+                  "on": {
+                    "E": {
+                      "actions": "r1"
+                    }
+                  }
+                },
+                "r2": {}
+              }
+            }
+          }
+        },
+        "events": [
+          "E",
+          "F"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "r1"
+            ]
+          },
+          "2": {
+            "actions": [
+              "par"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r2"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": {},
+                "r2": {}
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":{},\"r2\":{}}}"
+          },
+          {
+            "actions": [
+              "r1"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r2"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "P": {
+                "r1": {},
+                "r2": {}
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":{},\"r2\":{}}}"
+          },
+          {
+            "actions": [
+              "par"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r2"
+            ],
+            "status": "active",
+            "step": "F",
+            "value": {
+              "P": {
+                "r1": {},
+                "r2": {}
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":{},\"r2\":{}}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "on": {
+                    "E": {
+                      "target": "#m.out1",
+                      "actions": "t1"
+                    }
+                  }
+                },
+                "r2": {
+                  "on": {
+                    "E": {
+                      "target": "#m.out2",
+                      "actions": "t2"
+                    }
+                  }
+                }
+              }
+            },
+            "out1": {},
+            "out2": {}
+          }
+        },
+        "events": [
+          "E"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "t1"
+            ],
+            "value": "out1"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r2"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": {},
+                "r2": {}
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":{},\"r2\":{}}}"
+          },
+          {
+            "actions": [
+              "t1"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.out1"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": "out1",
+            "valueText": "\"out1\""
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "completion-exact-key-before-star",
+  "claim": "An on key xstate.done.state.<id> is selected for the state's completion before a '*' key on the same state, whatever their order in the configuration.",
+  "verdict": "CONFIRMED",
+  "observed": "With '*' first and xstate.done.state.m.q second in q's on map, q's completion runs only 'exact'.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "initial": "q1",
+              "on": {
+                "*": {
+                  "actions": "star"
+                },
+                "xstate.done.state.m.q": {
+                  "actions": "exact"
+                }
+              },
+              "states": {
+                "q1": {
+                  "on": {
+                    "go": "qf"
+                  }
+                },
+                "qf": {
+                  "type": "final"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "exact"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q",
+              "m.q.q1"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "q": "q1"
+            },
+            "valueText": "{\"q\":\"q1\"}"
+          },
+          {
+            "actions": [
+              "exact"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q",
+              "m.q.qf"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "q": "qf"
+            },
+            "valueText": "{\"q\":\"qf\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

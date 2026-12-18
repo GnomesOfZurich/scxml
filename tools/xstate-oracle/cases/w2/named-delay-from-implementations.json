@@ -1,0 +1,98 @@
+{
+  "id": "named-delay-from-implementations",
+  "claim": "A named delay is an ordinary XState form: after {timeout: x} with the delay timeout given in the implementations fires after that many milliseconds.",
+  "verdict": "CONFIRMED",
+  "observed": "With delays {timeout: 100}, the machine is in w after 99 ms and in the final x (status done) after 100 ms.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "w",
+          "states": {
+            "w": {
+              "after": {
+                "timeout": "x"
+              }
+            },
+            "x": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 99
+          },
+          {
+            "advance": 1
+          }
+        ],
+        "delays": {
+          "timeout": 100
+        }
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.w"
+            ]
+          },
+          "2": {
+            "status": "done",
+            "nodes": [
+              "m",
+              "m.x"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.w"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "w",
+            "valueText": "\"w\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.w"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 99
+            },
+            "value": "w",
+            "valueText": "\"w\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "done",
+            "step": {
+              "advance": 1
+            },
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    }
+  ]
+}

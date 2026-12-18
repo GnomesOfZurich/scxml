@@ -1,5 +1,8 @@
 //! Parse and validate all example SCXML files to ensure they stay valid.
 
+#[path = "common/examples.rs"]
+pub mod examples;
+
 use scxml::{flatten, parse_xml, stats, validate};
 
 #[cfg(feature = "xstate")]
@@ -120,7 +123,7 @@ fn example_onboarding_approval() {
     assert!(mermaid.contains("--")); // parallel region separator
 
     // XML roundtrip preserves structure.
-    let xml_out = scxml::export::xml::to_xml(&chart);
+    let xml_out = scxml::export::xml::to_xml(&chart).unwrap();
     let chart2 = parse_xml(&xml_out).unwrap();
     validate(&chart2).unwrap();
     assert_eq!(
@@ -131,14 +134,8 @@ fn example_onboarding_approval() {
 
 #[test]
 fn all_examples_produce_valid_dot() {
-    for name in [
-        "new_product_approval.scxml",
-        "document_lifecycle.scxml",
-        "settlement.scxml",
-        "parallel_checks.scxml",
-        "onboarding_approval.scxml",
-    ] {
-        let xml = load_example(name);
+    for name in examples::names() {
+        let xml = examples::text(&name);
         let chart = parse_xml(&xml).unwrap();
         let dot = scxml::export::dot::to_dot(&chart);
         assert!(
@@ -193,27 +190,22 @@ fn example_onboarding_approval_xstate() {
 ///
 /// Invariants any well-formed `ResolvedChart` must satisfy:
 /// - Every source state appears in the resolved chart (preserves hierarchy)
-/// - `defined_in` of every transition resolves to a real state id
+/// - Every transition is listed by its source, and only by it
 /// - The `events` catalog is sorted, deduplicated, and a superset of every
 ///   transition's `event`
 /// - Top-level resolved states have `parent == None`; nested ones have `parent
-///   == Some(..)`
-/// - `initial_child` (when set) references an actual child id
+///   == Some(..)`, a state before them that lists them as a child
+/// - Every state of `initial` is a proper descendant, and a compound state
+///   has one
 #[test]
 fn all_examples_resolve_with_valid_invariants() {
     use std::collections::HashSet;
 
-    for name in [
-        "new_product_approval.scxml",
-        "document_lifecycle.scxml",
-        "settlement.scxml",
-        "parallel_checks.scxml",
-        "onboarding_approval.scxml",
-    ] {
-        let xml = load_example(name);
+    for name in examples::names() {
+        let xml = examples::text(&name);
         let chart = parse_xml(&xml).unwrap();
         validate(&chart).unwrap();
-        let resolved = scxml::resolve(&chart);
+        let resolved = scxml::resolve(&chart).unwrap();
 
         let source_state_count = chart.iter_all_states().count();
         assert_eq!(
@@ -222,7 +214,6 @@ fn all_examples_resolve_with_valid_invariants() {
             "resolved chart drops or invents states for {name}"
         );
 
-        let state_ids: HashSet<&str> = resolved.states.iter().map(|s| s.id.as_str()).collect();
         let event_set: HashSet<&str> = resolved.events.iter().map(|e| e.as_str()).collect();
 
         // Event catalog sorted + deduplicated.
@@ -234,13 +225,23 @@ fn all_examples_resolve_with_valid_invariants() {
             "events catalog not sorted+deduped for {name}"
         );
 
-        for state in &resolved.states {
-            let children_set: HashSet<&str> = state.children.iter().map(|c| c.as_str()).collect();
-
-            if let Some(ref ic) = state.initial_child {
+        for (index, state) in resolved.states.iter().enumerate() {
+            for initial in &state.initial {
+                let mut at = resolved.states[initial.index()].parent;
+                while at.is_some_and(|p| p.index() != index) {
+                    at = at.and_then(|p| resolved.states[p.index()].parent);
+                }
                 assert!(
-                    children_set.contains(ic.as_str()),
-                    "{name}: state {} initial_child {ic} not in children",
+                    at.is_some(),
+                    "{name}: state {} enters {} by default, which is not below it",
+                    state.id,
+                    resolved.states[initial.index()].id
+                );
+            }
+            if state.kind == scxml::StateKind::Compound {
+                assert!(
+                    !state.initial.is_empty(),
+                    "{name}: {} has no initial",
                     state.id
                 );
             }
@@ -252,58 +253,68 @@ fn all_examples_resolve_with_valid_invariants() {
                     state.id
                 );
             } else {
+                let parent = state.parent.expect("a nested state has a parent");
                 assert!(
-                    state.parent.is_some(),
-                    "{name}: nested state {} missing parent",
+                    parent.index() < index
+                        && resolved.states[parent.index()]
+                            .children
+                            .iter()
+                            .any(|c| c.index() == index),
+                    "{name}: nested state {} has a parent that does not list it",
                     state.id
                 );
             }
 
             for t in &state.transitions {
-                assert!(
-                    state_ids.contains(t.defined_in.as_str()),
-                    "{name}: transition in state {} has defined_in {} not in chart",
-                    state.id,
-                    t.defined_in
+                assert_eq!(
+                    resolved.transitions[t.index()].source.index(),
+                    index,
+                    "{name}: state {} lists a transition of another state",
+                    state.id
                 );
-                if let Some(ref ev) = t.event {
-                    assert!(
-                        event_set.contains(ev.as_str()),
-                        "{name}: event {ev} missing from catalog",
-                    );
-                }
             }
         }
+        let listed: usize = resolved.states.iter().map(|s| s.transitions.len()).sum();
+        assert_eq!(listed, resolved.transitions.len(), "{name}: unlisted rows");
+        let source_events: HashSet<&str> = chart
+            .iter_all_states()
+            .flat_map(|s| s.transitions.iter().filter_map(|t| t.event.as_deref()))
+            .collect();
+        assert!(
+            source_events.is_subset(&event_set),
+            "{name}: an event is missing from the catalog"
+        );
     }
 }
 
 /// Pin the inheritance contract on the onboarding example: every descendant of
 /// `parallel_checks` should inherit its `checks_complete` and `checks_failed`
 /// exit transitions. This is the most semantically interesting `resolve()`
-/// behavior — making implicit W3C inheritance explicit.
+/// behavior: it makes implicit W3C inheritance explicit.
 #[test]
 fn onboarding_descendants_inherit_parallel_exit_transitions() {
     let xml = load_example("onboarding_approval.scxml");
     let chart = parse_xml(&xml).unwrap();
-    let resolved = scxml::resolve(&chart);
+    let resolved = scxml::resolve(&chart).unwrap();
 
     // Every descendant of `parallel_checks` (kyc, credit, aml, and their
     // children) must have `checks_complete` and `checks_failed` in its
-    // effective transitions, with `defined_in == "parallel_checks"`.
+    // effective transitions, with `parallel_checks` as their source.
+    let parallel = resolved
+        .states
+        .iter()
+        .position(|s| s.id == "parallel_checks")
+        .expect("the example has parallel_checks");
     let descendant_ids: Vec<&str> = resolved
         .states
         .iter()
         .filter(|s| {
-            let mut cursor = s.parent.as_deref();
+            let mut cursor = s.parent;
             while let Some(p) = cursor {
-                if p == "parallel_checks" {
+                if p.index() == parallel {
                     return true;
                 }
-                cursor = resolved
-                    .states
-                    .iter()
-                    .find(|x| x.id == p)
-                    .and_then(|x| x.parent.as_deref());
+                cursor = resolved.states[p.index()].parent;
             }
             false
         })
@@ -316,13 +327,18 @@ fn onboarding_descendants_inherit_parallel_exit_transitions() {
     );
 
     for id in &descendant_ids {
-        let state = resolved.states.iter().find(|s| s.id == *id).unwrap();
-        let has_complete = state.transitions.iter().any(|t| {
-            t.event.as_deref() == Some("checks_complete") && t.defined_in == "parallel_checks"
-        });
-        let has_failed = state.transitions.iter().any(|t| {
-            t.event.as_deref() == Some("checks_failed") && t.defined_in == "parallel_checks"
-        });
+        let at = resolved.states.iter().position(|s| s.id == *id).unwrap();
+        let takes = |event: &str| {
+            resolved
+                .effective_transitions(scxml::StateId::new(at as u32))
+                .map(|t| &resolved.transitions[t.index()])
+                .any(|t| {
+                    t.source.index() == parallel
+                        && t.descriptors.iter().any(|d| d.name() == Some(event))
+                })
+        };
+        let has_complete = takes("checks_complete");
+        let has_failed = takes("checks_failed");
         assert!(
             has_complete,
             "descendant {id} missing inherited checks_complete from parallel_checks"
@@ -336,16 +352,10 @@ fn onboarding_descendants_inherit_parallel_exit_transitions() {
 
 #[test]
 fn all_examples_roundtrip_xml() {
-    for name in [
-        "new_product_approval.scxml",
-        "document_lifecycle.scxml",
-        "settlement.scxml",
-        "parallel_checks.scxml",
-        "onboarding_approval.scxml",
-    ] {
-        let xml = load_example(name);
+    for name in examples::names() {
+        let xml = examples::text(&name);
         let chart = parse_xml(&xml).unwrap();
-        let exported = scxml::export::xml::to_xml(&chart);
+        let exported = scxml::export::xml::to_xml(&chart).unwrap();
         let chart2 = parse_xml(&exported).unwrap();
         validate(&chart2).unwrap();
         assert_eq!(
@@ -354,4 +364,157 @@ fn all_examples_roundtrip_xml() {
             "state count mismatch after roundtrip for {name}"
         );
     }
+}
+
+/// The state kinds each example file holds, in the order compound, parallel,
+/// history. The table in examples/README.md names a kind for a file only when
+/// the file holds it; `examples_readme_names_only_kinds_the_files_hold`
+/// reads the table and checks that.
+const EXAMPLE_STATE_KINDS: [(&str, bool, bool, bool); 6] = [
+    // (file, compound, parallel, history)
+    ("document_lifecycle.scxml", false, false, false),
+    ("history_modes.scxml", true, false, true),
+    ("new_product_approval.scxml", false, false, false),
+    ("onboarding_approval.scxml", true, true, false),
+    ("parallel_checks.scxml", true, true, false),
+    ("settlement.scxml", false, false, false),
+];
+
+#[test]
+fn examples_contain_the_state_kinds_their_table_names() {
+    use scxml::StateKind;
+
+    let mut listed: Vec<&str> = EXAMPLE_STATE_KINDS.iter().map(|k| k.0).collect();
+    listed.sort_unstable();
+    let mut on_disk: Vec<String> = std::fs::read_dir("examples")
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".scxml"))
+        .collect();
+    on_disk.sort_unstable();
+    assert_eq!(listed, on_disk, "every example file has a row in the list");
+
+    for (file, compound, parallel, history) in EXAMPLE_STATE_KINDS {
+        let chart = parse_xml(&load_example(file)).unwrap();
+        let has = |want: fn(&StateKind) -> bool| chart.iter_all_states().any(|s| want(&s.kind));
+        assert_eq!(
+            has(|k| *k == StateKind::Compound),
+            compound,
+            "{file}: compound states"
+        );
+        assert_eq!(
+            has(|k| *k == StateKind::Parallel),
+            parallel,
+            "{file}: parallel states"
+        );
+        assert_eq!(
+            has(|k| matches!(k, StateKind::History(_))),
+            history,
+            "{file}: history states"
+        );
+        assert!(
+            has(|k| *k == StateKind::Final),
+            "{file}: every example ends in a final state"
+        );
+    }
+}
+
+/// The words of the "Key features" column of examples/README.md that name a
+/// state kind, in the order compound, parallel, history. A cell names a kind
+/// when it holds one of the kind's words, in any case.
+const KIND_WORDS: [&[&str]; 3] = [
+    &["compound", "nested hierarchy", "hierarchical"],
+    &["parallel"],
+    &["history"],
+];
+
+/// The rows of the table of SCXML definitions in examples/README.md: each
+/// file and its "Key features" cell. Fails when the table cannot be read.
+fn readme_rows() -> Vec<(String, String)> {
+    let readme = std::fs::read_to_string("examples/README.md").expect("examples/README.md is read");
+    let mut lines = readme.lines().map(str::trim);
+    let header = lines
+        .by_ref()
+        .find(|l| l.starts_with('|') && l.contains("File") && l.contains("Key features"))
+        .expect("examples/README.md holds a table with the columns File and Key features");
+    let columns: Vec<&str> = header.trim_matches('|').split('|').map(str::trim).collect();
+    let file_at = columns
+        .iter()
+        .position(|c| *c == "File")
+        .expect("a File column");
+    let features_at = columns
+        .iter()
+        .position(|c| *c == "Key features")
+        .expect("a Key features column");
+    let rule = lines.next().expect("the table has a rule under its header");
+    assert!(
+        rule.starts_with('|') && rule.chars().all(|c| matches!(c, '|' | '-' | ':' | ' ')),
+        "the line under the header is not a table rule: {rule}"
+    );
+    let rows: Vec<(String, String)> = lines
+        .take_while(|l| l.starts_with('|'))
+        .map(|row| {
+            let cells: Vec<&str> = row.trim_matches('|').split('|').map(str::trim).collect();
+            assert_eq!(
+                cells.len(),
+                columns.len(),
+                "a row with another number of cells: {row}"
+            );
+            (
+                cells[file_at].trim_matches('`').to_string(),
+                cells[features_at].to_lowercase(),
+            )
+        })
+        .collect();
+    assert!(
+        !rows.is_empty(),
+        "the table of examples/README.md has no row"
+    );
+    rows
+}
+
+#[test]
+fn examples_readme_names_only_kinds_the_files_hold() {
+    use scxml::StateKind;
+
+    let rows = readme_rows();
+    let mut in_table: Vec<&str> = rows.iter().map(|(file, _)| file.as_str()).collect();
+    in_table.sort_unstable();
+    let mut listed: Vec<&str> = EXAMPLE_STATE_KINDS.iter().map(|k| k.0).collect();
+    listed.sort_unstable();
+    assert_eq!(
+        in_table, listed,
+        "the table and the example files name the same files"
+    );
+
+    let mut wrong = Vec::new();
+    for (file, features) in &rows {
+        let chart = parse_xml(&load_example(file)).unwrap();
+        let held = [
+            chart
+                .iter_all_states()
+                .any(|s| s.kind == StateKind::Compound),
+            chart
+                .iter_all_states()
+                .any(|s| s.kind == StateKind::Parallel),
+            chart
+                .iter_all_states()
+                .any(|s| matches!(s.kind, StateKind::History(_))),
+        ];
+        for ((words, held), kind) in KIND_WORDS
+            .iter()
+            .zip(held)
+            .zip(["compound", "parallel", "history"])
+        {
+            if words.iter().any(|w| features.contains(w)) && !held {
+                wrong.push(format!(
+                    "{file}: the table names {kind} states, the file holds none"
+                ));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "examples/README.md disagrees with the files: {wrong:#?}"
+    );
 }

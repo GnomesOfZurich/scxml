@@ -1,0 +1,214 @@
+{
+  "id": "parallel-region-transition-hides-ancestor-transition",
+  "claim": "When any region of a parallel state selects a transition for an event, XState does not ask the parallel state's own transitions for it: with one region whose state has a targetless go, go runs only log and stays in p, and the same holds when a second region has no go transition.",
+  "verdict": "CONFIRMED",
+  "observed": "With one region and with a second region that has no go transition, go runs only log and the configuration stays in p (x, and y in the second run); p's transition to out never runs.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "on": {
+                "go": {
+                  "target": "out",
+                  "actions": "leave"
+                }
+              },
+              "states": {
+                "r": {
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "on": {
+                        "go": {
+                          "actions": [
+                            "log"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "out": {}
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "log"
+            ],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r",
+              "m.p.r.x"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r",
+              "m.p.r.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r": "x"
+              }
+            },
+            "valueText": "{\"p\":{\"r\":\"x\"}}"
+          },
+          {
+            "actions": [
+              "log"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r",
+              "m.p.r.x"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "p": {
+                "r": "x"
+              }
+            },
+            "valueText": "{\"p\":{\"r\":\"x\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "on": {
+                "go": {
+                  "target": "out",
+                  "actions": "leave"
+                }
+              },
+              "states": {
+                "r": {
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "on": {
+                        "go": {
+                          "actions": [
+                            "log"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "y",
+                  "states": {
+                    "y": {}
+                  }
+                }
+              }
+            },
+            "out": {}
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "log"
+            ],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r",
+              "m.p.r.x",
+              "m.p.r2",
+              "m.p.r2.y"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r",
+              "m.p.r.x",
+              "m.p.r2",
+              "m.p.r2.y"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r": "x",
+                "r2": "y"
+              }
+            },
+            "valueText": "{\"p\":{\"r\":\"x\",\"r2\":\"y\"}}"
+          },
+          {
+            "actions": [
+              "log"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r",
+              "m.p.r.x",
+              "m.p.r2",
+              "m.p.r2.y"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "p": {
+                "r": "x",
+                "r2": "y"
+              }
+            },
+            "valueText": "{\"p\":{\"r\":\"x\",\"r2\":\"y\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

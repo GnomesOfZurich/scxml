@@ -1,0 +1,94 @@
+{
+  "id": "transition-array-order",
+  "claim": "Transitions under one key are tried in array order; the first whose guard is absent or true wins, and at most one transition per node is taken.",
+  "verdict": "CONFIRMED",
+  "observed": "g1 false: the second transition (no guard) is taken; only g1 is evaluated and only ty runs.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": [
+                  {
+                    "target": "x",
+                    "guard": "g1"
+                  },
+                  {
+                    "target": "y",
+                    "actions": "ty"
+                  },
+                  {
+                    "target": "hit",
+                    "actions": "th"
+                  }
+                ]
+              }
+            },
+            "hit": {},
+            "x": {},
+            "y": {},
+            "w1": {},
+            "w2": {},
+            "w3": {},
+            "ex": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "g1": false
+        }
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "y",
+            "guards": [
+              "g1"
+            ],
+            "actions": [
+              "ty"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "ty"
+            ],
+            "guards": [
+              "g1"
+            ],
+            "nodes": [
+              "m",
+              "m.y"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "y",
+            "valueText": "\"y\""
+          }
+        ]
+      }
+    }
+  ]
+}

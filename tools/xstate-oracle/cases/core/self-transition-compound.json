@@ -1,0 +1,143 @@
+{
+  "id": "self-transition-compound",
+  "claim": "A self transition of a compound state S without reenter keeps S (no exit, no entry), exits all its active descendants and enters its initial child chain; S's own initial actions do not run, the initial child's do.",
+  "verdict": "CONFIRMED",
+  "observed": "From S.c2, GO (target S, no reenter) runs ex2, t, en1, initC1, enG: no exS, enS or initS.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "S",
+          "states": {
+            "S": {
+              "entry": "enS",
+              "exit": "exS",
+              "initial": {
+                "target": "c1",
+                "actions": "initS"
+              },
+              "on": {
+                "GO": {
+                  "target": "S",
+                  "actions": "t"
+                },
+                "TO2": ".c2"
+              },
+              "states": {
+                "c1": {
+                  "entry": "en1",
+                  "exit": "ex1",
+                  "initial": {
+                    "target": "g",
+                    "actions": "initC1"
+                  },
+                  "states": {
+                    "g": {
+                      "entry": "enG",
+                      "exit": "exG"
+                    },
+                    "g2": {}
+                  }
+                },
+                "c2": {
+                  "entry": "en2",
+                  "exit": "ex2"
+                }
+              }
+            },
+            "T": {}
+          }
+        },
+        "events": [
+          "TO2",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "actions": [
+              "ex2",
+              "t",
+              "en1",
+              "initC1",
+              "enG"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enS",
+              "initS",
+              "en1",
+              "initC1",
+              "enG"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.c1",
+              "m.S.c1.g"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "S": {
+                "c1": "g"
+              }
+            },
+            "valueText": "{\"S\":{\"c1\":\"g\"}}"
+          },
+          {
+            "actions": [
+              "exG",
+              "ex1",
+              "en2"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.c2"
+            ],
+            "status": "active",
+            "step": "TO2",
+            "value": {
+              "S": "c2"
+            },
+            "valueText": "{\"S\":\"c2\"}"
+          },
+          {
+            "actions": [
+              "ex2",
+              "t",
+              "en1",
+              "initC1",
+              "enG"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.c1",
+              "m.S.c1.g"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "S": {
+                "c1": "g"
+              }
+            },
+            "valueText": "{\"S\":{\"c1\":\"g\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

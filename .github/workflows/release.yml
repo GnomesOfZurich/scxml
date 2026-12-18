@@ -1,132 +1,1352 @@
 name: Release
 
+# A release starts from a tag vX.Y.Z on the head of main: tag.yml creates
+# the tag when the release pull request merges into main and starts this
+# workflow from it. A patch release is tagged by hand on the head of a
+# release/X.Y.x branch. An existing tag is run again from the tag:
+#
+#   gh workflow run release.yml --ref vX.Y.Z
+#
+# Nothing is signed or published until, in order:
+#
+#   1. verify: the run is for a tag; the tag as GitHub holds it now names
+#      the commit this run builds; the tag, the versions of Cargo.toml and
+#      wasm/Cargo.toml and the newest CHANGELOG.md heading agree
+#      (scripts/ci/check-release-agreement.sh); the commit is on main or on
+#      a release/X.Y.x branch whose rulesets require a pull request and
+#      refuse force pushes and deletion; the `release` environment has a
+#      required reviewer and admits tags only; and a ruleset refuses updates
+#      and deletions of v* tags. Each of those settings is read through the
+#      API, and a missing one ends the run by name;
+#   2. no-stored-token: no repository secret that once published (the
+#      registry tokens of the workflow this one replaced) exists any more;
+#   3. ci and semver: the whole of ci.yml passes on that commit, and every
+#      break against the previous tag has its migration row and its
+#      changelog line (scripts/ci/check-breaks.sh, on the exact release
+#      scripts/gates/semver-toolchain names);
+#   4. package: the crate is packaged and verified once (cargo package
+#      --locked -p scxml), the npm package is built with the XState bridge
+#      (--with-xstate, so `Chart.fromXstate` and `chart.toXstate` are in it)
+#      and packed once, and an SBOM for each crate is made from the same
+#      locked tree, the same bytes on every run of the commit, by a job that
+#      holds no token and restores no cache; then rebuild-npm builds the npm
+#      package again on a runner of its own and compares its WebAssembly and
+#      JavaScript with the packed bytes. The compiler is the release the
+#      stable channel resolves to in the package job, which rebuild-npm and
+#      publish-crate then name exactly (X.Y.Z);
+#   5. approve: a maintainer approves the deployment to the `release`
+#      environment (its required reviewer). The job holds no permission;
+#      it is the gate before anything is signed. A dry run is this run with
+#      the deployment rejected here: nothing is attested or published, and
+#      the same tag can be run again later;
+#   6. attest: the .crate, the npm tarball and the two SBOMs are attested,
+#      and the attestation's subjects (name and SHA-256) are handed to the
+#      publish jobs;
+#   7. publish-crate, then publish-npm: a maintainer approves each
+#      deployment to `release`, the npm package's only after crates.io
+#      holds the attested crate, since the npm package names the crate's
+#      version. Each job builds nothing and runs no dependency's code: it
+#      checks that its file is a subject of the attestation, publishes that
+#      file through the registry's trusted publishing (an OIDC token
+#      exchanged for a short-lived one; no stored registry token), skips a
+#      version the registry already has, and then compares what the
+#      registry serves with the attested file and stops by name on a
+#      difference. publish-npm runs an npm release whose SHA-512 the
+#      workflow names, and publishes a version older than the highest on
+#      npm under its line's dist-tag.
+#
+# Then release attaches the attested files to the GitHub release (and
+# refuses to replace a file the release already holds with a different
+# one), and level brings release/next level with main.
+#
+# A tag's run uses this file as the tagged commit has it. Steps 1 to 4
+# therefore bind a tag on a commit that carries this workflow, and say
+# nothing about a tag someone put on a commit with another release.yml: the
+# approvals in steps 5 and 7 are the gate that binds whoever made the tag.
+# Before approving, the maintainer checks that the run's commit is the head
+# of main (or of a protected release/X.Y.x branch) and that verify, ci and
+# semver are green on that commit.
+#
+# Repository settings this workflow relies on, each checked in step 1 or 2
+# where the API shows it: the `release` environment (required reviewer,
+# deployment tags v* only), rulesets on main and release/*.x (pull request
+# required, no force push, no deletion), a ruleset on refs/tags/v* (no
+# update, no deletion), the trusted publishers on crates.io and npm (this
+# repository, release.yml, environment release), and no stored registry
+# token.
+#
+# The workflow grants nothing at its top; each job asks for what it needs.
+# A value from the event reaches a script through env:, never pasted into
+# its text.
 on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Release tag (e.g. v0.1.0)"
-        required: true
-        type: string
 
-permissions:
-  contents: write
-  id-token: write      # OIDC token for Sigstore keyless signing
-  attestations: write  # GitHub artifact attestations
+permissions: {}
+
+# One run per tag; a second run for the same tag waits for the first.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # Run the full CI suite before publishing.
-  preflight:
-    name: Preflight checks
+  verify:
+    name: Verify the release tag and the settings it relies on
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read   # read the release environment's protection rules
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      sha: ${{ steps.tag.outputs.sha }}
+      on_main: ${{ steps.branch.outputs.on_main }}
     steps:
-      - uses: actions/checkout@v5
+      - name: The run is for a release tag
+        id: tag
+        run: |
+          set -eu
+          case "$GITHUB_REF" in
+            refs/tags/v*) ;;
+            *)
+              echo "::error::refused: this workflow releases a tag, and it ran for $GITHUB_REF"
+              exit 1 ;;
+          esac
+          echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          persist-credentials: false
           fetch-depth: 0
 
-      - name: Verify tag exists on main
+      # checkout (v7.0.1) fetches the tag by name and stops when it no
+      # longer names the run's commit. This step does not rest on that: it
+      # fetches the tag from origin into a ref of its own and compares it,
+      # and the checkout, with the commit the run builds. The tag ruleset
+      # (no update, no deletion), checked below, keeps it there afterwards,
+      # and the release job reads it once more before filing the release.
+      - name: The tag on GitHub names the commit this run builds
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          tag="${{ inputs.tag }}"
-          if ! git tag --list "$tag" | grep -q .; then
-            echo "Tag $tag does not exist. Create it on main first: git tag $tag && git push --tags"
+          set -eu
+          git fetch --no-tags origin "+refs/tags/${TAG}:refs/release-check/tag"
+          remote=$(git rev-parse "refs/release-check/tag^{commit}")
+          head=$(git rev-parse HEAD)
+          if [ "$remote" != "$GITHUB_SHA" ] || [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::refused: ${TAG} on GitHub is ${remote} and the checkout is ${head}, but this run builds ${GITHUB_SHA}"
             exit 1
           fi
-          tag_commit=$(git rev-list -n 1 "$tag")
-          if ! git merge-base --is-ancestor "$tag_commit" main; then
-            echo "Tag $tag points to a commit not on main. Releases must be from main."
+          echo "OK: ${TAG} on GitHub is ${GITHUB_SHA}, the commit this run builds"
+
+      - name: The tag, Cargo.toml, wasm/Cargo.toml and CHANGELOG.md agree
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: bash scripts/ci/check-release-agreement.sh --tag "$TAG"
+
+      # A branch counts only when its rulesets require a pull request and
+      # refuse force pushes and deletion (GET /repos/{repo}/rules/branches/
+      # {branch}, which lists the active rules from every ruleset that
+      # applies). Classic branch protection does not show there and does
+      # not count.
+      - name: The commit is on main or on a release/X.Y.x branch that rulesets protect
+        id: branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -eu
+          # The branch goes into the URL path with its slash encoded
+          # (release/0.3.x as release%2F0.3.x): GitHub reads a bare slash
+          # there as a further path segment.
+          protected() {
+            local rules want
+            rules=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/rules/branches/${1//\//%2F}" --jq '.[].type') || {
+              echo "::error::refused: the rules of $1 could not be read"
+              exit 1
+            }
+            for want in pull_request non_fast_forward deletion; do
+              if ! grep -qx "$want" <<<"$rules"; then
+                echo "::warning::$1 has no active rule '$want' (rules: $(tr '\n' ' ' <<<"$rules"))"
+                return 1
+              fi
+            done
+          }
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' \
+            '+refs/heads/release/*:refs/remotes/origin/release/*'
+          on=""
+          bare=""
+          on_main=false
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            if protected main; then on=main; on_main=true; else bare=main; fi
+          fi
+          for branch in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/release/'); do
+            if [[ "$branch" =~ ^origin/release/[0-9]+\.[0-9]+\.x$ ]] \
+               && git merge-base --is-ancestor "$GITHUB_SHA" "$branch"; then
+              if protected "${branch#origin/}"; then
+                on="${on:+$on, }${branch#origin/}"
+              else
+                bare="${bare:+$bare, }${branch#origin/}"
+              fi
+            fi
+          done
+          if [ -z "$on" ]; then
+            echo "::error::refused: ${TAG} (${GITHUB_SHA}) is on no protected main or release/X.Y.x branch${bare:+ (it is on $bare, which rulesets do not protect)}"
             exit 1
           fi
+          echo "on_main=$on_main" >> "$GITHUB_OUTPUT"
+          echo "OK: ${TAG} (${GITHUB_SHA}) is on ${on}"
+
+      # The approval gate and the immutable tags are repository settings.
+      # GitHub creates an environment a job names when it does not exist,
+      # with no protection rule, so a missing reviewer would let the publish
+      # jobs run unapproved: this step refuses that before anything runs.
+      - name: The release environment needs a reviewer and admits tags only, and v* tags cannot move
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          environment=$(gh api "repos/${GITHUB_REPOSITORY}/environments/release") || {
+            echo "::error::refused: the release environment does not exist or cannot be read; create it with a required reviewer and a deployment policy for tags v* only"
+            exit 1
+          }
+          reviewers=$(jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length' <<<"$environment")
+          if [ "$reviewers" -lt 1 ]; then
+            echo "::error::refused: the release environment has no required reviewer"
+            exit 1
+          fi
+          if [ "$(jq -r '.deployment_branch_policy.custom_branch_policies // false' <<<"$environment")" != true ]; then
+            echo "::error::refused: the release environment admits every branch; set its deployment branches and tags to selected tags v*"
+            exit 1
+          fi
+          policies=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/environments/release/deployment-branch-policies" \
+            --jq '.branch_policies[] | "\(.type // "branch") \(.name)"')
+          if [ -z "$policies" ] || grep -qv '^tag v' <<<"$policies"; then
+            echo "::error::refused: the release environment must admit tags v* only; its policies are: $(tr '\n' ';' <<<"$policies")"
+            exit 1
+          fi
+          held=no
+          for id in $(gh api --paginate "repos/${GITHUB_REPOSITORY}/rulesets?targets=tag&includes_parents=true" \
+                        --jq '.[] | select(.enforcement == "active") | .id'); do
+            if gh api "repos/${GITHUB_REPOSITORY}/rulesets/${id}?includes_parents=true" | jq -e '
+                 .target == "tag" and .enforcement == "active"
+                 and ((.conditions.ref_name.include // []) | any(. == "~ALL" or . == "refs/tags/v*"))
+                 and ((.conditions.ref_name.exclude // []) | length == 0)
+                 and ([.rules[]?.type] | (index("update") != null) and (index("deletion") != null))' > /dev/null; then
+              held=yes
+            fi
+          done
+          if [ "$held" != yes ]; then
+            echo "::error::refused: no active ruleset on refs/tags/v* restricts updates and deletions, so a release tag could be moved after this check"
+            exit 1
+          fi
+          echo "OK: the release environment needs a reviewer and admits tags only; v* tags cannot be moved or deleted"
+
+  # The workflow this one replaced published with stored registry tokens,
+  # and its file stays dispatchable from every older tag. Until those
+  # secrets are deleted the approval gate binds nothing, so no release runs
+  # while one exists. The job reads only whether each is set.
+  no-stored-token:
+    name: No stored registry token exists
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: The old publishing secrets are deleted
+        env:
+          CARGO_SET: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
+          NPM_SET: ${{ secrets.NPM_TOKEN != '' }}
+          PUSH_SET: ${{ secrets.GHA_CONTENT_PUSH != '' }}
+        run: |
+          set -eu
+          stored=""
+          if [ "$CARGO_SET" != false ]; then stored="$stored CARGO_REGISTRY_TOKEN"; fi
+          if [ "$NPM_SET" != false ]; then stored="$stored NPM_TOKEN"; fi
+          if [ "$PUSH_SET" != false ]; then stored="$stored GHA_CONTENT_PUSH"; fi
+          if [ -n "$stored" ]; then
+            echo "::error::refused: the secret(s)${stored} still exist; delete them and revoke the tokens at crates.io, npm and GitHub before a release"
+            exit 1
+          fi
+          echo "OK: no stored registry token"
 
   ci:
     name: CI
-    needs: preflight
-    uses: ./.github/workflows/ci.yml
+    needs: verify
+    permissions:
+      contents: read
+    uses: $/.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.verify.outputs.sha }}
+
+  semver:
+    name: Semver against the previous release
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # cargo-semver-checks reads the rustdoc JSON of the compiler it runs
+      # with, and a new stable may write a format the pinned version does
+      # not read yet. The check runs on the exact release
+      # scripts/gates/semver-toolchain names, one cargo-semver-checks 0.52.0
+      # reads; the two move together.
+      - name: Install the release scripts/gates/semver-toolchain names in place of stable
+        run: |
+          set -eu
+          release=$(cat scripts/gates/semver-toolchain)
+          if ! [[ "$release" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
+            echo "::error::refused: scripts/gates/semver-toolchain names '${release}', not one exact release (X.Y.Z)"
+            exit 1
+          fi
+          sed -i -E "s/^channel *= *\"stable\"$/channel = \"${release}\"/" rust-toolchain.toml
+          grep -qxF "channel = \"${release}\"" rust-toolchain.toml
+          rustup toolchain install
+          found=$(rustc --version)
+          if [[ "$found" != "rustc ${release} "* ]]; then
+            echo "::error::refused: the semver check would run on '${found}', not ${release}"
+            exit 1
+          fi
+          echo "OK: the semver check runs on ${found}."
+      - name: Install cargo-semver-checks
+        run: cargo install --locked cargo-semver-checks@0.52.0
+      - name: Every break against the tag before this one is documented
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          set -eu
+          previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${TAG}^")
+          bash scripts/ci/check-breaks.sh --baseline "$previous" --page MIGRATION.md --changelog CHANGELOG.md
+
+  # The files every later job publishes or attests are made here, once, by
+  # a job that holds no token. No cache is restored: a build that feeds a
+  # signature and an upload starts from the sources and the lockfile. Every
+  # tool that writes a published file is installed by cargo install --locked
+  # at an exact version, the wasm-bindgen CLI at the version Cargo.lock
+  # locks; wasm-pack is kept from downloading anything (the build fails if
+  # its download cache is not empty afterwards).
+  #
+  # rust-toolchain.toml names the stable channel, which moves to each new
+  # release. The release it resolves to here builds every file of the run,
+  # and the job hands it on as an exact release (X.Y.Z, read from rustc
+  # --version): rebuild-npm builds with it again and publish-crate packages
+  # and publishes with it, so a stable released while the run waits for its
+  # approvals changes nothing that is built, signed or published.
+  package:
+    name: Package the crate, the npm package and the SBOMs
+    needs: [verify, ci, semver]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      toolchain: ${{ steps.toolchain.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain rust-toolchain.toml names (with wasm32)
+        run: rustup toolchain install
+      - name: The release the stable channel resolved to
+        id: toolchain
+        run: |
+          set -eu
+          found=$(rustc --version)
+          release=${found#rustc }
+          release=${release%% *}
+          if ! [[ "$release" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
+            echo "::error::refused: rustc --version prints '${found}', which names no exact release (X.Y.Z); nothing was built."
+            exit 1
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "OK: every file of this run is built by ${found}."
+      - name: Install wasm-pack, the wasm-bindgen CLI and cargo-cyclonedx
+        run: cargo install --locked wasm-pack@0.15.1 wasm-bindgen-cli@0.2.130 cargo-cyclonedx@0.5.10
+      - name: The wasm-bindgen CLI is the version Cargo.lock locks
+        run: |
+          set -eu
+          want=$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/^version = "|"$/, ""); print; exit }' Cargo.lock)
+          have=$(wasm-bindgen --version)
+          if [ -z "$want" ] || [ "$have" != "wasm-bindgen $want" ]; then
+            echo "::error::refused: Cargo.lock locks wasm-bindgen '${want}' and the installed CLI is '${have}'; install wasm-bindgen-cli@${want} here"
+            exit 1
+          fi
+          echo "OK: $have"
+
+      - name: Package the crate
+        run: |
+          set -eu
+          cargo package --locked -p scxml
+          mkdir -p release-files
+          cp target/package/*.crate release-files/
+
+      # The optimiser of the published package: wasm-opt from binaryen
+      # version_130, the release wasm-pack 0.15.1 itself fetches for a
+      # release build. The tarball is checked against the SHA-256 written
+      # here (the digest the binaryen release records for the asset, and the
+      # hash of a download, which agreed), and only bin/wasm-opt is taken out
+      # of it; nothing else of it runs. Raising binaryen means changing the
+      # version and the digest together.
+      - name: Fetch and check wasm-opt from binaryen
+        run: |
+          set -eu
+          binaryen_version=version_130
+          binaryen_sha256=0a18362361ad05465118cd8eeb72edaeec89de6894bc283576ef4e07aa3babcc
+          tarball="binaryen-${binaryen_version}-x86_64-linux.tar.gz"
+          if ! curl --silent --show-error --fail --location --max-time 120 --retry 2 \
+               --output "$RUNNER_TEMP/$tarball" \
+               --url "https://github.com/WebAssembly/binaryen/releases/download/${binaryen_version}/${tarball}"; then
+            echo "::error::refused: binaryen ${binaryen_version} could not be fetched; nothing was built."
+            exit 1
+          fi
+          got=$(sha256sum -- "$RUNNER_TEMP/$tarball")
+          if [ "${got%% *}" != "$binaryen_sha256" ]; then
+            echo "::error::refused: the binaryen ${binaryen_version} tarball is not the one whose SHA-256 this workflow names; nothing was built."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/binaryen"
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/binaryen" "binaryen-${binaryen_version}/bin/wasm-opt"
+          rm -f "$RUNNER_TEMP/$tarball"
+          echo "WASM_OPT=$RUNNER_TEMP/binaryen/binaryen-${binaryen_version}/bin/wasm-opt" >> "$GITHUB_ENV"
+
+      - name: Build and pack the npm package
+        env:
+          WASM_PACK_CACHE: ${{ runner.temp }}/wasm-pack-cache
+        run: |
+          set -eu
+          ./scripts/build-wasm-package.sh --scope gnomes --with-xstate --wasm-opt "$WASM_OPT"
+          downloaded=$(find "$WASM_PACK_CACHE" -type f 2> /dev/null | head -n 5)
+          if [ -n "$downloaded" ]; then
+            echo "::error::refused: wasm-pack downloaded a tool during the build: ${downloaded}"
+            exit 1
+          fi
+          (cd pkg && npm pack --pack-destination ../release-files)
+      # rustc's optimised wasm32 builds can miscompile a function that
+      # returns a pair of values (rust-lang/rust#127318): no function of the
+      # optimised WebAssembly packed here but an export returns more than
+      # one value.
+      - name: No internal function of the packed WebAssembly returns more than one value
+        run: |
+          set -eu
+          node scripts/ci/check-wasm-multivalue.mjs --self-test
+          node scripts/ci/check-wasm-multivalue.mjs pkg/*.wasm
+
+      # cargo-cyclonedx reads the graph through cargo metadata and has no
+      # --locked flag, so the lockfile is checked to be complete first and
+      # to be unchanged afterwards: the SBOM describes the lock the crate was
+      # packaged from. It writes one SBOM per crate of the workspace: the
+      # library's (sbom.cdx.json) and the bindings', which the npm package
+      # is built from (sbom-wasm.cdx.json). Each is made the same bytes on
+      # every run of the same commit: its timestamp is the commit's time and
+      # its serial number is derived from the commit and the file, in place
+      # of the time of the run and a random serial, so a run made again
+      # attests and attaches the files the first run did.
+      - name: Make the SBOMs from the same locked tree
+        run: |
+          set -eu
+          cargo fetch --locked
+          cp Cargo.lock "$RUNNER_TEMP/Cargo.lock.packaged"
+          cargo cyclonedx --all --format json
+          cmp Cargo.lock "$RUNNER_TEMP/Cargo.lock.packaged"
+          rm -f -- "$RUNNER_TEMP/Cargo.lock.packaged"
+          epoch=$(git log -1 --format=%ct)
+          sbom() {
+            local serial
+            serial=$(printf '%s %s\n' "$GITHUB_SHA" "$2" | sha256sum \
+              | sed -E 's/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*/urn:uuid:\1-\2-5\3-8\4-\5/')
+            jq --argjson epoch "$epoch" --arg serial "$serial" \
+              '.metadata.timestamp = ($epoch | todate) | .serialNumber = $serial' "$1" > "release-files/$2"
+            rm -f -- "$1"
+          }
+          set -- wasm/*.cdx.json
+          if [ "$#" -ne 1 ] || [ ! -f "$1" ] || [ ! -f scxml.cdx.json ]; then
+            echo "::error::refused: cargo-cyclonedx did not write one SBOM for each crate (scxml.cdx.json, wasm/*.cdx.json: $*)"
+            exit 1
+          fi
+          sbom scxml.cdx.json sbom.cdx.json
+          sbom "$1" sbom-wasm.cdx.json
+
+      - name: Record the sums of the files
+        run: |
+          set -eu
+          cd release-files
+          sha256sum -- * | tee SHA256SUMS
+
+      - name: Keep the files for the later jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: release-files/
+          if-no-files-found: error
+
+  # The npm package built a second time, by a job of its own on a runner
+  # of its own, from the same commit, lockfile, toolchain, wasm-bindgen CLI
+  # and wasm-opt as the package job: the WebAssembly and the JavaScript it
+  # writes must be the bytes the package job packed, or nothing is approved
+  # or attested. A build that depends on its runner, or a runner that
+  # changed what it built, shows here before anything is signed.
+  rebuild-npm:
+    name: Build the npm package again and compare
+    needs: [verify, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The release the package job built with, written into this job's
+      # rust-toolchain.toml in place of the channel, so wasm-pack's cargo
+      # builds with it whatever stable is now.
+      - name: Install the release the package job built with (with wasm32)
+        env:
+          TOOLCHAIN: ${{ needs.package.outputs.toolchain }}
+        run: |
+          set -eu
+          if ! [[ "$TOOLCHAIN" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
+            echo "::error::refused: the package job names no exact release (X.Y.Z) as its toolchain; nothing was built."
+            exit 1
+          fi
+          sed -i -E "s/^channel *= *\"[^\"]*\"/channel = \"${TOOLCHAIN}\"/" rust-toolchain.toml
+          grep -qxF "channel = \"${TOOLCHAIN}\"" rust-toolchain.toml
+          rustup toolchain install
+          found=$(rustc --version)
+          if [[ "$found" != "rustc ${TOOLCHAIN} "* ]]; then
+            echo "::error::refused: the toolchain is '${found}', not ${TOOLCHAIN}; nothing was built."
+            exit 1
+          fi
+          echo "OK: ${found}"
+      - name: Install wasm-pack and the wasm-bindgen CLI
+        run: cargo install --locked wasm-pack@0.15.1 wasm-bindgen-cli@0.2.130
+      - name: The wasm-bindgen CLI is the version Cargo.lock locks
+        run: |
+          set -eu
+          want=$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/^version = "|"$/, ""); print; exit }' Cargo.lock)
+          have=$(wasm-bindgen --version)
+          if [ -z "$want" ] || [ "$have" != "wasm-bindgen $want" ]; then
+            echo "::error::refused: Cargo.lock locks wasm-bindgen '${want}' and the installed CLI is '${have}'; install wasm-bindgen-cli@${want} here"
+            exit 1
+          fi
+          echo "OK: $have"
+      # The optimiser of the published package: wasm-opt from binaryen
+      # version_130, the release wasm-pack 0.15.1 itself fetches for a
+      # release build. The tarball is checked against the SHA-256 written
+      # here (the digest the binaryen release records for the asset, and the
+      # hash of a download, which agreed), and only bin/wasm-opt is taken out
+      # of it; nothing else of it runs. Raising binaryen means changing the
+      # version and the digest together.
+      - name: Fetch and check wasm-opt from binaryen
+        run: |
+          set -eu
+          binaryen_version=version_130
+          binaryen_sha256=0a18362361ad05465118cd8eeb72edaeec89de6894bc283576ef4e07aa3babcc
+          tarball="binaryen-${binaryen_version}-x86_64-linux.tar.gz"
+          if ! curl --silent --show-error --fail --location --max-time 120 --retry 2 \
+               --output "$RUNNER_TEMP/$tarball" \
+               --url "https://github.com/WebAssembly/binaryen/releases/download/${binaryen_version}/${tarball}"; then
+            echo "::error::refused: binaryen ${binaryen_version} could not be fetched; nothing was built."
+            exit 1
+          fi
+          got=$(sha256sum -- "$RUNNER_TEMP/$tarball")
+          if [ "${got%% *}" != "$binaryen_sha256" ]; then
+            echo "::error::refused: the binaryen ${binaryen_version} tarball is not the one whose SHA-256 this workflow names; nothing was built."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/binaryen"
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/binaryen" "binaryen-${binaryen_version}/bin/wasm-opt"
+          rm -f "$RUNNER_TEMP/$tarball"
+          echo "WASM_OPT=$RUNNER_TEMP/binaryen/binaryen-${binaryen_version}/bin/wasm-opt" >> "$GITHUB_ENV"
+
+      - name: Build the npm package
+        env:
+          WASM_PACK_CACHE: ${{ runner.temp }}/wasm-pack-cache
+        run: |
+          set -eu
+          ./scripts/build-wasm-package.sh --scope gnomes --with-xstate --wasm-opt "$WASM_OPT"
+          downloaded=$(find "$WASM_PACK_CACHE" -type f 2> /dev/null | head -n 5)
+          if [ -n "$downloaded" ]; then
+            echo "::error::refused: wasm-pack downloaded a tool during the build: ${downloaded}"
+            exit 1
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release-files
+      - name: The WebAssembly and the JavaScript are the bytes the package job packed
+        run: |
+          set -eu
+          set -- release-files/*.tgz
+          if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+            echo "::error::refused: the package job's files hold not one npm tarball: $*"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/packed"
+          tar -xzf "$1" -C "$RUNNER_TEMP/packed"
+          compared=0
+          for built in pkg/*.wasm pkg/*.js; do
+            [ -f "$built" ] || continue
+            packed="$RUNNER_TEMP/packed/package/${built#pkg/}"
+            if ! cmp -- "$built" "$packed"; then
+              echo "::error::refused: ${built#pkg/} built here is not the file the package job packed; nothing is attested"
+              exit 1
+            fi
+            compared=$((compared + 1))
+          done
+          for packed in "$RUNNER_TEMP"/packed/package/*.wasm "$RUNNER_TEMP"/packed/package/*.js; do
+            [ -f "$packed" ] || continue
+            if [ ! -f "pkg/${packed##*/}" ]; then
+              echo "::error::refused: the packed ${packed##*/} was not built here; nothing is attested"
+              exit 1
+            fi
+          done
+          if [ "$compared" -eq 0 ]; then
+            echo "::error::refused: no WebAssembly or JavaScript file was built to compare"
+            exit 1
+          fi
+          rm -rf -- "$RUNNER_TEMP/packed"
+          echo "OK: $compared files built again are the bytes the package job packed"
+
+  # The gate before anything is signed: the maintainer approves the
+  # deployment to `release` (its required reviewer; verify has checked that
+  # one is set). The job holds no permission and runs nothing but an echo,
+  # so its approval mints no token.
+  approve:
+    name: Approve the release
+    needs: [verify, no-stored-token, ci, semver, package, rebuild-npm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: release
+    permissions: {}
+    steps:
+      - name: Approved
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: echo "Approved the release of ${TAG}"
+
+  # The one job that signs. It runs no build and installs no tool: it
+  # attests exactly the files package made, and reads the subjects back out
+  # of the attestation it made, so the publish jobs compare their files
+  # with what was signed, not with a list the package job wrote.
+  attest:
+    name: Attest the packaged files
+    needs: [approve, package, rebuild-npm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write       # the OIDC token for keyless signing
+      attestations: write   # store the attestations
+    outputs:
+      subjects: ${{ steps.subjects.outputs.subjects }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release-files
+      - name: Attest the crate, the npm tarball and the two SBOMs
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-files/*.crate
+            release-files/*.tgz
+            release-files/sbom.cdx.json
+            release-files/sbom-wasm.cdx.json
+      # The bundle is a Sigstore bundle; its DSSE payload is the in-toto
+      # statement, whose subjects are the attested files and their SHA-256.
+      - name: The subjects of the attestation
+        id: subjects
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          subjects=$(jq -er '.dsseEnvelope.payload' "$BUNDLE" | base64 -d \
+            | jq -ec '[.subject[] | {name: .name, sha256: .digest.sha256}]
+                      | if length == 4 and all(.[]; .sha256 | test("^[0-9a-f]{64}$")) then . else error("not four subjects with a SHA-256") end')
+          for file in release-files/*.crate release-files/*.tgz release-files/sbom.cdx.json release-files/sbom-wasm.cdx.json; do
+            sum=$(sha256sum -- "$file")
+            sum="${sum%% *}"
+            if ! jq -e --arg sum "$sum" --arg name "${file##*/}" 'any(.[]; .sha256 == $sum and (.name | endswith($name)))' <<<"$subjects" > /dev/null; then
+              echo "::error::refused: ${file##*/} (${sum}) is not a subject of the attestation"
+              exit 1
+            fi
+          done
+          echo "subjects=$subjects" >> "$GITHUB_OUTPUT"
+          echo "OK: $subjects"
 
   publish-crate:
     name: Publish to crates.io
-    needs: ci
+    needs: [verify, package, attest]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The maintainer is the environment's required reviewer, and its
+    # deployment policy admits tags v* only: the job waits here for that
+    # approval. crates.io answers the token exchange when the crate's
+    # Trusted Publishing settings name this repository, release.yml and the
+    # environment `release`. The job holds no stored secret, and
+    # id-token: write for the exchange alone. It builds nothing: package
+    # built and verified the crate, so here packaging and publishing run with
+    # --no-verify, and no build script or procedural macro of a dependency
+    # runs beside the OIDC permission. No toolchain action runs here either:
+    # the runner image's rustup installs the release the package job built
+    # the crate with, named exactly (never the channel rust-toolchain.toml
+    # names, which may have moved since), and every cargo call names it.
+    environment:
+      name: release
+      url: https://crates.io/crates/scxml
+    permissions:
+      contents: read
+      id-token: write   # the OIDC token crates.io trusted publishing exchanges
+    env:
+      TOOLCHAIN: ${{ needs.package.outputs.toolchain }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-
-      - name: Verify tag matches Cargo.toml version
+          persist-credentials: false
+      # The toolchain of this job is the exact release the package job built
+      # the crate with: anything else (a channel, a release with a tag, no
+      # value) stops the job here, before anything is installed, packaged or
+      # published, and so does a cargo that reports another release.
+      - name: The toolchain is the release the package job built the crate with
         run: |
-          tag="${{ inputs.tag }}"
-          tag="${tag#v}"
-          version=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
-          if [ "$tag" != "$version" ]; then
-            echo "Tag v${tag} does not match Cargo.toml version ${version}"
+          set -eu
+          if ! [[ "${TOOLCHAIN:-}" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
+            echo "::error::refused: the package job names no exact release (X.Y.Z) as its toolchain; nothing was packaged or published."
+            exit 1
+          fi
+          rustup toolchain install "$TOOLCHAIN" --profile minimal || {
+            echo "::error::refused: rustup could not install the toolchain $TOOLCHAIN; nothing was packaged or published."
+            exit 1
+          }
+          found=$(cargo +"$TOOLCHAIN" -vV) || {
+            echo "::error::refused: cargo did not run, so the toolchain $TOOLCHAIN is not installed; nothing was packaged or published."
+            exit 1
+          }
+          echo "$found"
+          release=$(grep -E '^release: ' <<<"$found" | cut -d ' ' -f 2 || true)
+          if [ "$release" != "$TOOLCHAIN" ]; then
+            echo "::error::refused: the toolchain is ${release:-of no release cargo names} and the package job built the crate with $TOOLCHAIN; nothing was packaged or published."
+            exit 1
+          fi
+          echo "OK: the toolchain is $release, the release the package job built the crate with."
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: attested
+
+      # cargo publish packages again before it uploads; it cannot upload a
+      # file made elsewhere. So the crate is packaged here first, without
+      # building it, by the cargo that will publish, and compared with the
+      # attested file, which must be a subject of the attestation; the job
+      # stops by name before anything is uploaded if a single byte differs.
+      # What crates.io then holds is compared with the attested file in the
+      # publish step.
+      - name: The crate packaged here is the attested crate
+        env:
+          SUBJECTS: ${{ needs.attest.outputs.subjects }}
+        run: |
+          set -eu
+          count=0
+          for found in attested/scxml-[0-9]*.crate; do
+            if [ -f "$found" ]; then file="$found"; count=$((count + 1)); fi
+          done
+          if [ "$count" -ne 1 ]; then
+            echo "::error::refused: the attested files hold $count packages of scxml, not one; nothing was published."
+            exit 1
+          fi
+          sum=$(sha256sum -- "$file")
+          sum="${sum%% *}"
+          if ! jq -e --arg sum "$sum" --arg name "${file##*/}" 'any(.[]; .sha256 == $sum and (.name | endswith($name)))' <<<"$SUBJECTS" > /dev/null; then
+            echo "::error::refused: ${file##*/} (${sum}) is not a subject of the attestation; nothing was published."
+            exit 1
+          fi
+          cargo +"$TOOLCHAIN" package --locked -p scxml --no-verify
+          # The sums go to the runner's temporary directory, not the checkout.
+          (cd target/package && sha256sum -- *.crate) > "$RUNNER_TEMP/packaged-here.sha256"
+          (cd attested && sha256sum -- scxml-[0-9]*.crate) > "$RUNNER_TEMP/attested.sha256"
+          if ! diff -u "$RUNNER_TEMP/attested.sha256" "$RUNNER_TEMP/packaged-here.sha256"; then
+            echo "::error::refused: the crate packaged in this job is not the crate that was attested; nothing was published."
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/attested.sha256" "$RUNNER_TEMP/packaged-here.sha256"
+          echo "OK: the crate packaged here is the attested ${file##*/} (${sum})."
+
+      # --locked: the lockfile resolves from the Cargo.lock CI tested.
+      # --no-verify: package verified the build.
+      #
+      # The publish uses a token crates.io issues for it, in exchange for the
+      # job's OIDC token, and the token is revoked when cargo returns, so a
+      # rate-limit wait cannot outlive it. It is revoked on every other way
+      # out of the step too, a cancelled or timed-out run included. A failed
+      # exchange ends the job by name before anything is published. The
+      # exchange is not retried, so a lost answer never sends one OIDC token
+      # twice.
+      #
+      # cargo publish packages once more before it uploads, and a version a
+      # second run of the tag finds already there was uploaded by an earlier
+      # run or by someone else. Neither is taken on trust: after the publish
+      # or the skip the step reads the checksum crates.io's index lists for
+      # that version and compares it with the SHA-256 of the attested file,
+      # and ends the job by name when they differ, before the GitHub release.
+      #
+      # The credentials go to curl in files under the runner's temporary
+      # directory, never as arguments, and an answer is printed as one line
+      # of printable text, so it cannot write a workflow command into the
+      # log. A call curl may try again writes its answer to a file, which
+      # curl empties before the next attempt; what it wrote to a pipe would
+      # stay in front of the answer. No shell: is set, so the runner runs
+      # this as bash -e.
+      - name: Publish the crate by trusted publishing (resumable, rate-limit-aware)
+        run: |
+          set -u
+          tokens=https://crates.io/api/v1/trusted_publishing/tokens
+          index=https://index.crates.io
+          # Every crates.io call says who asks: this workflow, in its repository.
+          agent="GnomesOfZurich/scxml release.yml (https://github.com/GnomesOfZurich/scxml)"
+          token=""; current=""; child=""
+
+          # Every way out of the step passes here, a cancelled or timed-out
+          # run included: the runner signals the step, and the two traps
+          # after this one make the signal an exit. cargo is stopped if it
+          # is still running, a token still in hand is revoked, and no file
+          # that held a credential, an answer or cargo's output stays
+          # behind. A run that is being stopped has seconds left, so the
+          # revocation is asked once and briefly.
+          trap '
+            if [ -n "$child" ]; then kill "$child" 2>/dev/null || true; fi
+            if [ -n "$token" ]; then
+              printf "Authorization: Bearer %s\n" "$token" > "$RUNNER_TEMP/crates-io.header"
+              curl --silent --show-error --fail-with-body --max-time 5 --output "$RUNNER_TEMP/answer" \
+                --request DELETE --user-agent "$agent" --header "@$RUNNER_TEMP/crates-io.header" \
+                --url https://crates.io/api/v1/trusted_publishing/tokens \
+                || echo "::warning::the token issued to publish $current was not revoked on the way out; it ends by itself when its short lifetime runs out."
+            fi
+            rm -f "$RUNNER_TEMP/github.header" "$RUNNER_TEMP/crates-io.header" \
+              "$RUNNER_TEMP/exchange.json" "$RUNNER_TEMP/answer" "$RUNNER_TEMP/cargo.out"
+          ' EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+
+          # One line of printable text from an answer, cut at 300 bytes.
+          log_safe() {
+            printf '%s' "$1" | LC_ALL=C tr -c '[:print:]' ' ' | cut -c1-300
+          }
+
+          # The reason crates.io gives for a refusal, or the answer as it stands.
+          reason() {
+            local detail
+            detail=$(jq -r '[.errors[]?.detail] | join("; ")' <<<"$1" 2>/dev/null || true)
+            log_safe "${detail:-$1}"
+          }
+
+          # What the call before wrote, into $answer. The file is what a
+          # server sent, so it is read as data and no further than a
+          # megabyte.
+          answered() {
+            answer=$(head -c 1048576 "$RUNNER_TEMP/answer" 2>/dev/null || true)
+            rm -f "$RUNNER_TEMP/answer"
+          }
+
+          # A crates.io token for one publish, into $token; 1 and a refusal by
+          # name when there is none.
+          exchange() {
+            local answer status=0
+            token=""
+            if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
+              echo "::error::refused: this job cannot ask GitHub for an OIDC token; it needs 'permissions: id-token: write'."
+              return 1
+            fi
+            printf 'Authorization: bearer %s\n' "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" > "$RUNNER_TEMP/github.header"
+            curl --silent --show-error --fail-with-body --max-time 30 --retry 2 --output "$RUNNER_TEMP/answer" \
+              --header "@$RUNNER_TEMP/github.header" \
+              --url "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=crates.io" || status=$?
+            answered
+            rm -f "$RUNNER_TEMP/github.header"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::refused: GitHub gave this job no OIDC token (curl exit $status): $(log_safe "$answer")"
+              return 1
+            fi
+            if ! jq -e '{jwt: (.value | strings | select(length > 0))}' <<<"$answer" > "$RUNNER_TEMP/exchange.json" 2>/dev/null; then
+              rm -f "$RUNNER_TEMP/exchange.json"
+              echo "::error::refused: GitHub's answer to the OIDC token request holds no token."
+              return 1
+            fi
+            # Asked once, and answered into memory: nothing is tried again
+            # here, and the token is in no file.
+            answer=$(curl --silent --show-error --fail-with-body --max-time 30 \
+              --request POST --user-agent "$agent" --header "Content-Type: application/json" \
+              --data-binary "@$RUNNER_TEMP/exchange.json" --url "$tokens") || status=$?
+            rm -f "$RUNNER_TEMP/exchange.json"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::refused: crates.io issued no trusted-publishing token (curl exit $status): $(reason "$answer"). The crate's Trusted Publishing settings must name GnomesOfZurich/scxml, release.yml and the release environment."
+              return 1
+            fi
+            token=$(jq -r '.token | strings' <<<"$answer" 2>/dev/null || true)
+            if [ -z "$token" ]; then
+              echo "::error::refused: crates.io answered the token exchange with no token."
+              return 1
+            fi
+            echo "::add-mask::$token"
+          }
+
+          # Revoke $token, issued to publish crate $1: it ends with that
+          # publish, not when its lifetime runs out.
+          revoke() {
+            local answer status=0 held="$token"
+            token=""
+            printf 'Authorization: Bearer %s\n' "$held" > "$RUNNER_TEMP/crates-io.header"
+            curl --silent --show-error --fail-with-body --max-time 30 --retry 2 --output "$RUNNER_TEMP/answer" \
+              --request DELETE --user-agent "$agent" --header "@$RUNNER_TEMP/crates-io.header" \
+              --url "$tokens" || status=$?
+            answered
+            rm -f "$RUNNER_TEMP/crates-io.header"
+            if [ "$status" -ne 0 ]; then
+              echo "::warning::the token issued to publish $1 was not revoked (curl exit $status): $(reason "$answer"); it ends by itself when its short lifetime runs out."
+            fi
+          }
+
+          # The attested package of crate $1: the one file CRATE-VERSION.crate
+          # among those attest signed, into $file, and its version into
+          # $version.
+          attested() {
+            local found count=0
+            file=""
+            for found in attested/"$1"-[0-9]*.crate; do
+              if [ -f "$found" ]; then file="$found"; count=$((count + 1)); fi
+            done
+            if [ "$count" -ne 1 ]; then
+              echo "::error::refused: the attested files hold $count packages of $1, not one."
+              return 1
+            fi
+            version=${file##*/$1-}
+            version=${version%.crate}
+          }
+
+          # crates.io holds the attested file of crate $1: the checksum its
+          # index lists for this version is the SHA-256 of that file. A new
+          # version takes a moment to reach the index, so it is read up to
+          # ten times, 30 seconds apart. A name of four or more characters is
+          # kept in the index under its first two, then its next two.
+          confirm() {
+            local crate="$1" file version want held="" attempt=0 answer status=0
+            attested "$crate" || return 1
+            want=$(sha256sum -- "$file")
+            want="${want%% *}"
+            while [ "$attempt" -lt 10 ]; do
+              attempt=$((attempt + 1))
+              status=0
+              curl --silent --show-error --fail-with-body --max-time 30 --retry 2 --output "$RUNNER_TEMP/answer" \
+                --user-agent "$agent" --url "$index/${crate:0:2}/${crate:2:2}/$crate" || status=$?
+              answered
+              if [ "$status" -eq 0 ]; then
+                held=$(jq -rs --arg version "$version" 'map(select(.vers == $version) | .cksum | strings) | last // empty' <<<"$answer" 2>/dev/null || true)
+              fi
+              if [ -n "$held" ]; then break; fi
+              if [ "$attempt" -lt 10 ]; then sleep 30; fi
+            done
+            if [ -z "$held" ]; then
+              echo "::error::refused: crates.io's index did not list $crate $version in $attempt reads (curl exit $status), so what it holds was not compared with the attested file. Run the tag again and it is compared again."
+              return 1
+            fi
+            if [ "$held" != "$want" ]; then
+              echo "::error::refused: crates.io holds $crate $version with SHA-256 $held, and the attested file has $want. They are not the same file; no GitHub release is made."
+              return 1
+            fi
+            echo "OK: crates.io holds the attested $crate $version ($want)."
+          }
+
+          publish() {
+            local crate="$1" attempt=0 out status after target now wait
+            current="$crate"
+            while [ "$attempt" -lt 10 ]; do
+              attempt=$((attempt + 1))
+              if ! exchange; then
+                echo "::error::$crate was not published."
+                return 1
+              fi
+              # cargo runs behind wait, which a signal ends at once, so a
+              # run stopped in the middle of an upload leaves by the trap.
+              status=0
+              CARGO_REGISTRY_TOKEN="$token" cargo +"$TOOLCHAIN" publish --locked -p scxml --no-verify > "$RUNNER_TEMP/cargo.out" 2>&1 &
+              child=$!
+              wait "$child" || status=$?
+              child=""
+              revoke "$crate"
+              out=$(cat "$RUNNER_TEMP/cargo.out")
+              rm -f "$RUNNER_TEMP/cargo.out"
+              echo "$out"
+              if [ "$status" -eq 0 ]; then
+                confirm "$crate"
+                return $?
+              fi
+              if grep -qiE "already uploaded|already exists" <<<"$out"; then
+                echo "::notice::$crate already published; skipping"
+                confirm "$crate"
+                return $?
+              fi
+              if grep -qi "429 Too Many Requests" <<<"$out"; then
+                # crates.io names the time: "... try again after <date> GMT".
+                # The date starts after those 16 characters.
+                after=$(grep -m 1 -oiE "try again after [^.]*GMT" <<<"$out" || true)
+                target=$(date -u -d "${after:16}" +%s 2>/dev/null || echo 0)
+                now=$(date -u +%s)
+                if [ -n "$after" ] && [ "$target" -gt "$now" ]; then wait=$((target - now + 10)); else wait=120; fi
+                echo "::notice::$crate rate-limited; sleeping ${wait}s"
+                sleep "$wait"; continue
+              fi
+              if grep -q "403 Forbidden" <<<"$out"; then
+                echo "::error::crates.io refused the token for $crate: its Trusted Publishing settings may not name GnomesOfZurich/scxml, release.yml and the release environment."
+                return 1
+              fi
+              echo "::error::publishing $crate failed"; return 1
+            done
+            echo "::error::publishing $crate exhausted retries"; return 1
+          }
+
+          attested scxml || exit 1
+          publish scxml || exit 1
+
+  publish-npm:
+    name: Publish to npm
+    needs: [verify, attest, publish-crate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # A deployment of its own to `release`, after publish-crate: the npm
+    # package names the crate's version, so it is published only once
+    # crates.io holds the attested crate, and a crate refused there leaves
+    # npm untouched. npm answers the token exchange when the package's
+    # trusted publisher names this
+    # repository, release.yml and the environment `release`. The job checks
+    # out nothing and builds nothing. The npm that publishes is a release
+    # fetched from the registry and checked against the SHA-512 written
+    # below before it runs; node, curl, jq, tar and openssl are the runner
+    # image's.
+    environment:
+      name: release
+      url: https://www.npmjs.com/package/@gnomes/scxml
+    permissions:
+      id-token: write   # the OIDC token npm trusted publishing exchanges and provenance signs with
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: attested
+
+      # The file published is the attested tarball itself, named by a path
+      # that starts with ./ (npm reads a bare dir/file.tgz as a GitHub
+      # repository). Before it is published: it is a subject of the
+      # attestation, and its package.json names @gnomes/scxml at the tag's
+      # version and this repository (npm checks provenance against it).
+      #
+      # A version npm already holds is not published again; a version older
+      # than the highest npm holds is published under the dist-tag of its
+      # line (release-X.Y), so latest never moves back and npm does not
+      # refuse it. After the publish or the skip, the integrity npm lists for
+      # the version is compared with the SHA-512 of the attested file, and a
+      # difference ends the job by name before the GitHub release.
+      - name: Publish the attested tarball by trusted publishing (resumable)
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          SUBJECTS: ${{ needs.attest.outputs.subjects }}
+        run: |
+          set -u
+          registry=https://registry.npmjs.org
+          name=@gnomes/scxml
+          path=@gnomes%2fscxml
+          npm_version=11.21.3
+          npm_sha512=e427fe8c4f9772d6e11ffce338ea970be8adcbb79e73f4e4938425dfcb5feb0fb586da76c183c7984e1cd51d44b370d8db6ec0735e3e48bae5609c2406271b4e
+          version=${TAG#v}
+          file="./attested/gnomes-scxml-${version}.tgz"
+          child=""
+
+          # Every way out passes here: npm is stopped if it still runs, and
+          # nothing the step fetched or wrote stays behind.
+          trap '
+            if [ -n "$child" ]; then kill "$child" 2>/dev/null || true; fi
+            rm -rf "$RUNNER_TEMP/npm-cli" "$RUNNER_TEMP/npm.tgz" "$RUNNER_TEMP/answer" "$RUNNER_TEMP/npm.out"
+          ' EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+
+          log_safe() {
+            printf '%s' "$1" | LC_ALL=C tr -c '[:print:]' ' ' | cut -c1-300
+          }
+
+          # GET $1 into $answer and its HTTP status into $code.
+          fetch() {
+            local status=0
+            code=$(curl --silent --show-error --max-time 30 --retry 2 --output "$RUNNER_TEMP/answer" \
+              --write-out '%{http_code}' --url "$1") || status=$?
+            answer=$(head -c 16777216 "$RUNNER_TEMP/answer" 2>/dev/null || true)
+            rm -f "$RUNNER_TEMP/answer"
+            if [ "$status" -ne 0 ]; then code="curl exit $status"; fi
+          }
+
+          # The attested tarball: the only one, named for the tag's version,
+          # a subject of the attestation, and the package it says it is.
+          count=0
+          for found in ./attested/*.tgz; do
+            if [ -f "$found" ]; then count=$((count + 1)); fi
+          done
+          if [ "$count" -ne 1 ] || [ ! -f "$file" ]; then
+            echo "::error::refused: the attested files hold $count tarballs, and ${file#./} is not the one; nothing was published."
+            exit 1
+          fi
+          sum=$(sha256sum -- "$file")
+          sum="${sum%% *}"
+          if ! jq -e --arg sum "$sum" --arg name "${file##*/}" 'any(.[]; .sha256 == $sum and (.name | endswith($name)))' <<<"$SUBJECTS" > /dev/null; then
+            echo "::error::refused: ${file##*/} (${sum}) is not a subject of the attestation; nothing was published."
+            exit 1
+          fi
+          manifest=$(tar -xzOf "$file" package/package.json 2>/dev/null || true)
+          if ! jq -e --arg name "$name" --arg version "$version" '
+               .name == $name and .version == $version
+               and ((.repository.url // .repository // "") | test("^(git\\+)?https://github\\.com/GnomesOfZurich/scxml(\\.git)?$"))' <<<"$manifest" > /dev/null 2>&1; then
+            echo "::error::refused: the package.json in ${file##*/} does not name $name $version of https://github.com/GnomesOfZurich/scxml; nothing was published."
+            exit 1
+          fi
+          integrity="sha512-$(openssl dgst -sha512 -binary "$file" | base64 -w 0)"
+          echo "OK: ${file##*/} is the attested $name $version (SHA-256 $sum)."
+
+          # The npm that publishes: the release named above, its bytes the
+          # SHA-512 written above, run by the runner image's node.
+          if ! curl --silent --show-error --fail --max-time 60 --retry 2 --output "$RUNNER_TEMP/npm.tgz" \
+               --url "$registry/npm/-/npm-${npm_version}.tgz"; then
+            echo "::error::refused: npm ${npm_version} could not be fetched; nothing was published."
+            exit 1
+          fi
+          got=$(sha512sum -- "$RUNNER_TEMP/npm.tgz")
+          if [ "${got%% *}" != "$npm_sha512" ]; then
+            echo "::error::refused: the npm ${npm_version} tarball is not the one whose SHA-512 this workflow names; nothing was published."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/npm-cli"
+          tar -xzf "$RUNNER_TEMP/npm.tgz" -C "$RUNNER_TEMP/npm-cli"
+          npm_cli="$RUNNER_TEMP/npm-cli/package/bin/npm-cli.js"
+          have=$(node "$npm_cli" --version 2>&1 || true)
+          if [ "$have" != "$npm_version" ]; then
+            echo "::error::refused: npm ${npm_version} does not run here (it says: $(log_safe "$have")); nothing was published."
             exit 1
           fi
 
-      - name: Dry run
-        run: cargo publish --dry-run
+          # What npm holds: the version itself, and the highest release.
+          fetch "$registry/$path"
+          case "$code" in
+            200)
+              if ! jq -e '.versions | type == "object"' <<<"$answer" > /dev/null 2>&1; then
+                echo "::error::refused: npm's answer for $name is not a package document; nothing was published."
+                exit 1
+              fi
+              held=$(jq -r --arg version "$version" '.versions[$version] | if . == null then "" else "yes" end' <<<"$answer")
+              highest=$(jq -r '.versions | keys[] | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' <<<"$answer" | sort -V | tail -n 1) ;;
+            404) held=""; highest="" ;;
+            *)
+              echo "::error::refused: npm did not say what it holds of $name ($code): $(log_safe "$answer"); nothing was published."
+              exit 1 ;;
+          esac
+          if [ -z "$highest" ] || { [ "$highest" != "$version" ] && [ "$(printf '%s\n%s\n' "$highest" "$version" | sort -V | tail -n 1)" = "$version" ]; }; then
+            dist_tag=latest
+          else
+            line=${version%.*}
+            dist_tag="release-${line}"
+          fi
 
-      - name: Publish
-        run: cargo publish
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          if [ -n "$held" ]; then
+            echo "::notice::$name $version is on npm already; it is compared, not published"
+          else
+            echo "Publishing $name $version with dist-tag $dist_tag"
+            # npm runs behind wait, which a signal ends at once.
+            status=0
+            node "$npm_cli" publish "$file" --provenance --access public --tag "$dist_tag" --ignore-scripts \
+              > "$RUNNER_TEMP/npm.out" 2>&1 &
+            child=$!
+            wait "$child" || status=$?
+            child=""
+            out=$(cat "$RUNNER_TEMP/npm.out")
+            rm -f "$RUNNER_TEMP/npm.out"
+            echo "$out"
+            if [ "$status" -ne 0 ]; then
+              if grep -qi "cannot publish over the previously published versions" <<<"$out"; then
+                echo "::notice::$name $version was published meanwhile; it is compared"
+              else
+                echo "::error::npm publish of $name $version failed (exit $status)"
+                exit 1
+              fi
+            fi
+          fi
 
-  publish-npm-core:
-    name: Publish npm core package
-    needs: publish-crate
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ inputs.tag }}
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+          # npm holds the attested file: the integrity it lists for the
+          # version is the SHA-512 of that file. Read up to ten times, 30
+          # seconds apart.
+          listed=""
+          attempt=0
+          while [ "$attempt" -lt 10 ]; do
+            attempt=$((attempt + 1))
+            fetch "$registry/$path/$version"
+            if [ "$code" = 200 ]; then
+              listed=$(jq -r '.dist.integrity | strings' <<<"$answer" 2>/dev/null || true)
+            fi
+            if [ -n "$listed" ]; then break; fi
+            if [ "$attempt" -lt 10 ]; then sleep 30; fi
+          done
+          if [ -z "$listed" ]; then
+            echo "::error::refused: npm did not list $name $version in $attempt reads ($code), so what it holds was not compared with the attested file. Run the tag again and it is compared again."
+            exit 1
+          fi
+          if [ "$listed" != "$integrity" ]; then
+            echo "::error::refused: npm holds $name $version with integrity $(log_safe "$listed"), and the attested file has $integrity. They are not the same file; no GitHub release is made."
+            exit 1
+          fi
+          echo "OK: npm holds the attested $name $version ($integrity)."
 
-      - name: Install wasm-pack
-        run: cargo install wasm-pack
-
-      - name: Add wasm32 target
-        run: rustup target add wasm32-unknown-unknown
-
-      - name: Build WASM package
-        run: ./scripts/build-wasm-package.sh --scope gnomes
-
-      - name: Publish core package to npm
-        run: |
-          echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > ~/.npmrc
-          cd pkg && npm publish --access public
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-  # ── Signed release with SBOM ──────────────────────────────────────
+  # The GitHub release carries the files that were attested and that the
+  # registries were shown to hold. A release that exists already (a re-run)
+  # keeps every file it has: a file of the same name must be the same bytes,
+  # or the job stops by name, and a missing one is added. The tag is read
+  # once more, so the release is not filed under a tag that moved.
   release:
-    name: GitHub Release + SBOM
-    needs: publish-npm-core
+    name: GitHub release
+    needs: [verify, attest, publish-crate, publish-npm]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # create the GitHub release and attach the files
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          ref: ${{ inputs.tag }}
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: Generate SBOM
+          name: release-files
+          path: release-files
+      - name: Create the GitHub release, or check the one there holds these files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          SHA: ${{ needs.verify.outputs.sha }}
         run: |
-          cargo install cargo-cyclonedx
-          cargo cyclonedx --all --format json
-          mv scxml.cdx.json sbom.cdx.json
+          set -eu
+          object=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '"\(.object.type) \(.object.sha)"')
+          kind=${object%% *}
+          at=${object#* }
+          while [ "$kind" = tag ]; do
+            object=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${at}" --jq '"\(.object.type) \(.object.sha)"')
+            kind=${object%% *}
+            at=${object#* }
+          done
+          if [ "$at" != "$SHA" ]; then
+            echo "::error::refused: ${TAG} on GitHub is now ${at}, and this run built ${SHA}; no GitHub release is made"
+            exit 1
+          fi
+          files=(release-files/*.crate release-files/*.tgz release-files/sbom.cdx.json release-files/sbom-wasm.cdx.json release-files/SHA256SUMS)
+          for f in "${files[@]}"; do
+            if [ ! -f "$f" ]; then
+              echo "::error::refused: $f is missing from the attested files"
+              exit 1
+            fi
+          done
+          if ! gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" > /dev/null 2> "$RUNNER_TEMP/release.err"; then
+            if ! grep -q 'HTTP 404' "$RUNNER_TEMP/release.err"; then
+              echo "::error::refused: the release of ${TAG} could not be read: $(head -c 300 "$RUNNER_TEMP/release.err")"
+              exit 1
+            fi
+            gh release create "$TAG" --verify-tag --generate-notes --title "$TAG" "${files[@]}"
+            echo "OK: the release of ${TAG} is made with the attested files"
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/held"
+          if ! gh release download "$TAG" --dir "$RUNNER_TEMP/held" 2> "$RUNNER_TEMP/release.err" \
+             && ! grep -qi 'no assets' "$RUNNER_TEMP/release.err"; then
+            echo "::error::refused: the files of the release of ${TAG} could not be read: $(head -c 300 "$RUNNER_TEMP/release.err")"
+            exit 1
+          fi
+          for f in "${files[@]}"; do
+            name=${f##*/}
+            if [ -f "$RUNNER_TEMP/held/$name" ]; then
+              if ! cmp -s "$f" "$RUNNER_TEMP/held/$name"; then
+                echo "::error::refused: the release of ${TAG} holds a ${name} that is not this run's attested file; nothing was replaced"
+                exit 1
+              fi
+              echo "OK: ${name} is on the release already, the same bytes"
+            else
+              gh release upload "$TAG" "$f"
+              echo "OK: ${name} added to the release"
+            fi
+          done
 
-      - name: Attest SBOM provenance
-        uses: actions/attest-build-provenance@v2
+  # After a release from main, release/next starts from the released commit.
+  # If nothing landed on release/next since the release pull request was
+  # opened (its tree equals main's, or it is behind main), the branch is
+  # moved to main; if work landed there, main is merged into it, and a
+  # conflict ends the job by name for the maintainer to merge by hand. A
+  # patch release (a tag on release/X.Y.x) leaves release/next alone: the
+  # patch line is merged forward by hand. scripts/ci/check-level.sh, run on
+  # every pull request into release/next, fails until the branch is level.
+  level:
+    name: Level release/next with main
+    needs: [verify, publish-crate, publish-npm]
+    if: needs.verify.outputs.on_main == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # move or merge release/next
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          subject-path: sbom.cdx.json
+          persist-credentials: false
+          fetch-depth: 0
+          ref: main
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ inputs.tag }}
-          generate_release_notes: true
-          files: sbom.cdx.json
-
+      - name: Move release/next to main, or merge main into it
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          # The checkout keeps no credential, so the token reaches git only
+          # for the push below, as a header on that one command and in no
+          # file under .git. The lease refuses the move if the branch
+          # changed since it was read.
+          push() {
+            auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+            echo "::add-mask::$auth"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push \
+              --force-with-lease="refs/heads/release/next:$next" origin refs/heads/release/next:refs/heads/release/next
+          }
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main' \
+            '+refs/heads/release/next:refs/remotes/origin/release/next' || {
+            echo "::error::release/next does not exist on origin; create it from main: git push origin main:refs/heads/release/next"
+            exit 1
+          }
+          main=$(git rev-parse origin/main)
+          next=$(git rev-parse origin/release/next)
+          if [ "$next" = "$main" ]; then
+            echo "OK: release/next is already at main ($main)"
+            exit 0
+          fi
+          if git merge-base --is-ancestor "$next" "$main" \
+             || [ "$(git rev-parse "$next^{tree}")" = "$(git rev-parse "$main^{tree}")" ]; then
+            git branch -f release/next "$main"
+            push
+            echo "OK: release/next moved from $next to main ($main) after ${TAG}"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b release/next "$next"
+          if ! git merge --no-ff --no-edit -m "Merge main into release/next after ${TAG}" "$main"; then
+            git merge --abort || true
+            echo "::error::release/next and main conflict after ${TAG}; merge main into release/next by hand and push"
+            exit 1
+          fi
+          push
+          echo "OK: main ($main) merged into release/next after ${TAG}"

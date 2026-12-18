@@ -1,0 +1,103 @@
+{
+  "id": "history-default-runs-parent-initial-actions",
+  "claim": "When a history node with nothing recorded takes its parent's initial and the source is that initial child, XState also runs the parent's initial transition actions.",
+  "verdict": "CONTRADICTED",
+  "observed": "At start the machine runs initH then enterC; on BACK into the history it runs only enterC: the parent H is not entered, so its initial actions do not run.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "H",
+          "states": {
+            "H": {
+              "initial": {
+                "target": "c",
+                "actions": "initH"
+              },
+              "states": {
+                "c": {
+                  "entry": [
+                    "enterC"
+                  ],
+                  "exit": [
+                    "exitC"
+                  ],
+                  "on": {
+                    "BACK": "hist",
+                    "NEXT": "d"
+                  }
+                },
+                "d": {
+                  "on": {
+                    "PREV": "c"
+                  }
+                },
+                "hist": {
+                  "history": "shallow"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "initH",
+              "enterC"
+            ],
+            "nodes": [
+              "m",
+              "m.H",
+              "m.H.c"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "initH",
+              "enterC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.H",
+              "m.H.c"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "H": "c"
+            },
+            "valueText": "{\"H\":\"c\"}"
+          },
+          {
+            "actions": [
+              "enterC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.H",
+              "m.H.c"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "H": "c"
+            },
+            "valueText": "{\"H\":\"c\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

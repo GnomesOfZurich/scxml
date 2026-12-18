@@ -1,0 +1,10 @@
+{
+  "name": "scxml-xstate-oracle",
+  "private": true,
+  "type": "module",
+  "description": "Runs XState machine configurations with a pinned XState and prints what happened, as the judge of the scxml XState bridge.",
+  "dependencies": {
+    "xstate": "5.33.5"
+  },
+  "trustedDependencies": []
+}

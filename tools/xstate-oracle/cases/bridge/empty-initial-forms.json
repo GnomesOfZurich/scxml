@@ -1,0 +1,246 @@
+{
+  "id": "empty-initial-forms",
+  "claim": "An initial that is the empty string is no initial: XState refuses the machine at createMachine, whether or not a state has the empty key, on the machine and on a compound state; the object form {target: ''} names the state with the empty key and enters it.",
+  "verdict": "CONFIRMED",
+  "observed": "initial '' throws 'No initial state specified for compound state node' at createMachine on the machine and on a compound state, with and without a state under the empty key. initial {target: ''} starts in the state with the empty key, on the machine and on a compound state.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c1",
+          "states": {
+            "c1": {
+              "initial": "",
+              "states": {
+                "": {
+                  "on": {
+                    "GO": "#j"
+                  }
+                }
+              }
+            },
+            "j": {
+              "id": "j",
+              "type": "final"
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "error": {
+          "$contains": "No initial state specified for compound state node"
+        },
+        "at": "createMachine"
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: No initial state specified for compound state node \"#m.c1\". Try adding { initial: \"\" } to the state config."
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "",
+          "states": {
+            "": {
+              "entry": "enE"
+            },
+            "b": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "error": {
+          "$contains": "No initial state specified for compound state node"
+        },
+        "at": "createMachine"
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: No initial state specified for compound state node \"#m\". Try adding { initial: \"\" } to the state config."
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "",
+          "states": {
+            "a": {
+              "entry": "enA"
+            },
+            "b": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "error": {
+          "$contains": "No initial state specified for compound state node"
+        },
+        "at": "createMachine"
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: No initial state specified for compound state node \"#m\". Try adding { initial: \"a\" } to the state config."
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c",
+          "states": {
+            "c": {
+              "initial": "",
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "b": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "error": {
+          "$contains": "No initial state specified for compound state node"
+        },
+        "at": "createMachine"
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: No initial state specified for compound state node \"#m.c\". Try adding { initial: \"a\" } to the state config."
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": {
+            "target": ""
+          },
+          "states": {
+            "": {
+              "entry": "enE"
+            },
+            "b": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "value": "",
+            "actions": [
+              "enE"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enE"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m."
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "",
+            "valueText": "\"\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c1",
+          "states": {
+            "c1": {
+              "initial": {
+                "target": ""
+              },
+              "states": {
+                "": {
+                  "entry": "enE",
+                  "on": {
+                    "GO": "#j"
+                  }
+                }
+              }
+            },
+            "j": {
+              "id": "j",
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "value": {
+              "c1": ""
+            },
+            "actions": [
+              "enE"
+            ]
+          },
+          "1": {
+            "status": "done"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enE"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.c1",
+              "m.c1."
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "c1": ""
+            },
+            "valueText": "{\"c1\":\"\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "j",
+              "m"
+            ],
+            "status": "done",
+            "step": "GO",
+            "value": "j",
+            "valueText": "\"j\""
+          }
+        ]
+      }
+    }
+  ]
+}

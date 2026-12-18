@@ -1,0 +1,83 @@
+name: Mutants
+
+# Mutation testing of the lines a pull request into release/next or a patch
+# line changes (cargo-mutants --in-diff). The job fails on a mutant that
+# survives (the tests pass with the line changed), and its summary lists
+# the survivors. The release pull request into main is not swept: it carries
+# every change of the release, each swept on its own pull request already.
+on:
+  pull_request:
+    branches: [release/next, 'release/*.x']
+
+permissions: {}
+
+concurrency:
+  group: mutants-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  in-diff:
+    name: Mutants on the changed lines
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install cargo-mutants
+        run: cargo install --locked cargo-mutants@27.1.0
+
+      # The name of the base branch reaches the script as a variable.
+      - name: The diff against the base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -eu
+          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          git diff "origin/${BASE_REF}...HEAD" > "$RUNNER_TEMP/pr.diff"
+          wc -l "$RUNNER_TEMP/pr.diff"
+
+      - name: cargo mutants on the diff
+        run: |
+          set -eu
+          cargo mutants --in-diff "$RUNNER_TEMP/pr.diff" --all-features --timeout 300 \
+            --cargo-arg=--locked --output "$RUNNER_TEMP"
+
+      - name: Survivors
+        if: always()
+        run: |
+          {
+            echo "## Mutants"
+            for outcome in caught missed timeout unviable; do
+              file="$RUNNER_TEMP/mutants.out/$outcome.txt"
+              if [ -f "$file" ]; then
+                echo "- $outcome: $(wc -l < "$file")"
+              fi
+            done
+            missed="$RUNNER_TEMP/mutants.out/missed.txt"
+            if [ -s "$missed" ]; then
+              echo
+              echo "### Survivors"
+              echo '```'
+              cat "$missed"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the outcomes
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutants-out
+          path: ${{ runner.temp }}/mutants.out/
+          if-no-files-found: ignore
+          retention-days: 14

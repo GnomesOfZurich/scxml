@@ -1,188 +1,92 @@
-use std::collections::HashSet;
-
+use crate::Depth;
 use crate::error::{Result, ScxmlError};
-use crate::model::{State, StateKind, Statechart};
+use crate::model::Statechart;
+use crate::resolve::structure::check_structure;
 
-/// Collect all structural errors without short-circuiting.
+use super::{PreOrder, Sink};
+
+/// Collect the structural errors without short-circuiting.
+///
+/// The same rules as [`validate_structure`], in the same order. Like
+/// [`validate_all`](super::validate_all), the list stops after 1,000 errors
+/// and then ends with one [`ScxmlError::ErrorsOmitted`] that counts the
+/// rest. [`collect_structural_errors_with`] collects them under a depth
+/// limit the caller gives.
 pub fn collect_structural_errors(chart: &Statechart) -> Vec<ScxmlError> {
-    let mut errors = Vec::new();
-    let all_ids: Vec<_> = chart.all_state_ids();
-
-    // Duplicate IDs.
-    let mut seen: HashSet<&str> = HashSet::with_capacity(all_ids.len());
-    for id in &all_ids {
-        if !seen.insert(id.as_str()) {
-            errors.push(ScxmlError::DuplicateStateId(id.to_string()));
-        }
-    }
-
-    // Initial state.
-    if !seen.contains(chart.initial.as_str()) {
-        errors.push(ScxmlError::InvalidInitial(chart.initial.to_string()));
-    }
-
-    // Per-state checks.
-    let limit = crate::max_depth();
-    for state in &chart.states {
-        collect_state_errors(state, false, 0, limit, &mut errors);
-    }
-
-    // Transition targets.
-    for state in chart.iter_all_states() {
-        for t in &state.transitions {
-            for target in &t.targets {
-                if !seen.contains(target.as_str()) {
-                    errors.push(ScxmlError::UnknownTarget {
-                        src: state.id.to_string(),
-                        target: target.to_string(),
-                    });
-                }
-            }
-        }
-    }
-
-    errors
+    collect_structural_errors_with(chart, Depth::DEFAULT)
 }
 
-fn collect_state_errors(
-    state: &State,
-    is_child: bool,
-    depth: usize,
-    limit: usize,
-    errors: &mut Vec<ScxmlError>,
-) {
-    if depth > limit {
-        errors.push(ScxmlError::DepthLimitExceeded {
-            state: state.id.to_string(),
-            limit,
-        });
-        return;
-    }
-    match state.kind {
-        StateKind::Final if !state.transitions.is_empty() => {
-            errors.push(ScxmlError::FinalHasTransitions(state.id.to_string()));
-        }
-        StateKind::Compound => {
-            if let Some(ref init) = state.initial {
-                if !state.children.iter().any(|c| c.id == *init) {
-                    errors.push(ScxmlError::CompoundNoInitial(state.id.to_string()));
-                }
-            } else if state.children.is_empty() {
-                errors.push(ScxmlError::CompoundNoInitial(state.id.to_string()));
-            }
-        }
-        StateKind::Parallel if state.children.len() < 2 => {
-            errors.push(ScxmlError::ParallelTooFewRegions(state.id.to_string()));
-        }
-        StateKind::History(_) if !is_child => {
-            errors.push(ScxmlError::OrphanHistory(state.id.to_string()));
-        }
-        StateKind::Atomic if !state.children.is_empty() => {
-            errors.push(ScxmlError::Xml(format!(
-                "atomic state '{}' has children (should be compound or parallel)",
-                state.id
-            )));
-        }
-        _ => {}
-    }
-    for child in &state.children {
-        collect_state_errors(child, true, depth + 1, limit, errors);
-    }
+/// [`collect_structural_errors`] with `max_depth` in place of
+/// [`DEFAULT_MAX_DEPTH`](crate::DEFAULT_MAX_DEPTH): the same rules in the
+/// same order, and a state deeper than `max_depth` is
+/// [`DepthLimitExceeded`](ScxmlError::DepthLimitExceeded) with that limit.
+/// At [`Depth::DEFAULT`] it is `collect_structural_errors`.
+pub fn collect_structural_errors_with(chart: &Statechart, max_depth: Depth) -> Vec<ScxmlError> {
+    let mut sink = Sink::collect();
+    let order = PreOrder::new(chart);
+    let _ = check_structure(chart, &order, max_depth.get(), &mut sink);
+    sink.into_list()
 }
 
 /// Perform structural validation on a statechart.
 ///
-/// Checks:
-/// - All transition targets reference existing state ids
-/// - No duplicate state ids
-/// - Initial state exists
-/// - Final states have no outgoing transitions
-/// - Compound states have an initial child
-/// - Parallel states have ≥2 child regions
-/// - History states have a parent (are not top-level)
+/// Checks, in this order:
+/// - No empty state id, and no duplicate state ids
+/// - The chart's initial list is a legal state specification
+/// - Per state, in document order: the nesting depth is within
+///   [`DEFAULT_MAX_DEPTH`](crate::DEFAULT_MAX_DEPTH) (within the caller's
+///   `max_depth` for [`validate_structure_with`]), then the rules of its
+///   kind: a final state is not the child of a parallel state and has no
+///   transitions, children, initial, data model
+///   or invoke; an atomic state has no children and no initial; a compound
+///   state has a child that is not a history state, and each id of its
+///   `initial`, when declared, names a proper descendant (a child or a
+///   deeper state), the ids a legal state specification; a parallel state
+///   has a region (a child that is not a history state) and no initial; a
+///   history state has a parent (is not top-level), no children,
+///   initial, entry or exit actions, invoke or data model, and at most one
+///   transition, without event or condition, naming at least one target,
+///   whose targets lie inside its parent (children of it for a shallow
+///   history); done data stands only on a final state
+/// - All transition targets reference existing state ids, and the targets
+///   of one transition, a history state's default among them, are a legal
+///   state specification
+///
+/// A list is a legal state specification (W3C SCXML 3.11) when no state of
+/// it is an ancestor of another and any two of its states can be active
+/// together: their nearest common ancestor is a parallel state. A list that
+/// names a history state is refused when some records the history states
+/// can hold make the list, with each history state replaced by its record
+/// or its default, break either condition (W3C SCXML 3.10.2): history
+/// children of one parent hold records of one configuration or none, and
+/// the records below an inactive parent follow its record. The rule reads
+/// the records the tree of the chart allows, and leaves three cases to the
+/// run, which its documentation names: below a parent the row's source
+/// pins or forces active, the defaults of the parents inside it; a parent
+/// the domain keeps only for some records; and two parents inside a kept
+/// parent that no row relates.
+///
+/// A history state from which a cycle of defaults can be reached is
+/// refused: replacing it by its default never ends (W3C SCXML 3.10.2 asks a
+/// default for a valid state specification), and it is
+/// [`ScxmlError::HistoryDefaultCycle`], after the rules of each state.
+///
+/// [`resolve`](crate::resolve()) runs the same rules first, under the depth
+/// limit of its call.
 pub fn validate_structure(chart: &Statechart) -> Result<()> {
-    let all_ids: Vec<_> = chart.all_state_ids();
-
-    // Check for duplicates.
-    let mut seen: HashSet<&str> = HashSet::with_capacity(all_ids.len());
-    for id in &all_ids {
-        if !seen.insert(id.as_str()) {
-            return Err(ScxmlError::DuplicateStateId(id.to_string()));
-        }
-    }
-
-    // Check initial state exists.
-    if !seen.contains(chart.initial.as_str()) {
-        return Err(ScxmlError::InvalidInitial(chart.initial.to_string()));
-    }
-
-    // Validate each state (only top-level; recursion handles children).
-    let limit = crate::max_depth();
-    for state in &chart.states {
-        validate_state(state, false, 0, limit)?;
-    }
-
-    // Check all transition targets.
-    for state in chart.iter_all_states() {
-        for t in &state.transitions {
-            for target in &t.targets {
-                if !seen.contains(target.as_str()) {
-                    return Err(ScxmlError::UnknownTarget {
-                        src: state.id.to_string(),
-                        target: target.to_string(),
-                    });
-                }
-            }
-        }
-    }
-
-    Ok(())
+    validate_structure_with(chart, Depth::DEFAULT)
 }
 
-fn validate_state(state: &State, is_child: bool, depth: usize, limit: usize) -> Result<()> {
-    if depth > limit {
-        return Err(ScxmlError::DepthLimitExceeded {
-            state: state.id.to_string(),
-            limit,
-        });
-    }
-    match state.kind {
-        StateKind::Final if !state.transitions.is_empty() => {
-            return Err(ScxmlError::FinalHasTransitions(state.id.to_string()));
-        }
-        StateKind::Compound => {
-            // Must have an initial child (either explicit or first child).
-            if let Some(ref init) = state.initial {
-                if !state.children.iter().any(|c| c.id == *init) {
-                    return Err(ScxmlError::CompoundNoInitial(state.id.to_string()));
-                }
-            } else if state.children.is_empty() {
-                // Shouldn't happen: a compound with no children should be atomic.
-                return Err(ScxmlError::CompoundNoInitial(state.id.to_string()));
-            }
-            // If no explicit initial, first child is the implicit initial. Valid.
-        }
-        StateKind::Parallel if state.children.len() < 2 => {
-            return Err(ScxmlError::ParallelTooFewRegions(state.id.to_string()));
-        }
-        StateKind::History(_) if !is_child => {
-            return Err(ScxmlError::OrphanHistory(state.id.to_string()));
-        }
-        StateKind::Atomic if !state.children.is_empty() => {
-            return Err(ScxmlError::Xml(format!(
-                "atomic state '{}' has children (should be compound or parallel)",
-                state.id
-            )));
-        }
-        _ => {}
-    }
-
-    // Recurse into children, marking them as children.
-    for child in &state.children {
-        validate_state(child, true, depth + 1, limit)?;
-    }
-
-    Ok(())
+/// [`validate_structure`] with `max_depth` in place of
+/// [`DEFAULT_MAX_DEPTH`](crate::DEFAULT_MAX_DEPTH): the same rules in the
+/// same order, and a state deeper than `max_depth` is
+/// [`DepthLimitExceeded`](ScxmlError::DepthLimitExceeded) with that limit.
+/// At [`Depth::DEFAULT`] it is `validate_structure`.
+pub fn validate_structure_with(chart: &Statechart, max_depth: Depth) -> Result<()> {
+    let mut sink = Sink::first_error();
+    let order = PreOrder::new(chart);
+    let _ = check_structure(chart, &order, max_depth.get(), &mut sink);
+    sink.into_result()
 }
 
 #[cfg(test)]
@@ -247,9 +151,41 @@ mod tests {
     }
 
     #[test]
-    fn parallel_one_region_fails() {
+    fn parallel_one_region_passes() {
         let chart = Statechart::new("p", vec![State::parallel("p", vec![State::atomic("r1")])]);
-        let err = validate_structure(&chart).unwrap_err();
-        assert!(err.to_string().contains("at least 2"));
+        assert_eq!(validate_structure(&chart), Ok(()));
+    }
+
+    #[test]
+    fn a_final_child_of_a_parallel_state_fails() {
+        let region = State::compound("r", "a", vec![State::atomic("a")]);
+        let chart = Statechart::new(
+            "p",
+            vec![State::parallel(
+                "p",
+                vec![State::final_state("x"), region, State::final_state("y")],
+            )],
+        );
+        let refusal = |state: &str| ScxmlError::FinalInParallel {
+            state: state.into(),
+            parallel: "p".into(),
+        };
+        assert_eq!(validate_structure(&chart), Err(refusal("x")));
+        assert_eq!(
+            collect_structural_errors(&chart),
+            [refusal("x"), refusal("y")]
+        );
+    }
+
+    #[test]
+    fn parallel_without_a_region_fails() {
+        let history = State::history("h", crate::model::HistoryKind::Shallow);
+        for children in [Vec::new(), vec![history]] {
+            let chart = Statechart::new("p", vec![State::parallel("p", children)]);
+            assert_eq!(
+                validate_structure(&chart),
+                Err(ScxmlError::ParallelWithoutRegion("p".into()))
+            );
+        }
     }
 }

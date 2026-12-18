@@ -1,0 +1,107 @@
+{
+  "id": "state-key-order-is-javascript-property-order",
+  "claim": "XState visits a node's states in JavaScript property order: canonical array indices 0 to 4294967294 ascending first, then the other keys in insertion order (4294967295, 00, -1, 1e3, \" 1\", 1.0 are not indices).",
+  "verdict": "CONFIRMED",
+  "observed": "Region entry order: 0, 4294967294, b, 4294967295, 00, -1, 1e3, \" 1\", 1.0.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "0": {
+              "entry": "0"
+            },
+            "4294967294": {
+              "entry": "4294967294"
+            },
+            "b": {
+              "entry": "b"
+            },
+            "4294967295": {
+              "entry": "4294967295"
+            },
+            "00": {
+              "entry": "00"
+            },
+            "-1": {
+              "entry": "-1"
+            },
+            "1e3": {
+              "entry": "1e3"
+            },
+            " 1": {
+              "entry": " 1"
+            },
+            "1.0": {
+              "entry": "1.0"
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "actions": [
+              "0",
+              "4294967294",
+              "b",
+              "4294967295",
+              "00",
+              "-1",
+              "1e3",
+              " 1",
+              "1.0"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "0",
+              "4294967294",
+              "b",
+              "4294967295",
+              "00",
+              "-1",
+              "1e3",
+              " 1",
+              "1.0"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m. 1",
+              "m.-1",
+              "m.0",
+              "m.00",
+              "m.1.0",
+              "m.1e3",
+              "m.4294967294",
+              "m.4294967295",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "0": {},
+              "4294967294": {},
+              " 1": {},
+              "-1": {},
+              "00": {},
+              "1.0": {},
+              "1e3": {},
+              "4294967295": {},
+              "b": {}
+            },
+            "valueText": "{\"0\":{},\"4294967294\":{},\"b\":{},\"4294967295\":{},\"00\":{},\"-1\":{},\"1e3\":{},\" 1\":{},\"1.0\":{}}"
+          }
+        ]
+      }
+    }
+  ]
+}

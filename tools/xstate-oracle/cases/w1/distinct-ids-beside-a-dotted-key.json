@@ -1,0 +1,65 @@
+{
+  "id": "distinct-ids-beside-a-dotted-key",
+  "claim": "XState accepts a machine whose ids m.p.a, m.q.a and z are distinct although the key p.a equals the path of p's child a.",
+  "verdict": "CONFIRMED",
+  "observed": "The machine starts in p.a.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {}
+              }
+            },
+            "q": {
+              "initial": "a",
+              "states": {
+                "a": {}
+              }
+            },
+            "p.a": {
+              "id": "z"
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

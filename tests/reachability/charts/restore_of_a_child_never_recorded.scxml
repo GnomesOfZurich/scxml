@@ -1,0 +1,12 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="a">
+  <state id="a"><transition event="go" target="c2"/></state>
+  <state id="p">
+    <history id="h" type="shallow"><transition target="b"/></history>
+    <state id="b"><transition event="leave" target="out"/></state>
+    <state id="c" initial="c1">
+      <state id="c1"><transition event="t" target="b"/></state>
+      <state id="c2"><transition event="t" target="b"/></state>
+    </state>
+  </state>
+  <state id="out"><transition event="back" target="h"/></state>
+</scxml>

@@ -1,0 +1,53 @@
+digraph statechart {
+  rankdir=TB;
+  node [fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9];
+  compound=true;
+  newrank=true;
+
+  __start [shape=point, width=0.2, height=0.2];
+  __start -> "screening\@" [lhead="cluster_screening"];
+
+  subgraph "cluster_screening" {
+    label="screening";
+    style=dashed; color="#FF8C00";
+    "screening\@" [shape=point, style=invis, width=0, height=0];
+    subgraph "cluster_sanctions_screening" {
+      label="sanctions_screening";
+      style=solid; color="#7B68EE";
+      "sanctions_screening\@" [shape=point, style=invis, width=0, height=0];
+      "sanctions_screening\i" [shape=point, width=0.12, height=0.12];
+      "sanctions_screening\i" -> "sanctions_pending";
+      "sanctions_pending" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="sanctions_pending"];
+      "sanctions_pending" -> "sanctions_passed" [label="sanctions_clear"];
+      "sanctions_pending" -> "sanctions_escalated" [label="sanctions_hit"];
+      "sanctions_escalated" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="sanctions_escalated"];
+      "sanctions_escalated" -> "sanctions_passed" [label="false_positive"];
+      "sanctions_escalated" -> "sanctions_blocked" [label="confirm_match"];
+      "sanctions_passed" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="sanctions_passed"];
+      "sanctions_blocked" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="sanctions_blocked"];
+    }
+    subgraph "cluster_fraud_screening" {
+      label="fraud_screening";
+      style=solid; color="#7B68EE";
+      "fraud_screening\@" [shape=point, style=invis, width=0, height=0];
+      "fraud_screening\i" [shape=point, width=0.12, height=0.12];
+      "fraud_screening\i" -> "fraud_pending";
+      "fraud_pending" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="fraud_pending"];
+      "fraud_pending" -> "fraud_passed" [label="risk_low"];
+      "fraud_pending" -> "fraud_manual_review" [label="risk_high"];
+      "fraud_manual_review" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="fraud_manual_review"];
+      "fraud_manual_review" -> "fraud_passed" [label="analyst_clear"];
+      "fraud_manual_review" -> "fraud_blocked" [label="analyst_block"];
+      "fraud_passed" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="fraud_passed"];
+      "fraud_blocked" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="fraud_blocked"];
+    }
+  }
+  "screening\@" -> "ready_to_release" [label="checks_complete [ops.all_clear]", ltail="cluster_screening"];
+  "screening\@" -> "blocked" [label="check_failed", ltail="cluster_screening"];
+  "screening\@" -> "blocked" [label="timeout ⏱PT30M", style=dashed, color="#E74C3C", ltail="cluster_screening"];
+  "ready_to_release" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="ready_to_release"];
+  "ready_to_release" -> "released" [label="release"];
+  "released" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="released"];
+  "blocked" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="blocked"];
+}

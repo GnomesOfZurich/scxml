@@ -1,0 +1,511 @@
+{
+  "id": "object-prototype-names-as-ids",
+  "claim": "Of the names on Object.prototype, XState fails only for a history state's id (its history record is a plain object, so an inherited property is read as a record) and for the key __proto__ on any state; ids and keys such as toString or constructor on other states run as written.",
+  "verdict": "CONFIRMED",
+  "observed": "Ids or keys toString and constructor on ordinary states run as written; an explicit id __proto__ on a state does not disturb a transition to another id. A history state with id toString entered with no record ends in error: 'TypeError: historyValue[targetNode.id] is not iterable', where the same machine with id hh enters p.a. The key __proto__ can be entered, but a transition from it ends in error (\"Cannot read properties of undefined (reading 'get')\"), and as a compound state its value comes out as {}.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "initial": "s",
+          "states": {
+            "s": {
+              "id": "s",
+              "on": {
+                "go.*": "#toString"
+              }
+            },
+            "toString": {
+              "id": "toString",
+              "entry": "en:toString"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "toString",
+            "actions": [
+              "en:toString"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "(machine)",
+              "s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "en:toString"
+            ],
+            "guards": [],
+            "nodes": [
+              "(machine)",
+              "toString"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": "toString",
+            "valueText": "\"toString\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "toString",
+          "states": {
+            "toString": {
+              "entry": "en:t",
+              "on": {
+                "go": "constructor"
+              }
+            },
+            "constructor": {
+              "entry": "en:c",
+              "on": {
+                "back": "toString"
+              }
+            }
+          }
+        },
+        "events": [
+          "go",
+          "back"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "constructor",
+            "actions": [
+              "en:c"
+            ]
+          },
+          "2": {
+            "value": "toString",
+            "actions": [
+              "en:t"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en:t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.toString"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "toString",
+            "valueText": "\"toString\""
+          },
+          {
+            "actions": [
+              "en:c"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.constructor"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": "constructor",
+            "valueText": "\"constructor\""
+          },
+          {
+            "actions": [
+              "en:t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.toString"
+            ],
+            "status": "active",
+            "step": "back",
+            "value": "toString",
+            "valueText": "\"toString\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "go": "#x"
+              }
+            },
+            "b": {
+              "id": "__proto__"
+            },
+            "c": {
+              "id": "x"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "c"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "entry": "en:a"
+                },
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "id": "toString"
+                }
+              }
+            },
+            "q": {
+              "on": {
+                "IN": "#toString"
+              }
+            }
+          }
+        },
+        "events": [
+          "IN"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "TypeError"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "error",
+            "step": "IN",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "entry": "en:a"
+                },
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "id": "hh"
+                }
+              }
+            },
+            "q": {
+              "on": {
+                "IN": "#hh"
+              }
+            }
+          }
+        },
+        "events": [
+          "IN"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": {
+              "p": "a"
+            },
+            "actions": [
+              "en:a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "go": "__proto__"
+              }
+            },
+            "__proto__": {
+              "entry": "en:proto",
+              "on": {
+                "back": "a"
+              }
+            }
+          }
+        },
+        "events": [
+          "go",
+          "back"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "status": "error"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "en:proto"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.__proto__"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": "__proto__",
+            "valueText": "\"__proto__\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: Cannot read properties of undefined (reading 'get')",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.__proto__"
+            ],
+            "status": "error",
+            "step": "back",
+            "value": "__proto__",
+            "valueText": "\"__proto__\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "go": "#m.__proto__"
+              }
+            },
+            "__proto__": {
+              "entry": "en:proto",
+              "initial": "k",
+              "states": {
+                "k": {
+                  "entry": "en:k"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "$not": {
+                "__proto__": "k"
+              }
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "en:proto",
+              "en:k"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.__proto__",
+              "m.__proto__.k"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {},
+            "valueText": "{}"
+          }
+        ]
+      }
+    }
+  ]
+}

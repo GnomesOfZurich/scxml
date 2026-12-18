@@ -1,0 +1,272 @@
+{
+  "id": "eventless-transition-with-an-action-and-no-target",
+  "claim": "XState takes an eventless transition that has an action and no target once in a step and stops when the step changes nothing: its action runs once at the start and once after each event.",
+  "verdict": "CONFIRMED",
+  "observed": "The action t runs once at the start and once after the event x, which no transition takes; the machine stays in a.",
+  "for_the_interpreter": {
+    "chart": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<scxml xmlns=\"http://www.w3.org/2005/07/scxml\" xmlns:gnomes=\"http://gnomes.dev/scxml\" version=\"1.0\" initial=\"p\" name=\"m\">\n  <state id=\"p\" initial=\"a\">\n    <onentry>\n      <gnomes:action name=\"enterP\"/>\n    </onentry>\n    <onexit>\n      <gnomes:action name=\"exitP\"/>\n    </onexit>\n    <state id=\"a\">\n      <onentry>\n        <gnomes:action name=\"enterA\"/>\n      </onentry>\n      <onexit>\n        <gnomes:action name=\"exitA\"/>\n      </onexit>\n      <transition event=\"NEXT\" target=\"b\"/>\n      <transition>\n        <gnomes:action name=\"t\"/>\n      </transition>\n    </state>\n    <state id=\"b\">\n      <transition event=\"PREV\" target=\"a\"/>\n    </state>\n  </state>\n</scxml>\n",
+    "chart_is": "the chart the strict importer reads from the machine",
+    "question": "Does the chart, whose transition without event, condition and target is enabled again at once under SCXML, run the action without end in one step, or once as XState does? The importer's documentation states this difference."
+  },
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": [
+                "enterP"
+              ],
+              "exit": [
+                "exitP"
+              ],
+              "states": {
+                "a": {
+                  "entry": [
+                    "enterA"
+                  ],
+                  "exit": [
+                    "exitA"
+                  ],
+                  "always": {
+                    "target": "",
+                    "actions": [
+                      "t"
+                    ]
+                  },
+                  "on": {
+                    "NEXT": "b"
+                  }
+                },
+                "b": {
+                  "on": {
+                    "PREV": "a"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "x"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "actions": [
+              "enterP",
+              "enterA",
+              "t"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "actions": [
+              "t"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enterP",
+              "enterA",
+              "t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [
+              "t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "x",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "entry": [
+                "enterP"
+              ],
+              "exit": [
+                "exitP"
+              ],
+              "states": {
+                "a": {
+                  "entry": [
+                    "enterA"
+                  ],
+                  "exit": [
+                    "exitA"
+                  ],
+                  "always": {
+                    "target": "",
+                    "actions": [
+                      "t"
+                    ]
+                  },
+                  "on": {
+                    "NEXT": "b"
+                  }
+                },
+                "b": {
+                  "on": {
+                    "PREV": "a"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "NEXT",
+          "PREV"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "actions": [
+              "enterP",
+              "enterA",
+              "t"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "actions": [
+              "exitA"
+            ]
+          },
+          "2": {
+            "status": "active",
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "actions": [
+              "enterA",
+              "t"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enterP",
+              "enterA",
+              "t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [
+              "exitA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          },
+          {
+            "actions": [
+              "enterA",
+              "t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "PREV",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

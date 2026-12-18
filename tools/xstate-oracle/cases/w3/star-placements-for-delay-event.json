@@ -1,0 +1,408 @@
+{
+  "id": "star-placements-for-delay-event",
+  "claim": "A '*' transition is selected for a delay's event when it lies below the delayed state, or on the delayed state or above it when the delayed transitions' guards all fail; on the delayed state or above it, an unguarded delayed transition is selected instead of the star.",
+  "verdict": "CONFIRMED",
+  "observed": "Star below the delayed compound d: log runs and d's delayed transition to x is not taken. Star on d with its delayed transition guarded false: log. Star on d's parent with d's guarded delay false: log. Star on d or on its parent with an unguarded delay: the delay is taken (en:x), log does not run.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "d",
+          "states": {
+            "d": {
+              "initial": "s",
+              "after": {
+                "1000": "#m.x"
+              },
+              "states": {
+                "s": {
+                  "on": {
+                    "*": {
+                      "actions": "log"
+                    }
+                  }
+                }
+              }
+            },
+            "x": {
+              "entry": "en:x"
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "log"
+            ],
+            "value": {
+              "d": "s"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.d",
+              "m.d.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "d": "s"
+            },
+            "valueText": "{\"d\":\"s\"}"
+          },
+          {
+            "actions": [
+              "log"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.d",
+              "m.d.s"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "d": "s"
+            },
+            "valueText": "{\"d\":\"s\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "d",
+          "states": {
+            "d": {
+              "after": {
+                "1000": {
+                  "target": "x",
+                  "guard": "no"
+                }
+              },
+              "on": {
+                "*": {
+                  "actions": "log"
+                }
+              }
+            },
+            "x": {
+              "entry": "en:x"
+            }
+          }
+        },
+        "guards": {
+          "no": false
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "log"
+            ],
+            "value": "d"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.d"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "d",
+            "valueText": "\"d\""
+          },
+          {
+            "actions": [
+              "log"
+            ],
+            "guards": [
+              "no"
+            ],
+            "nodes": [
+              "m",
+              "m.d"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": "d",
+            "valueText": "\"d\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "d",
+              "on": {
+                "*": {
+                  "actions": "log"
+                }
+              },
+              "states": {
+                "d": {
+                  "after": {
+                    "1000": {
+                      "target": "#m.x",
+                      "guard": "no"
+                    }
+                  }
+                }
+              }
+            },
+            "x": {
+              "entry": "en:x"
+            }
+          }
+        },
+        "guards": {
+          "no": false
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "log"
+            ],
+            "value": {
+              "p": "d"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.d"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "d"
+            },
+            "valueText": "{\"p\":\"d\"}"
+          },
+          {
+            "actions": [
+              "log"
+            ],
+            "guards": [
+              "no"
+            ],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.d"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "p": "d"
+            },
+            "valueText": "{\"p\":\"d\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "d",
+          "states": {
+            "d": {
+              "after": {
+                "1000": "x"
+              },
+              "on": {
+                "*": {
+                  "actions": "log"
+                }
+              }
+            },
+            "x": {
+              "entry": "en:x"
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "en:x"
+            ],
+            "value": "x"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.d"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "d",
+            "valueText": "\"d\""
+          },
+          {
+            "actions": [
+              "en:x"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "d",
+              "on": {
+                "*": {
+                  "actions": "log"
+                }
+              },
+              "states": {
+                "d": {
+                  "after": {
+                    "1000": "#m.x"
+                  }
+                }
+              }
+            },
+            "x": {
+              "entry": "en:x"
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "en:x"
+            ],
+            "value": "x"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.d"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "d"
+            },
+            "valueText": "{\"p\":\"d\"}"
+          },
+          {
+            "actions": [
+              "en:x"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    }
+  ]
+}

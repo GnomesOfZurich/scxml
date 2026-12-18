@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" xmlns:gnomes="http://gnomes.dev/scxml" version="1.0" initial="draft" name="new-product-approval">
+  <datamodel>
+    <data id="product_id"/>
+    <data id="product_class"/>
+    <data id="proposed_by"/>
+  </datamodel>
+  <state id="draft">
+    <onentry>
+      <raise event="lifecycle.entered_draft"/>
+    </onentry>
+    <transition event="submit" cond="has_required_documents" target="initial_review"/>
+  </state>
+  <state id="initial_review">
+    <transition event="approve" cond="approval.product" target="legal_review"/>
+    <transition event="reject" target="draft"/>
+    <transition event="timeout" target="draft" delay="P7D"/>
+  </state>
+  <state id="legal_review">
+    <transition event="approve" cond="approval.legal" target="risk_review"/>
+    <transition event="reject" target="draft"/>
+  </state>
+  <state id="risk_review">
+    <transition event="approve" cond="approval.risk" target="committee_review"/>
+    <transition event="reject" target="draft"/>
+  </state>
+  <state id="committee_review">
+    <transition event="approve" cond="approval.committee" target="approved" gnomes:quorum="3"/>
+    <transition event="reject" target="draft"/>
+  </state>
+  <state id="approved">
+    <transition event="release" target="released"/>
+  </state>
+  <final id="released"/>
+</scxml>

@@ -1,0 +1,267 @@
+{
+  "id": "history-default-outside-parent",
+  "claim": "A history default target outside the history's parent is accepted without error; on entry every ancestor of the effective target up to the root is entered again without being exited (their entry actions run again), the history's parent is not entered, and a parallel ancestor adds the default child of a region that is still active.",
+  "verdict": "CONFIRMED",
+  "observed": "Accepted at createMachine. Entering the history runs exQ, enM, enX: the root's entry runs again without its exit, and P is not entered. Under a parallel ancestor T, with R1 moved to e, entering the history from inside R2 runs exQ, enM, enT, enR1, enD, enR2, enX and leaves both m.T.R1.d and m.T.R1.e active: two active children in one compound region.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "entry": "enM",
+          "initial": "Q",
+          "states": {
+            "Q": {
+              "entry": "enQ",
+              "exit": "exQ",
+              "on": {
+                "GO": "#m.P.h"
+              }
+            },
+            "P": {
+              "entry": "enP",
+              "exit": "exP",
+              "initial": "a",
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "h": {
+                  "type": "history",
+                  "target": "#m.X"
+                }
+              }
+            },
+            "X": {
+              "entry": "enX",
+              "exit": "exX"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "exQ",
+              "enM",
+              "enX"
+            ],
+            "nodes": [
+              "m",
+              "m.X"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enM",
+              "enQ"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "Q",
+            "valueText": "\"Q\""
+          },
+          {
+            "actions": [
+              "exQ",
+              "enM",
+              "enX"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.X"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "X",
+            "valueText": "\"X\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "entry": "enM",
+          "initial": "T",
+          "states": {
+            "T": {
+              "type": "parallel",
+              "entry": "enT",
+              "states": {
+                "R1": {
+                  "entry": "enR1",
+                  "initial": "d",
+                  "states": {
+                    "d": {
+                      "entry": "enD",
+                      "on": {
+                        "MOVE": "e"
+                      }
+                    },
+                    "e": {
+                      "entry": "enE"
+                    }
+                  }
+                },
+                "R2": {
+                  "entry": "enR2",
+                  "initial": "Q",
+                  "states": {
+                    "Q": {
+                      "exit": "exQ",
+                      "on": {
+                        "GO": "P.h"
+                      }
+                    },
+                    "P": {
+                      "entry": "enP",
+                      "initial": "a",
+                      "states": {
+                        "a": {},
+                        "h": {
+                          "type": "history",
+                          "target": "#m.T.R2.X"
+                        }
+                      }
+                    },
+                    "X": {
+                      "entry": "enX"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "MOVE",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "actions": [
+              "exQ",
+              "enM",
+              "enT",
+              "enR1",
+              "enD",
+              "enR2",
+              "enX"
+            ],
+            "nodes": [
+              "m",
+              "m.T",
+              "m.T.R1",
+              "m.T.R1.d",
+              "m.T.R1.e",
+              "m.T.R2",
+              "m.T.R2.X"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enM",
+              "enT",
+              "enR1",
+              "enD",
+              "enR2"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.T",
+              "m.T.R1",
+              "m.T.R1.d",
+              "m.T.R2",
+              "m.T.R2.Q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "T": {
+                "R1": "d",
+                "R2": "Q"
+              }
+            },
+            "valueText": "{\"T\":{\"R1\":\"d\",\"R2\":\"Q\"}}"
+          },
+          {
+            "actions": [
+              "enE"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.T",
+              "m.T.R1",
+              "m.T.R1.e",
+              "m.T.R2",
+              "m.T.R2.Q"
+            ],
+            "status": "active",
+            "step": "MOVE",
+            "value": {
+              "T": {
+                "R1": "e",
+                "R2": "Q"
+              }
+            },
+            "valueText": "{\"T\":{\"R1\":\"e\",\"R2\":\"Q\"}}"
+          },
+          {
+            "actions": [
+              "exQ",
+              "enM",
+              "enT",
+              "enR1",
+              "enD",
+              "enR2",
+              "enX"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.T",
+              "m.T.R1",
+              "m.T.R1.d",
+              "m.T.R1.e",
+              "m.T.R2",
+              "m.T.R2.X"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "T": {
+                "R1": "e",
+                "R2": "X"
+              }
+            },
+            "valueText": "{\"T\":{\"R1\":\"e\",\"R2\":\"X\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

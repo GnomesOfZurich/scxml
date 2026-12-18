@@ -1,0 +1,85 @@
+{
+  "id": "history-directly-under-machine-takes-machine-initial",
+  "claim": "A history node directly under the machine with no target defaults to the machine's initial state: from b, BACK to h enters a.",
+  "verdict": "CONFIRMED",
+  "observed": "GO to b, then BACK to the top-level history h enters a, the machine's initial state.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "b"
+              }
+            },
+            "b": {
+              "on": {
+                "BACK": "h"
+              }
+            },
+            "h": {
+              "type": "history"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "nodes": [
+              "m",
+              "m.a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@ use std::hint::black_box;
 
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use scxml::model::{State, Statechart, Transition};
-use scxml::{export, flatten, parse_xml, validate};
+use scxml::{export, flatten, parse_xml, resolve, validate};
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -99,6 +99,31 @@ fn bench_validate(c: &mut Criterion) {
     let par = generate_parallel_chart(4, 10);
     group.bench_function("parallel_4x10", |b| {
         b.iter(|| validate(black_box(&par)).unwrap());
+    });
+
+    group.finish();
+}
+
+fn bench_resolve(c: &mut Criterion) {
+    let mut group = c.benchmark_group("resolve");
+
+    let document = parse_xml(DOCUMENT_XML).unwrap();
+    group.bench_function("document_5states", |b| {
+        b.iter(|| resolve(black_box(&document)));
+    });
+
+    for n in [10, 50, 500] {
+        let chart = generate_chain_chart(n);
+        group.bench_with_input(BenchmarkId::new("chain", n), &chart, |b, chart| {
+            b.iter(|| resolve(black_box(chart)));
+        });
+    }
+
+    // Parallel: 4 regions x 10 states each, every leaf inheriting from its
+    // region and from the parallel state.
+    let par = generate_parallel_chart(4, 10);
+    group.bench_function("parallel_4x10", |b| {
+        b.iter(|| resolve(black_box(&par)));
     });
 
     group.finish();
@@ -244,6 +269,7 @@ criterion_group!(
     benches,
     bench_parse_xml,
     bench_validate,
+    bench_resolve,
     bench_export_dot,
     bench_export_xml,
     bench_export_json,

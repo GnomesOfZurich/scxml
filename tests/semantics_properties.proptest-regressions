@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 5f36fe652f05dc5476e4c998bfb110214f5eeca552dc87e3c9bc7c2ed7e34c65 # a compound state whose initial names its history state, which writes no default: the first configuration holds the history state
+cc 6e42a10bad781ff95b699a2aa0bc44ef9822f7c78334d92bbeecf1f6561ad72c # a transition into a history state with nothing recorded, whose default lies below the source's parent: the algorithm takes the domain from the default's targets and does not exit that parent
+cc 30f7adab951a24f9e50dcb84df84e37f84a563de1e391dc90b50ab2ddde715e9 # a compound state whose initial names a state inside a region of a parallel child: that region is entered as an ancestor of the target, not by default, and its initial content does not run

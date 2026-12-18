@@ -2,12 +2,10 @@ use compact_str::CompactString;
 use serde::{Deserialize, Serialize};
 
 use crate::model::state::StateKind;
-use crate::model::{State, Statechart};
+use crate::model::{Statechart, Visit};
 
-/// A flat state representation for frontend rendering.
-///
-/// Matches the shape expected by statechart visualization components
-/// (e.g. `scxmlTypes.ts::flattenMachine()`).
+/// A state as [`flatten`] lists it: its id, kind, parent and depth, and
+/// whether the chart enters it first.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(
     feature = "rkyv",
@@ -20,9 +18,12 @@ pub struct FlatState {
     pub kind: StateKind,
     /// Parent state id, if nested.
     pub parent: Option<CompactString>,
-    /// Whether this is the chart's initial state.
+    /// Whether this is a state the chart enters first: one its initial list
+    /// names, or its first top-level state when the list is empty. Every
+    /// state the list names is marked, and every state with such an id.
     pub initial: bool,
-    /// Nesting depth (0 = top level).
+    /// Nesting depth (0 = top level); `u32::MAX` for a depth that does not
+    /// fit a `u32`.
     pub depth: u32,
 }
 
@@ -47,6 +48,8 @@ pub struct FlatTransition {
 /// frontend rendering.
 ///
 /// ```rust
+/// # #[cfg(feature = "xml")]
+/// # {
 /// use scxml::{parse_xml, flatten};
 ///
 /// let xml = r#"
@@ -59,11 +62,19 @@ pub struct FlatTransition {
 /// let (states, transitions) = flatten(&chart);
 /// assert_eq!(states.len(), 2);
 /// assert_eq!(transitions.len(), 1);
+/// # }
 /// ```
 ///
-/// Walks the state tree depth-first, producing flat lists with parent
-/// references and depth indicators. Transitions are denormalized to
-/// source→target pairs (one per target for multi-target transitions).
+/// Takes the states in one pass of the chart's
+/// [`walk`](Statechart::walk), which keeps its own stack, so every state at
+/// every depth is listed, in document order, with its parent and its depth.
+/// Transitions are denormalized to source→target pairs (one per target for
+/// multi-target transitions), in document order.
+///
+/// For each transition as one edge with all its targets, its event
+/// descriptors, guard, delay, quorum and type as fields, and every default
+/// state resolved, see [`export::graph`](crate::export::graph), which reads
+/// a resolved chart.
 pub fn flatten(chart: &Statechart) -> (Vec<FlatState>, Vec<FlatTransition>) {
     let (state_count, trans_count) = {
         let mut sc = 0;
@@ -76,69 +87,38 @@ pub fn flatten(chart: &Statechart) -> (Vec<FlatState>, Vec<FlatTransition>) {
     };
     let mut states = Vec::with_capacity(state_count);
     let mut transitions = Vec::with_capacity(trans_count);
+    let entered = crate::resolve::chart_default_entry(chart);
 
-    let limit = crate::max_depth();
-    for state in &chart.states {
-        flatten_state(
+    for visit in chart.walk() {
+        let Visit::Enter {
             state,
-            None,
-            0,
-            &chart.initial,
-            &mut states,
-            &mut transitions,
-            limit,
-        );
-    }
-
-    (states, transitions)
-}
-
-fn flatten_state(
-    state: &State,
-    parent: Option<&CompactString>,
-    depth: u32,
-    chart_initial: &CompactString,
-    states: &mut Vec<FlatState>,
-    transitions: &mut Vec<FlatTransition>,
-    limit: usize,
-) {
-    if depth as usize > limit {
-        return;
-    }
-    let is_initial = state.id == *chart_initial;
-
-    states.push(FlatState {
-        id: state.id.clone(),
-        kind: state.kind,
-        parent: parent.cloned(),
-        initial: is_initial,
-        depth,
-    });
-
-    // Flatten transitions.
-    for t in &state.transitions {
-        for target in &t.targets {
-            transitions.push(FlatTransition {
-                source: state.id.clone(),
-                target: target.clone(),
-                event: t.event.clone(),
-                guard: t.guard.clone(),
-            });
+            parent,
+            depth,
+            ..
+        } = visit
+        else {
+            continue;
+        };
+        states.push(FlatState {
+            id: state.id.clone(),
+            kind: state.kind,
+            parent: parent.map(|p| p.id.clone()),
+            initial: entered.contains(&state.id),
+            depth: u32::try_from(depth).unwrap_or(u32::MAX),
+        });
+        for t in &state.transitions {
+            for target in &t.targets {
+                transitions.push(FlatTransition {
+                    source: state.id.clone(),
+                    target: target.clone(),
+                    event: t.event.clone(),
+                    guard: t.guard.clone(),
+                });
+            }
         }
     }
 
-    // Recurse into children.
-    for child in &state.children {
-        flatten_state(
-            child,
-            Some(&state.id),
-            depth + 1,
-            chart_initial,
-            states,
-            transitions,
-            limit,
-        );
-    }
+    (states, transitions)
 }
 
 #[cfg(test)]
@@ -195,5 +175,32 @@ mod tests {
         assert_eq!(states[0].depth, 0);
         assert_eq!(states[1].depth, 1);
         assert_eq!(states[1].parent.as_deref(), Some("main"));
+    }
+
+    #[test]
+    fn flatten_marks_every_initial_target() {
+        let chart = crate::builder::StatechartBuilder::new("p")
+            .initial(["a", "b"])
+            .parallel("p", |p| {
+                p.compound("r1", "a", |r| r.state("a", |_| {}));
+                p.compound("r2", "b", |r| r.state("b", |_| {}));
+            })
+            .build();
+        let (states, _) = flatten(&chart);
+        let marked: Vec<&str> = states
+            .iter()
+            .filter(|s| s.initial)
+            .map(|s| s.id.as_str())
+            .collect();
+        assert_eq!(marked, ["a", "b"]);
+        // An empty list marks the first top-level state.
+        let chart = chart.with_initial(Vec::<&str>::new());
+        let (states, _) = flatten(&chart);
+        let marked: Vec<&str> = states
+            .iter()
+            .filter(|s| s.initial)
+            .map(|s| s.id.as_str())
+            .collect();
+        assert_eq!(marked, ["p"]);
     }
 }

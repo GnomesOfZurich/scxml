@@ -1,0 +1,138 @@
+{
+  "id": "eventless-once-per-macrostep",
+  "claim": "A targetless or atomic self eventless transition whose guard stays true and whose actions do not assign runs once per macrostep, because XState stops selecting eventless transitions when a microstep returns the same snapshot.",
+  "verdict": "CONFIRMED",
+  "observed": "A targetless always runs t once at start, once after GO (g, t), and once again for an event nothing takes (NOTHING runs t): every event is a macrostep. An atomic self always runs t once at start.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "always": {
+                "actions": "t"
+              },
+              "on": {
+                "GO": {
+                  "actions": "g"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "NOTHING"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "actions": [
+              "t"
+            ]
+          },
+          "1": {
+            "actions": [
+              "g",
+              "t"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "g",
+              "t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "NOTHING",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "always": {
+                "target": "a",
+                "actions": "t"
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "actions": [
+              "t"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

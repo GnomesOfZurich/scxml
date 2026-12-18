@@ -1,0 +1,428 @@
+{
+  "id": "exact-key-ignores-longer-event-beside-wildcard",
+  "claim": "An exact key \"a\" never matches the event \"a.b\", whether a wildcard \"a.*\" sits on a child, in another parallel region or on a sibling: with the child's guarded \"a.*\" failing, \"a.b\" takes no transition; with parallel regions only the \"a.*\" region moves; \"a.*\" also matches the event \"a\".",
+  "verdict": "CONFIRMED",
+  "observed": "With g false, a.b evaluates g on the child and stays in p.c; unguarded, a takes c to d through a.* and a.b then stays in d; in the parallel machine a.b moves r2 to v and leaves r1 in x; the sibling s stays in s on a.b; with P.c2 active, go.x leaves the machine in P.c2 although P has the exact key go and its child c1 has go.*.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "c",
+              "on": {
+                "a": {
+                  "target": "q",
+                  "actions": "toQ"
+                }
+              },
+              "states": {
+                "c": {
+                  "on": {
+                    "a.*": {
+                      "target": "d",
+                      "guard": "g"
+                    }
+                  }
+                },
+                "d": {}
+              }
+            },
+            "q": {}
+          }
+        },
+        "events": [
+          "a.b"
+        ],
+        "guards": {
+          "g": false
+        }
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c"
+            ],
+            "actions": [],
+            "guards": [
+              "g"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "c"
+            },
+            "valueText": "{\"p\":\"c\"}"
+          },
+          {
+            "actions": [],
+            "guards": [
+              "g"
+            ],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c"
+            ],
+            "status": "active",
+            "step": "a.b",
+            "value": {
+              "p": "c"
+            },
+            "valueText": "{\"p\":\"c\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "c",
+              "on": {
+                "a": "q"
+              },
+              "states": {
+                "c": {
+                  "on": {
+                    "a.*": "d"
+                  }
+                },
+                "d": {}
+              }
+            },
+            "q": {}
+          }
+        },
+        "events": [
+          "a",
+          "a.b"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.d"
+            ]
+          },
+          "2": {
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.d"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "c"
+            },
+            "valueText": "{\"p\":\"c\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.d"
+            ],
+            "status": "active",
+            "step": "a",
+            "value": {
+              "p": "d"
+            },
+            "valueText": "{\"p\":\"d\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.d"
+            ],
+            "status": "active",
+            "step": "a.b",
+            "value": {
+              "p": "d"
+            },
+            "valueText": "{\"p\":\"d\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "on": {
+                        "a": "y"
+                      }
+                    },
+                    "y": {}
+                  }
+                },
+                "r2": {
+                  "initial": "u",
+                  "states": {
+                    "u": {
+                      "on": {
+                        "a.*": "v"
+                      }
+                    },
+                    "v": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "a.b"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.x",
+              "m.p.r2",
+              "m.p.r2.v"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.x",
+              "m.p.r2",
+              "m.p.r2.u"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r1": "x",
+                "r2": "u"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"x\",\"r2\":\"u\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.x",
+              "m.p.r2",
+              "m.p.r2.v"
+            ],
+            "status": "active",
+            "step": "a.b",
+            "value": {
+              "p": {
+                "r1": "x",
+                "r2": "v"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"x\",\"r2\":\"v\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "a": "x",
+                "go": "t"
+              }
+            },
+            "t": {
+              "on": {
+                "a.*": "s"
+              }
+            },
+            "x": {}
+          }
+        },
+        "events": [
+          "a.b"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.s"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "a.b",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "initial": "c2",
+              "on": {
+                "go": "Q"
+              },
+              "states": {
+                "c1": {
+                  "on": {
+                    "go.*": "c2"
+                  }
+                },
+                "c2": {}
+              }
+            },
+            "Q": {}
+          }
+        },
+        "events": [
+          "go.x"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.c2"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.c2"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": "c2"
+            },
+            "valueText": "{\"P\":\"c2\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.c2"
+            ],
+            "status": "active",
+            "step": "go.x",
+            "value": {
+              "P": "c2"
+            },
+            "valueText": "{\"P\":\"c2\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

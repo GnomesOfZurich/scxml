@@ -1,0 +1,171 @@
+[
+ {
+  "name": "completion of a parallel state that holds a parallel child",
+  "expect": "Refused: XStateMismatch::Completion",
+  "machine": "{\"id\":\"m\",\"initial\":\"P\",\"states\":{\"P\":{\"type\":\"parallel\",\"onDone\":\"end\",\"states\":{\"r3\":{\"initial\":\"f3\",\"states\":{\"f3\":{\"type\":\"final\"}}},\"Q\":{\"type\":\"parallel\",\"states\":{\"r1\":{\"initial\":\"a1\",\"states\":{\"a1\":{\"on\":{\"go\":\"f1\"}},\"f1\":{\"type\":\"final\"}}},\"r2\":{\"initial\":\"f2\",\"states\":{\"f2\":{\"type\":\"final\"}}}}}}},\"end\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "go"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "completion of a parallel state with compound regions",
+  "expect": "Refused: XStateMismatch::Completion",
+  "machine": "{\"id\":\"m\",\"initial\":\"P\",\"states\":{\"P\":{\"type\":\"parallel\",\"onDone\":\"end\",\"states\":{\"r1\":{\"initial\":\"a1\",\"states\":{\"a1\":{\"on\":{\"go\":\"f1\"}},\"f1\":{\"type\":\"final\"}}},\"r2\":{\"initial\":\"a2\",\"states\":{\"a2\":{\"on\":{\"stop\":\"f2\"}},\"f2\":{\"type\":\"final\"}}}}},\"end\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "go",
+    "stop"
+   ],
+   [
+    "stop",
+    "go"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "after key that is a delay name",
+  "expect": "Refused: XStateMismatch::Delay",
+  "machine": "{\"id\":\"m\",\"initial\":\"w\",\"states\":{\"w\":{\"after\":{\"timeout\":\"x\"}},\"x\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    {
+     "advance": 1
+    }
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "after key PT,5S",
+  "expect": "Refused: XStateMismatch::Delay",
+  "machine": "{\"id\":\"m\",\"initial\":\"w\",\"states\":{\"w\":{\"after\":{\"PT,5S\":\"x\"}},\"x\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    {
+     "advance": 1
+    }
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "after key PT+1S",
+  "expect": "Refused: XStateMismatch::Delay",
+  "machine": "{\"id\":\"m\",\"initial\":\"w\",\"states\":{\"w\":{\"after\":{\"PT+1S\":\"x\"}},\"x\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    {
+     "advance": 1
+    }
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "after key P-1D",
+  "expect": "Refused: XStateMismatch::Delay",
+  "machine": "{\"id\":\"m\",\"initial\":\"w\",\"states\":{\"w\":{\"after\":{\"P-1D\":\"x\"}},\"x\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    {
+     "advance": 1
+    }
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "after key PTS",
+  "expect": "Refused: XStateMismatch::Delay",
+  "machine": "{\"id\":\"m\",\"initial\":\"w\",\"states\":{\"w\":{\"after\":{\"PTS\":\"x\"}},\"x\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    {
+     "advance": 1
+    }
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "after key Pause",
+  "expect": "Refused: XStateMismatch::Delay",
+  "machine": "{\"id\":\"m\",\"initial\":\"w\",\"states\":{\"w\":{\"after\":{\"Pause\":\"x\"}},\"x\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    {
+     "advance": 1
+    }
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "transition into a shallow history state from a child of its parent without reenter",
+  "expect": "Refused: XStateMismatch::NoReenter",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"initial\":\"a\",\"states\":{\"a\":{\"entry\":\"enterA\",\"exit\":\"exitA\",\"on\":{\"H\":\"h\",\"NEXT\":\"b\"}},\"b\":{\"on\":{\"NEXT\":\"a\",\"H\":\"h\"}},\"h\":{\"type\":\"history\"}}}}}",
+  "sequences": [
+   [
+    "H"
+   ],
+   [
+    "NEXT",
+    "H"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "transition into a shallow history state from a child of its parent with reenter",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"initial\":\"a\",\"states\":{\"a\":{\"entry\":\"enterA\",\"exit\":\"exitA\",\"on\":{\"H\":{\"target\":\"h\",\"reenter\":true},\"NEXT\":\"b\"}},\"b\":{\"entry\":\"enterB\",\"exit\":\"exitB\",\"on\":{\"NEXT\":\"a\",\"H\":{\"target\":\"h\",\"reenter\":true}}},\"h\":{\"type\":\"history\"}}}}}",
+  "sequences": [
+   [
+    "H"
+   ],
+   [
+    "NEXT",
+    "H"
+   ],
+   [
+    "NEXT",
+    "H",
+    "NEXT",
+    "H"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "exact key in one region beside a shorter wildcard key in another",
+  "expect": "Refused: XStateMismatch::MatchOrder",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"type\":\"parallel\",\"states\":{\"r1\":{\"initial\":\"x\",\"states\":{\"x\":{\"on\":{\"a.b\":\"y\"}},\"y\":{\"on\":{\"back\":\"x\"}}}},\"r2\":{\"initial\":\"u\",\"states\":{\"u\":{\"on\":{\"a.*\":\"v\"}},\"v\":{\"on\":{\"back\":\"u\"}}}}}}}}",
+  "sequences": [
+   [
+    "a.b"
+   ],
+   [
+    "a.b.c"
+   ],
+   [
+    "a.x",
+    "back",
+    "a.b.c"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "a star key above a parallel state that completes through a parallel child",
+  "expect": "Refused: UnsafeIdentifier",
+  "machine": "{\"id\":\"m\",\"initial\":\"top\",\"states\":{\"top\":{\"initial\":\"gg\",\"on\":{\"*\":{\"actions\":[\"star\"]}},\"states\":{\"gg\":{\"type\":\"parallel\",\"states\":{\"c\":{\"initial\":\"c1\",\"states\":{\"c1\":{\"always\":\"cf\"},\"cf\":{\"type\":\"final\"}}},\"g\":{\"type\":\"parallel\",\"states\":{\"a\":{\"initial\":\"a1\",\"states\":{\"a1\":{\"always\":\"af\"},\"af\":{\"type\":\"final\"}}},\"b\":{\"initial\":\"b1\",\"states\":{\"b1\":{\"always\":\"bf\"},\"bf\":{\"type\":\"final\"}}}}}}}}}}}",
+  "sequences": [
+   []
+  ],
+  "guards": {}
+ }
+]

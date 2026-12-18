@@ -1,0 +1,258 @@
+{
+  "id": "hash-segment-inside-path-is-split-again",
+  "claim": "A '#' segment met while walking a target path is passed whole to getStateNodeById, which splits it again at unescaped dots: target t.#p\\.q resolves to the child q of the node with id p, not to a node whose id is p.q; a segment #p\\\\ is looked up as the id pundefined.",
+  "verdict": "CONFIRMED",
+  "observed": "GO with target t.#p\\.q enters p.q (value {p: q}, the child q of the node with id p, whose own id is m.p.q), not the node with id p.q; target s.#a\\.b enters a.b with or without a node whose id is a.b; target t.#p\\\\ throws at createMachine: Child state node #pundefined does not exist on machine m.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "t.#p\\.q"
+              }
+            },
+            "t": {},
+            "p": {
+              "id": "p",
+              "initial": "r",
+              "states": {
+                "r": {},
+                "q": {}
+              }
+            },
+            "z": {
+              "id": "p.q"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "p": "q"
+            },
+            "nodes": {
+              "$not": [
+                "m",
+                "p.q"
+              ]
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p.q",
+              "p"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "q"
+            },
+            "valueText": "{\"p\":\"q\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "t.#p\\\\"
+              }
+            },
+            "t": {},
+            "p": {
+              "id": "p",
+              "initial": "r",
+              "states": {
+                "r": {},
+                "q": {}
+              }
+            },
+            "z": {
+              "id": "p\\"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "error": {
+          "$contains": "pundefined"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Invalid transition definition for state node 'm.s':\nChild state node '#pundefined' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "s.#a\\.b"
+              }
+            },
+            "a": {
+              "id": "a",
+              "initial": "c",
+              "states": {
+                "b": {},
+                "c": {}
+              }
+            },
+            "d": {
+              "id": "a.b"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "a": "b"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "m.a.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "a": "b"
+            },
+            "valueText": "{\"a\":\"b\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "s.#a\\.b"
+              }
+            },
+            "a": {
+              "id": "a",
+              "initial": "c",
+              "states": {
+                "b": {},
+                "c": {}
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "a": "b"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "m.a.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "a": "b"
+            },
+            "valueText": "{\"a\":\"b\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

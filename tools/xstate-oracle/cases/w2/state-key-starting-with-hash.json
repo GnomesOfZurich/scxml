@@ -1,0 +1,198 @@
+{
+  "id": "state-key-starting-with-hash",
+  "claim": "XState reads a key of the state value that starts with # as an id reference when it selects transitions: with no node of id a, every event sent while #a is active throws \"Child state node '#a' does not exist on machine '(machine)'\"; when another node x has the id a, GO runs x's transition and the machine goes to c; a target ##a resolves the node whose id is #a.",
+  "verdict": "CONFIRMED",
+  "observed": "The machine with key and id #a starts in #a; go puts the actor in status error with Error: Child state node '#a' does not exist on machine '(machine)'. With x carrying the id a, GO runs x's transition and the machine rests in c. From b, the target ##a enters the node whose id is #a.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "initial": "#a",
+          "states": {
+            "#a": {
+              "id": "#a",
+              "on": {
+                "go.*": "#b"
+              }
+            },
+            "b": {
+              "id": "b"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "nodes": [
+              "#a",
+              "(machine)"
+            ]
+          },
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "Child state node '#a' does not exist on machine '(machine)'"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "#a",
+              "(machine)"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "#a",
+            "valueText": "\"#a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Child state node '#a' does not exist on machine '(machine)'",
+            "guards": [],
+            "nodes": [
+              "#a",
+              "(machine)"
+            ],
+            "status": "error",
+            "step": "go",
+            "value": "#a",
+            "valueText": "\"#a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "#a",
+          "states": {
+            "#a": {
+              "on": {
+                "GO": "b"
+              }
+            },
+            "x": {
+              "id": "a",
+              "on": {
+                "GO": "c"
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.c"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.#a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "#a",
+            "valueText": "\"#a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "initial": "b",
+          "states": {
+            "#a": {
+              "id": "#a"
+            },
+            "b": {
+              "id": "b",
+              "on": {
+                "go": "##a"
+              }
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "#a",
+              "(machine)"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "(machine)",
+              "b"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "b",
+            "valueText": "\"b\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "#a",
+              "(machine)"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": "#a",
+            "valueText": "\"#a\""
+          }
+        ]
+      }
+    }
+  ]
+}

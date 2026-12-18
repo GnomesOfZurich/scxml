@@ -1,0 +1,304 @@
+{
+  "id": "transition-to-descendant",
+  "claim": "A transition from S to its descendant without reenter keeps S and exits every active descendant of S; with reenter true S is exited and entered again; a target that is an ancestor of the source is entered again whatever reenter says.",
+  "verdict": "CONFIRMED",
+  "observed": "S to .c2: exG, ex1, en2. With reenter: exG, ex1, exS, enS, en2. From c1 to its ancestor #m.S without reenter: ex1, exS, enS, en1.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "S",
+          "states": {
+            "S": {
+              "entry": "enS",
+              "exit": "exS",
+              "initial": {
+                "target": "c1",
+                "actions": "initS"
+              },
+              "on": {
+                "GO": ".c2"
+              },
+              "states": {
+                "c1": {
+                  "entry": "en1",
+                  "exit": "ex1",
+                  "initial": {
+                    "target": "g",
+                    "actions": "initC1"
+                  },
+                  "states": {
+                    "g": {
+                      "entry": "enG",
+                      "exit": "exG"
+                    },
+                    "g2": {}
+                  }
+                },
+                "c2": {
+                  "entry": "en2",
+                  "exit": "ex2"
+                }
+              }
+            },
+            "T": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "exG",
+              "ex1",
+              "en2"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enS",
+              "initS",
+              "en1",
+              "initC1",
+              "enG"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.c1",
+              "m.S.c1.g"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "S": {
+                "c1": "g"
+              }
+            },
+            "valueText": "{\"S\":{\"c1\":\"g\"}}"
+          },
+          {
+            "actions": [
+              "exG",
+              "ex1",
+              "en2"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.c2"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "S": "c2"
+            },
+            "valueText": "{\"S\":\"c2\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "S",
+          "states": {
+            "S": {
+              "entry": "enS",
+              "exit": "exS",
+              "initial": {
+                "target": "c1",
+                "actions": "initS"
+              },
+              "on": {
+                "GO": {
+                  "target": ".c2",
+                  "reenter": true
+                }
+              },
+              "states": {
+                "c1": {
+                  "entry": "en1",
+                  "exit": "ex1",
+                  "initial": {
+                    "target": "g",
+                    "actions": "initC1"
+                  },
+                  "states": {
+                    "g": {
+                      "entry": "enG",
+                      "exit": "exG"
+                    },
+                    "g2": {}
+                  }
+                },
+                "c2": {
+                  "entry": "en2",
+                  "exit": "ex2"
+                }
+              }
+            },
+            "T": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "exG",
+              "ex1",
+              "exS",
+              "enS",
+              "en2"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enS",
+              "initS",
+              "en1",
+              "initC1",
+              "enG"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.c1",
+              "m.S.c1.g"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "S": {
+                "c1": "g"
+              }
+            },
+            "valueText": "{\"S\":{\"c1\":\"g\"}}"
+          },
+          {
+            "actions": [
+              "exG",
+              "ex1",
+              "exS",
+              "enS",
+              "en2"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.c2"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "S": "c2"
+            },
+            "valueText": "{\"S\":\"c2\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "S",
+          "states": {
+            "S": {
+              "entry": "enS",
+              "exit": "exS",
+              "initial": "c1",
+              "states": {
+                "c1": {
+                  "entry": "en1",
+                  "exit": "ex1",
+                  "on": {
+                    "UP": "#m.S"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "UP"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "ex1",
+              "exS",
+              "enS",
+              "en1"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enS",
+              "en1"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.c1"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "S": "c1"
+            },
+            "valueText": "{\"S\":\"c1\"}"
+          },
+          {
+            "actions": [
+              "ex1",
+              "exS",
+              "enS",
+              "en1"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.c1"
+            ],
+            "status": "active",
+            "step": "UP",
+            "value": {
+              "S": "c1"
+            },
+            "valueText": "{\"S\":\"c1\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

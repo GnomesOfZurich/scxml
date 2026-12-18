@@ -1,0 +1,7 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="a">
+  <state id="a">
+    <onentry><if cond="c32"><if cond="c31"><if cond="c30"><if cond="c29"><if cond="c28"><if cond="c27"><if cond="c26"><if cond="c25"><if cond="c24"><if cond="c23"><if cond="c22"><if cond="c21"><if cond="c20"><if cond="c19"><if cond="c18"><if cond="c17"><if cond="c16"><if cond="c15"><if cond="c14"><if cond="c13"><if cond="c12"><if cond="c11"><if cond="c10"><if cond="c9"><if cond="c8"><if cond="c7"><if cond="c6"><if cond="c5"><if cond="c4"><if cond="c3"><if cond="c2"><if cond="c1"><if cond="c0"><log label="deep"/></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></if></onentry>
+    <transition event="go" target="b"/>
+  </state>
+  <final id="b"/>
+</scxml>

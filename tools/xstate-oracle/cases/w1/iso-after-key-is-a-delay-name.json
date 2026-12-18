@@ -1,0 +1,256 @@
+{
+  "id": "iso-after-key-is-a-delay-name",
+  "claim": "A numeric after key is milliseconds and any other key is the name of a delay implementation: PT1S with no implementation does not fire at 1000 ms as a one-second timer would (it fires at once), and with a delay implementation PT1S of 1000 it fires at 1000 ms.",
+  "verdict": "CONFIRMED",
+  "observed": "The key 1000 fires at 1000 ms and not at 999; the key PT1S with no implementation has already fired in the start step (the machine is done in x); with delays {PT1S: 1000} it fires at 1000 ms.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "w",
+          "states": {
+            "w": {
+              "after": {
+                "1000": "x"
+              }
+            },
+            "x": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 999
+          },
+          {
+            "advance": 1
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "value": "w"
+          },
+          "1": {
+            "value": "w"
+          },
+          "2": {
+            "value": "x"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.w"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "w",
+            "valueText": "\"w\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.w"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 999
+            },
+            "value": "w",
+            "valueText": "\"w\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "done",
+            "step": {
+              "advance": 1
+            },
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "w",
+          "states": {
+            "w": {
+              "after": {
+                "PT1S": "x"
+              }
+            },
+            "x": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 999
+          },
+          {
+            "advance": 1
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "$not": "w"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "done",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "done",
+            "step": {
+              "advance": 999
+            },
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "done",
+            "step": {
+              "advance": 1
+            },
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "w",
+          "states": {
+            "w": {
+              "after": {
+                "PT1S": "x"
+              }
+            },
+            "x": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 999
+          },
+          {
+            "advance": 1
+          }
+        ],
+        "delays": {
+          "PT1S": 1000
+        }
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "value": "w"
+          },
+          "1": {
+            "value": "w"
+          },
+          "2": {
+            "value": "x"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.w"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "w",
+            "valueText": "\"w\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.w"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 999
+            },
+            "value": "w",
+            "valueText": "\"w\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "done",
+            "step": {
+              "advance": 1
+            },
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    }
+  ]
+}

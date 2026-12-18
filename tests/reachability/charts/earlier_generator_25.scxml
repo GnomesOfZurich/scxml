@@ -1,0 +1,1 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s4"><parallel id="s0"><state id="s1"><final id="s2"></final><state id="s3"></state></state><history id="s6" type="shallow"><transition target="s3"/></history><state id="s4"><transition event="e4_0" target="s2"/></state><state id="s5"></state></parallel></scxml>

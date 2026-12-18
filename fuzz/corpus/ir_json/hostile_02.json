@@ -1,0 +1,109 @@
+{
+  "format": "scxml-ir",
+  "layout": 1,
+  "fingerprint_version": 1,
+  "fingerprint": "e81bfe584baca6236833949776fdd08409f6d3e96e7c913db8a1a3081bf7a8fb",
+  "chart": {
+    "name": null,
+    "binding": "early",
+    "datamodel_language": null,
+    "initial": [
+      0
+    ],
+    "initial_entry": {
+      "domain": {
+        "kind": "root"
+      },
+      "entry": [
+        0,
+        1
+      ],
+      "history": []
+    },
+    "states": [
+      {
+        "id": "A",
+        "kind": "compound",
+        "parent": null,
+        "children": [
+          2
+        ],
+        "depth": 0,
+        "initial": [
+          2
+        ],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "B",
+        "kind": "atomic",
+        "parent": null,
+        "children": [],
+        "depth": 0,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "A1",
+        "kind": "atomic",
+        "parent": 0,
+        "children": [],
+        "depth": 1,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      }
+    ],
+    "transitions": [],
+    "events": [
+      "go"
+    ],
+    "internal_events": [
+      "done",
+      "in",
+      "out"
+    ],
+    "guards": [],
+    "actions": [],
+    "invokes": [],
+    "datamodel": {
+      "items": []
+    },
+    "script_id": null
+  }
+}

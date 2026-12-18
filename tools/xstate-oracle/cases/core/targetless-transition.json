@@ -1,0 +1,95 @@
+{
+  "id": "targetless-transition",
+  "claim": "A transition with no target exits and enters nothing whatever reenter says, runs only its actions, and still counts as selected, so it blocks the transitions of ancestors on the same event.",
+  "verdict": "CONFIRMED",
+  "observed": "The child's targetless GO with reenter true runs only t; nothing is exited or entered and the parent's GO to T is not taken.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "S",
+          "states": {
+            "S": {
+              "entry": "enS",
+              "exit": "exS",
+              "initial": "a",
+              "on": {
+                "GO": "T"
+              },
+              "states": {
+                "a": {
+                  "entry": "enA",
+                  "exit": "exA",
+                  "on": {
+                    "GO": {
+                      "actions": "t",
+                      "reenter": true
+                    }
+                  }
+                }
+              }
+            },
+            "T": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "t"
+            ],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enS",
+              "enA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "S": "a"
+            },
+            "valueText": "{\"S\":\"a\"}"
+          },
+          {
+            "actions": [
+              "t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.a"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "S": "a"
+            },
+            "valueText": "{\"S\":\"a\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

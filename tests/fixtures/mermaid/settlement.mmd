@@ -1,0 +1,20 @@
+stateDiagram-v2
+  created
+  instructed
+  matched
+  failed
+  settled
+  cancelled
+  [*] --> created
+  created --> instructed : instruct
+  created --> cancelled : cancel
+  instructed --> matched : match
+  instructed --> failed : fail
+  instructed --> cancelled : cancel
+  instructed --> failed : auto_fail ⏱PT48H
+  matched --> settled : settle
+  matched --> failed : fail
+  failed --> instructed : retry
+  failed --> cancelled : cancel
+  settled --> [*]
+  cancelled --> [*]

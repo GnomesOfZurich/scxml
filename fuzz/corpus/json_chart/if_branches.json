@@ -1,0 +1,1 @@
+{"initial": ["a"], "states": [{"id": "a", "kind": "atomic", "on_entry": [{"kind": {"type": "if", "cond": "x", "actions": [{"kind": {"type": "log", "label": null, "expr": null}}], "else_ifs": [{"cond": "y", "actions": []}], "else_actions": [{"kind": {"type": "raise", "event": "e"}}]}}], "transitions": [{"event": "go", "targets": ["b"]}]}, {"id": "b", "kind": "final"}]}

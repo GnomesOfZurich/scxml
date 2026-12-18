@@ -1,0 +1,29 @@
+digraph statechart {
+  rankdir=TB;
+  node [fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9];
+  compound=true;
+  newrank=true;
+
+  __start [shape=point, width=0.2, height=0.2];
+  __start -> "draft";
+
+  "draft" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="draft\nentry/ raise(lifecycle.entered_draft)"];
+  "draft" -> "initial_review" [label="submit [has_required_documents]"];
+  "initial_review" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="initial_review"];
+  "initial_review" -> "legal_review" [label="approve [approval.product]"];
+  "initial_review" -> "draft" [label="reject"];
+  "initial_review" -> "draft" [label="timeout ⏱P7D", style=dashed, color="#E74C3C"];
+  "legal_review" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="legal_review"];
+  "legal_review" -> "risk_review" [label="approve [approval.legal]"];
+  "legal_review" -> "draft" [label="reject"];
+  "risk_review" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="risk_review"];
+  "risk_review" -> "committee_review" [label="approve [approval.risk]"];
+  "risk_review" -> "draft" [label="reject"];
+  "committee_review" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="committee_review"];
+  "committee_review" -> "approved" [label="approve [approval.committee] ⚡3"];
+  "committee_review" -> "draft" [label="reject"];
+  "approved" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="approved"];
+  "approved" -> "released" [label="release"];
+  "released" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="released"];
+}

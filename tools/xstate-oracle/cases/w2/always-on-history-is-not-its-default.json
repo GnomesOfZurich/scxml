@@ -1,0 +1,153 @@
+{
+  "id": "always-on-history-is-not-its-default",
+  "claim": "XState never reads always on a history node as its default: the default is the history's target, or the parent's initial state when it has none, so a history with always b and no target enters a, and one with target c and always b enters c.",
+  "verdict": "CONFIRMED",
+  "observed": "GO through the history with always b and no target enters a; with target c and always b it enters c.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "o",
+          "states": {
+            "o": {
+              "on": {
+                "GO": "p.h"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {},
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "history": "shallow",
+                  "always": "b"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.o"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "o",
+            "valueText": "\"o\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "o",
+          "states": {
+            "o": {
+              "on": {
+                "GO": "p.h"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {},
+                "b": {},
+                "c": {},
+                "h": {
+                  "type": "history",
+                  "target": "c",
+                  "always": "b"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.o"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "o",
+            "valueText": "\"o\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "c"
+            },
+            "valueText": "{\"p\":\"c\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,156 @@
+{
+  "id": "children-of-final-and-history-nodes-are-built",
+  "claim": "XState builds and registers the children of a final node or a history node whatever the node's type, so a target by id enters them together with their parent.",
+  "verdict": "CONFIRMED",
+  "observed": "GO to #x enters the final f with its child x (status done); under a history node, GO enters p, h and x.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "#x"
+              }
+            },
+            "f": {
+              "type": "final",
+              "states": {
+                "c": {
+                  "id": "x"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.f",
+              "x"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.f",
+              "x"
+            ],
+            "status": "done",
+            "step": "GO",
+            "value": "f",
+            "valueText": "\"f\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "GO": "#x"
+                  }
+                },
+                "h": {
+                  "type": "history",
+                  "states": {
+                    "c": {
+                      "id": "x"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.h",
+              "x"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.h",
+              "x"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": {
+                "h": {
+                  "c": {}
+                }
+              }
+            },
+            "valueText": "{\"p\":{\"h\":{\"c\":{}}}}"
+          }
+        ]
+      }
+    }
+  ]
+}

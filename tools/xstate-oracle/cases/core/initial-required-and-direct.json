@@ -1,0 +1,200 @@
+{
+  "id": "initial-required-and-direct",
+  "claim": "A compound node without initial throws at createMachine; a parallel node ignores initial; the string initial names a direct child key only, no path and no '#'; a history child may be the initial.",
+  "verdict": "CONFIRMED",
+  "observed": "A compound node without initial throws at createMachine (\"No initial state specified for compound state node \\\"#m.b\\\"\"). A parallel node with initial enters all regions. initial 'a.b' and '#k' pass createMachine and give status error at start (\"Initial state node \\\"a.b\\\" not found on parent state node #m\"). initial naming a history child enters the history's default b.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {},
+            "b": {
+              "states": {
+                "c": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "No initial state specified"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: No initial state specified for compound state node \"#m.b\". Try adding { initial: \"c\" } to the state config."
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "initial": "r1",
+              "states": {
+                "r1": {},
+                "r2": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r2"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r2"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": {},
+                "r2": {}
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":{},\"r2\":{}}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a.b",
+          "states": {
+            "a": {
+              "initial": "b",
+              "states": {
+                "b": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "Error: Initial state node \"a.b\" not found on parent state node #m",
+            "guards": [],
+            "nodes": [],
+            "status": "error",
+            "step": "start",
+            "valueText": "null"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "#k",
+          "states": {
+            "a": {
+              "id": "k"
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "Error: Initial state node \"#k\" not found on parent state node #m",
+            "guards": [],
+            "nodes": [],
+            "status": "error",
+            "step": "start",
+            "valueText": "null"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "h",
+          "states": {
+            "a": {},
+            "b": {},
+            "h": {
+              "type": "history",
+              "target": "b"
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "value": "b"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    }
+  ]
+}

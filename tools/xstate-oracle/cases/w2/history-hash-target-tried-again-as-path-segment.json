@@ -1,0 +1,143 @@
+{
+  "id": "history-hash-target-tried-again-as-path-segment",
+  "claim": "XState resolves a history target with getStateNodeByPath from the parent: when the id lookup of #a\\.b fails, the text is tried again as a path segment that getStateNodeById splits into the id a and the child b, so the default is X.b; a transition target #a\\.b has no second attempt and createMachine throws.",
+  "verdict": "CONFIRMED",
+  "observed": "N then H: the history default #a\\.b resolves to X.b (active ids a, m, m.X.b). As a transition target the same text makes createMachine throw Child state node '#a.b' does not exist on machine 'm'.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "X",
+          "states": {
+            "X": {
+              "id": "a",
+              "initial": "b",
+              "states": {
+                "b": {
+                  "on": {
+                    "N": "c"
+                  }
+                },
+                "c": {
+                  "on": {
+                    "H": "h"
+                  }
+                },
+                "h": {
+                  "type": "history",
+                  "target": "#a\\.b"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "N",
+          "H"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "a",
+              "m",
+              "m.X.c"
+            ]
+          },
+          "2": {
+            "status": "active",
+            "nodes": [
+              "a",
+              "m",
+              "m.X.b"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "m.X.b"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "X": "b"
+            },
+            "valueText": "{\"X\":\"b\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "m.X.c"
+            ],
+            "status": "active",
+            "step": "N",
+            "value": {
+              "X": "c"
+            },
+            "valueText": "{\"X\":\"c\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "m.X.b"
+            ],
+            "status": "active",
+            "step": "H",
+            "value": {
+              "X": "b"
+            },
+            "valueText": "{\"X\":\"b\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "X",
+          "states": {
+            "X": {
+              "id": "a",
+              "initial": "b",
+              "states": {
+                "b": {
+                  "on": {
+                    "N": "#a\\.b"
+                  }
+                },
+                "c": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "does not exist"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#a.b' does not exist on machine 'm'"
+      }
+    }
+  ]
+}

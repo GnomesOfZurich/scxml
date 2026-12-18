@@ -1,14 +1,82 @@
-//! Intermediate serde types for XState v5 machine JSON format.
+//! The serde types of XState v5 machine JSON that the exporter writes.
 //!
-//! XState's JSON is flexible: transitions can be strings, objects, or arrays.
-//! These types capture that flexibility, then [`super::import`] and
-//! [`super::export`] convert to/from our canonical [`Statechart`] model.
+//! [`super::export`] builds them from a
+//! [`Statechart`](crate::model::statechart::Statechart) and serde writes
+//! them as JSON. The importer reads the JSON text into a tree of its own
+//! (`super::json`), which keeps the order of the keys and refuses a
+//! repeated key.
 
-use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use serde::ser::SerializeMap;
+use serde::{Serialize, Serializer};
 
-/// Root XState machine configuration.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// A JSON object whose entries keep the order they were inserted in.
+///
+/// XState gives the order of `states`, `on` and `after` a meaning (the order
+/// of child states, and the order in which transitions are tried), so the
+/// exporter writes these maps in the order of the chart.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OrderedMap<V> {
+    entries: Vec<(String, V)>,
+}
+
+impl<V> Default for OrderedMap<V> {
+    fn default() -> Self {
+        Self {
+            entries: Vec::new(),
+        }
+    }
+}
+
+impl<V> OrderedMap<V> {
+    /// An empty map.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Whether the map has no entry.
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// Append an entry. The caller keeps the keys distinct.
+    pub(crate) fn push(&mut self, key: String, value: V) {
+        self.entries.push((key, value));
+    }
+}
+
+impl<V> FromIterator<(String, V)> for OrderedMap<V> {
+    fn from_iter<I: IntoIterator<Item = (String, V)>>(iter: I) -> Self {
+        Self {
+            entries: iter.into_iter().collect(),
+        }
+    }
+}
+
+impl<V: Serialize> Serialize for OrderedMap<V> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.entries.len()))?;
+        for (k, v) in &self.entries {
+            map.serialize_entry(k, v)?;
+        }
+        map.end()
+    }
+}
+
+/// The target of a transition or of a history node: one state, or several
+/// (a transition into several regions of a parallel state).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum XTarget {
+    /// One target.
+    One(String),
+    /// Several targets.
+    Many(Vec<String>),
+}
+
+/// The machine: its id, the key of its initial state, its states and its
+/// context. The exporter writes no transition and no action on the
+/// machine itself.
+#[derive(Debug, Clone, Serialize)]
 pub struct XStateMachine {
     /// Machine identifier.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -18,98 +86,82 @@ pub struct XStateMachine {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub initial: Option<String>,
 
-    /// State type: "parallel", "final", "history", or absent (atomic/compound).
-    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
-    pub state_type: Option<String>,
+    /// Child states keyed by name, in document order.
+    #[serde(skip_serializing_if = "OrderedMap::is_empty")]
+    pub states: OrderedMap<XStateNode>,
 
-    /// Child states keyed by name.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub states: BTreeMap<String, XStateNode>,
-
-    /// Event-keyed transitions.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub on: BTreeMap<String, XTransitionValue>,
-
-    /// Eventless (always) transitions.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub always: Option<XTransitionValue>,
-
-    /// Delayed transitions keyed by duration string or milliseconds.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub after: BTreeMap<String, XTransitionValue>,
-
-    /// Entry actions.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub entry: Vec<XActionValue>,
-
-    /// Exit actions.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub exit: Vec<XActionValue>,
-
-    /// Context (maps to datamodel).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub context: Option<serde_json::Value>,
-
-    /// History kind for history states.
+    /// Context (maps to datamodel), in the order of the data items.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub history: Option<String>,
-
-    /// Description (informational).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
+    pub context: Option<OrderedMap<serde_json::Value>>,
 }
 
-/// A single state node in XState JSON. Same structure as the root machine
-/// but without the top-level `id` (state name comes from the parent map key).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// The `initial` of a compound state: the key of the child it enters, or
+/// that key with the actions the state runs before entering it.
+#[derive(Debug, Clone, Serialize)]
+#[serde(untagged)]
+pub enum XInitial {
+    /// The key of the child.
+    Key(String),
+    /// The key and the initial actions.
+    Object {
+        /// The key of the child.
+        target: String,
+        /// The initial actions.
+        actions: Vec<XActionValue>,
+    },
+}
+
+/// A single state node in XState JSON; its key in the parent's `states` is
+/// its name.
+#[derive(Debug, Clone, Serialize)]
 pub struct XStateNode {
-    /// Initial child state key (for compound states).
+    /// The node's id, which a target names as `#id`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub initial: Option<String>,
+    pub id: Option<String>,
+
+    /// Initial child state (for compound states).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub initial: Option<XInitial>,
 
     /// State type: "parallel", "final", "history", or absent.
     #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
     pub state_type: Option<String>,
 
-    /// Child states.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub states: BTreeMap<String, XStateNode>,
+    /// Child states, in document order.
+    #[serde(skip_serializing_if = "OrderedMap::is_empty")]
+    pub states: OrderedMap<XStateNode>,
 
-    /// Event-keyed transitions.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub on: BTreeMap<String, XTransitionValue>,
+    /// Event-keyed transitions, in the order they are tried.
+    #[serde(skip_serializing_if = "OrderedMap::is_empty")]
+    pub on: OrderedMap<XTransitionValue>,
 
     /// Eventless transitions.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub always: Option<XTransitionValue>,
 
-    /// Delayed transitions.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub after: BTreeMap<String, XTransitionValue>,
+    /// Delayed transitions, keyed by milliseconds or by the name of a delay.
+    #[serde(skip_serializing_if = "OrderedMap::is_empty")]
+    pub after: OrderedMap<XTransitionValue>,
 
-    /// Entry actions.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// Entry actions, then the invocations.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub entry: Vec<XActionValue>,
 
     /// Exit actions.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub exit: Vec<XActionValue>,
 
     /// History kind for history states: "shallow" or "deep".
     #[serde(skip_serializing_if = "Option::is_none")]
     pub history: Option<String>,
 
-    /// Description (informational).
+    /// Default target of a history state.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
+    pub target: Option<XTarget>,
 }
 
 /// XState transitions are polymorphic: a string, an object, or an array.
-///
-/// - `"target"` → single unconditional transition
-/// - `{ target, guard, actions }` → single transition with details
-/// - `[{ target, guard }, ...]` → multiple guarded transitions for same event
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(untagged)]
 pub enum XTransitionValue {
     /// Simple target string: `"nextState"`.
@@ -120,8 +172,8 @@ pub enum XTransitionValue {
     Array(Vec<XTransitionItem>),
 }
 
-/// A single transition item within an array; can itself be a string or object.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// A single transition item within an array.
+#[derive(Debug, Clone, Serialize)]
 #[serde(untagged)]
 pub enum XTransitionItem {
     /// Simple target string.
@@ -131,45 +183,29 @@ pub enum XTransitionItem {
 }
 
 /// A fully specified transition.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct XTransitionObject {
-    /// Target state key. If absent, self-transition.
+    /// Target state or states. If absent, the transition is targetless: it
+    /// runs its actions and no state is exited or entered.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub target: Option<String>,
+    pub target: Option<XTarget>,
 
-    /// Guard name or guard object.
+    /// Guard name.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub guard: Option<XGuardValue>,
+    pub guard: Option<String>,
 
     /// Actions to execute during the transition.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<XActionValue>,
 
-    /// Description (informational).
+    /// Whether the transition exits and enters its source again when its
+    /// targets are the source or its descendants. XState's default is false.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-}
-
-/// Guard can be a simple string or a typed object `{ type: "guardName" }`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum XGuardValue {
-    /// Simple guard name string.
-    Simple(String),
-    /// Typed guard object.
-    Object(XGuardObject),
-}
-
-/// Typed guard: `{ type: "guardName", params: { ... } }`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct XGuardObject {
-    /// Guard type/name.
-    #[serde(rename = "type")]
-    pub guard_type: String,
+    pub reenter: Option<bool>,
 }
 
 /// Action can be a string or a typed object.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(untagged)]
 pub enum XActionValue {
     /// Simple action name string.
@@ -179,13 +215,70 @@ pub enum XActionValue {
 }
 
 /// Typed action: `{ type: "actionName", params: { ... } }`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct XActionObject {
     /// Action type/name.
     #[serde(rename = "type")]
     pub action_type: String,
 
-    /// Optional parameters.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub params: Option<serde_json::Value>,
+    /// Optional parameters, in the order of the chart.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub params: Option<OrderedMap<XParam>>,
+}
+
+/// The value of a param: a string for a custom action, and in the reserved
+/// form a string, a flag, a list of strings, of actions, of branches or of
+/// params, or a content.
+#[derive(Debug, Clone, Serialize)]
+#[serde(untagged)]
+pub enum XParam {
+    /// A string.
+    Text(String),
+    /// `autoforward`.
+    Flag(bool),
+    /// A namelist.
+    Texts(Vec<String>),
+    /// A list of actions: a foreach's body, an invocation's `finalize`.
+    Actions(Vec<XActionValue>),
+    /// The branches of an if.
+    Branches(Vec<XBranch>),
+    /// The params of a send or an invocation.
+    Params(Vec<XParamItem>),
+    /// The content of a send or an invocation.
+    Content(XContent),
+}
+
+/// A branch of an if: its condition, absent for the else, and its actions.
+#[derive(Debug, Clone, Serialize)]
+pub struct XBranch {
+    /// The condition.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cond: Option<String>,
+    /// The actions, written even when there is none.
+    pub actions: Vec<XActionValue>,
+}
+
+/// A param of a send or an invocation: its name and its expression or its
+/// location.
+#[derive(Debug, Clone, Serialize)]
+pub struct XParamItem {
+    /// The name.
+    pub name: String,
+    /// The expression.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expr: Option<String>,
+    /// The location.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub location: Option<String>,
+}
+
+/// A content: an expression or an inline text.
+#[derive(Debug, Clone, Serialize)]
+pub struct XContent {
+    /// The expression.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expr: Option<String>,
+    /// The inline text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }

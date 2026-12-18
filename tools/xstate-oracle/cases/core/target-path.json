@@ -1,0 +1,338 @@
+{
+  "id": "target-path",
+  "claim": "A target 'b.c' is a path from the source's parent; '\\' takes the next character literally; a trailing lone '\\' appends the text 'undefined'; an empty segment ends the walk ('b.' gives b); a segment starting with '#' switches to an id lookup.",
+  "verdict": "CONFIRMED",
+  "observed": "'b.c' enters m.b.c; 'b\\.c' enters the key 'b.c' and not b's child; 'x\\' enters the sibling key 'xundefined'; 'b.' enters b at its default x; 'b.#deep' enters the node with id deep under c.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "b.c"
+              }
+            },
+            "b": {
+              "initial": "x",
+              "states": {
+                "x": {},
+                "c": {}
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.b",
+              "m.b.c"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b",
+              "m.b.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "b": "c"
+            },
+            "valueText": "{\"b\":\"c\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "b\\.c"
+              }
+            },
+            "b.c": {},
+            "b": {
+              "initial": "c",
+              "states": {
+                "c": {}
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.b.c"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b.c",
+            "valueText": "\"b.c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "x\\"
+              }
+            },
+            "xundefined": {},
+            "x": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.xundefined"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.xundefined"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "xundefined",
+            "valueText": "\"xundefined\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "b."
+              }
+            },
+            "b": {
+              "initial": "x",
+              "states": {
+                "x": {},
+                "c": {}
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.b",
+              "m.b.x"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b",
+              "m.b.x"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "b": "x"
+            },
+            "valueText": "{\"b\":\"x\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "b.#deep"
+              }
+            },
+            "b": {
+              "initial": "x",
+              "states": {
+                "x": {}
+              }
+            },
+            "c": {
+              "initial": "y",
+              "states": {
+                "y": {},
+                "z": {
+                  "id": "deep"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "deep",
+              "m",
+              "m.c"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "deep",
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "c": "z"
+            },
+            "valueText": "{\"c\":\"z\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

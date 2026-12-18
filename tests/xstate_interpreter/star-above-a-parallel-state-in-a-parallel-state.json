@@ -1,0 +1,139 @@
+{
+  "question": "Does the chart, run under SCXML, raise a completion for the outer parallel state as well, or only for c, a, b and the inner one (four runs of the action)?",
+  "chart_is": "the chart the exporter was given; the machine is its export",
+  "chart": "<scxml xmlns=\"http://www.w3.org/2005/07/scxml\" version=\"1.0\" initial=\"top\" name=\"m\"><state id=\"top\" initial=\"gg\"><transition event=\"*\"><log label=\"log\"/></transition><parallel id=\"gg\"><state id=\"c\" initial=\"c1\"><state id=\"c1\"><transition target=\"cf\"/></state><final id=\"cf\"/></state><parallel id=\"g\"><state id=\"a\" initial=\"a1\"><state id=\"a1\"><transition target=\"af\"/></state><final id=\"af\"/></state><state id=\"b\" initial=\"b1\"><state id=\"b1\"><transition target=\"bf\"/></state><final id=\"bf\"/></state></parallel></parallel></state></scxml>",
+  "machine": {
+    "id": "m",
+    "initial": "top",
+    "states": {
+      "top": {
+        "id": "top",
+        "initial": "gg",
+        "on": {
+          "*": {
+            "actions": [
+              {
+                "params": {
+                  "label": "log"
+                },
+                "type": "scxml.log"
+              }
+            ]
+          }
+        },
+        "states": {
+          "gg": {
+            "id": "gg",
+            "states": {
+              "c": {
+                "id": "c",
+                "initial": "c1",
+                "states": {
+                  "c1": {
+                    "always": "#cf",
+                    "id": "c1"
+                  },
+                  "cf": {
+                    "id": "cf",
+                    "type": "final"
+                  }
+                }
+              },
+              "g": {
+                "id": "g",
+                "states": {
+                  "a": {
+                    "id": "a",
+                    "initial": "a1",
+                    "states": {
+                      "a1": {
+                        "always": "#af",
+                        "id": "a1"
+                      },
+                      "af": {
+                        "id": "af",
+                        "type": "final"
+                      }
+                    }
+                  },
+                  "b": {
+                    "id": "b",
+                    "initial": "b1",
+                    "states": {
+                      "b1": {
+                        "always": "#bf",
+                        "id": "b1"
+                      },
+                      "bf": {
+                        "id": "bf",
+                        "type": "final"
+                      }
+                    }
+                  }
+                },
+                "type": "parallel"
+              }
+            },
+            "type": "parallel"
+          }
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "events": [],
+      "guards": {},
+      "xstate": [
+        {
+          "status": "active",
+          "nodes": [
+            "a",
+            "af",
+            "b",
+            "bf",
+            "c",
+            "cf",
+            "g",
+            "gg",
+            "m",
+            "top"
+          ],
+          "actions": [
+            {
+              "params": {
+                "label": "log"
+              },
+              "type": "scxml.log"
+            },
+            {
+              "params": {
+                "label": "log"
+              },
+              "type": "scxml.log"
+            },
+            {
+              "params": {
+                "label": "log"
+              },
+              "type": "scxml.log"
+            },
+            {
+              "params": {
+                "label": "log"
+              },
+              "type": "scxml.log"
+            },
+            {
+              "params": {
+                "label": "log"
+              },
+              "type": "scxml.log"
+            }
+          ]
+        }
+      ],
+      "answer": "the runs agree"
+    }
+  ]
+}

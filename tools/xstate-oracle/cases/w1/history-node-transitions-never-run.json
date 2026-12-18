@@ -1,0 +1,243 @@
+{
+  "id": "history-node-transitions-never-run",
+  "claim": "XState never runs a history node's own always transitions: a history without target but with always to b enters the parent's initial a, in the untyped and typed forms and with always: [].",
+  "verdict": "CONFIRMED",
+  "observed": "BACK enters p.a in all three forms; the always to b on the history is never taken.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "p.h"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "TO_B": "b"
+                  }
+                },
+                "b": {
+                  "on": {
+                    "TO_A": "a"
+                  }
+                },
+                "h": {
+                  "history": "shallow",
+                  "always": {
+                    "target": "b"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "p": "a"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "p.h"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "TO_B": "b"
+                  }
+                },
+                "b": {
+                  "on": {
+                    "TO_A": "a"
+                  }
+                },
+                "h": {
+                  "type": "history",
+                  "always": {
+                    "target": "b"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "p": "a"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "p.h"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "TO_B": "b"
+                  }
+                },
+                "b": {
+                  "on": {
+                    "TO_A": "a"
+                  }
+                },
+                "h": {
+                  "history": "shallow",
+                  "always": []
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "p": "a"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    }
+  ]
+}
