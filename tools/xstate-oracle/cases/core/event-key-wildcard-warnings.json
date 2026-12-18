@@ -1,0 +1,261 @@
+{
+  "id": "event-key-wildcard-warnings",
+  "claim": "In the development build the infix wildcard forms ('a.*.b', 'a.*.*') warn, and an event of type '*' throws.",
+  "verdict": "CONTRADICTED",
+  "observed": "'a.*.*' warns twice in the development build when matched against 'a.x.y'. 'a.*.b' does not warn at all: matchesEventDescriptor returns false for a descriptor that does not end in '.*' before any check that warns. An event of type '*' gives status error in the development build (\"An event cannot have the wildcard type ('*')\"); in the production build it is taken by a '*' key.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "a.*.b": "hit"
+              }
+            },
+            "hit": {},
+            "x": {},
+            "y": {},
+            "w1": {},
+            "w2": {},
+            "w3": {},
+            "ex": {}
+          }
+        },
+        "events": [
+          "a.x.b"
+        ],
+        "build": "development"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "warnings": {
+              "$has": {
+                "$contains": "a.*.b"
+              }
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "a.x.b",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "a.*.*": "hit"
+              }
+            },
+            "hit": {},
+            "x": {},
+            "y": {},
+            "w1": {},
+            "w2": {},
+            "w3": {},
+            "ex": {}
+          }
+        },
+        "events": [
+          "a.x.y"
+        ],
+        "build": "development"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "warnings": {
+              "$has": {
+                "$contains": "a.*.*"
+              }
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "a.x.y",
+            "value": "s",
+            "valueText": "\"s\"",
+            "warnings": [
+              "Wildcards can only be the last token of an event descriptor (e.g., \"event.*\") or the entire event descriptor (\"*\"). Check the \"a.*.*\" event.",
+              "Infix wildcards in transition events are not allowed. Check the \"a.*.*\" transition."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "x": "hit"
+              }
+            },
+            "hit": {},
+            "x": {},
+            "y": {},
+            "w1": {},
+            "w2": {},
+            "w3": {},
+            "ex": {}
+          }
+        },
+        "events": [
+          "*"
+        ],
+        "build": "development"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "error": {
+              "$contains": "wildcard"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "Error: An event cannot have the wildcard type ('*')",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "*",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "*": "hit"
+              }
+            },
+            "hit": {},
+            "x": {},
+            "y": {},
+            "w1": {},
+            "w2": {},
+            "w3": {},
+            "ex": {}
+          }
+        },
+        "events": [
+          "*"
+        ],
+        "build": "production"
+      },
+      "expect": {},
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.hit"
+            ],
+            "status": "active",
+            "step": "*",
+            "value": "hit",
+            "valueText": "\"hit\""
+          }
+        ]
+      }
+    }
+  ]
+}

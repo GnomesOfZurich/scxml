@@ -1,0 +1,266 @@
+{
+  "id": "empty-string-on-done-is-no-on-done",
+  "claim": "An onDone that is the empty string is no onDone in XState: the node's own completion key stays and is taken (after GO, and at once when the initial child is final), a parent's completion key for the node is reached, and without such a key no transition is taken on completion.",
+  "verdict": "CONFIRMED",
+  "observed": "With onDone \"\" the on key xstate.done.state.m.p takes p to q after GO; a parent's key xstate.done.state.m.o.p takes o to q at start; the own key takes p to q at start when the initial child is final; without any key GO rests in p.f and nothing is taken on completion.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "onDone": "",
+              "on": {
+                "xstate.done.state.m.p": "q"
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "GO": "f",
+                    "SKIP": "#m.q"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            },
+            "q": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "done",
+            "nodes": [
+              "m",
+              "m.q"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "done",
+            "step": "GO",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "o",
+          "states": {
+            "o": {
+              "initial": "p",
+              "on": {
+                "xstate.done.state.m.o.p": "#m.q"
+              },
+              "states": {
+                "p": {
+                  "initial": "a",
+                  "onDone": "",
+                  "states": {
+                    "a": {
+                      "type": "final"
+                    }
+                  }
+                }
+              }
+            },
+            "q": {
+              "type": "final"
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "done",
+            "nodes": [
+              "m",
+              "m.q"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "done",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "onDone": "",
+              "on": {
+                "xstate.done.state.m.p": "q"
+              },
+              "states": {
+                "a": {
+                  "type": "final"
+                }
+              }
+            },
+            "q": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "nodes": [
+              "m",
+              "m.q"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "onDone": "",
+              "states": {
+                "a": {
+                  "on": {
+                    "GO": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            },
+            "q": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.f"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.f"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "f"
+            },
+            "valueText": "{\"p\":\"f\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

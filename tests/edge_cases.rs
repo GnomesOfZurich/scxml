@@ -1,15 +1,20 @@
 //! Edge case tests for modules with minimal coverage.
 
-use scxml::export::{dot, json, xml};
+#[cfg(feature = "json")]
+use scxml::export::json;
+use scxml::export::{dot, xml};
 use scxml::model::*;
-use scxml::{flatten, parse_json, stats, validate};
+use scxml::{flatten, stats};
+#[cfg(feature = "json")]
+use scxml::{parse_json, validate};
 
 // ── parse/json edge cases ───────────────────────────────────────────────────
 
+#[cfg(feature = "json")]
 #[test]
 fn json_parse_with_guards_and_delay() {
     let json = r#"{
-        "initial": "a",
+        "initial": ["a"],
         "states": [{
             "id": "a",
             "kind": "atomic",
@@ -23,16 +28,14 @@ fn json_parse_with_guards_and_delay() {
             }],
             "on_entry": [],
             "on_exit": [],
-            "children": [],
-            "initial": null
+            "children": []
         }, {
             "id": "b",
             "kind": "final",
             "transitions": [],
             "on_entry": [],
             "on_exit": [],
-            "children": [],
-            "initial": null
+            "children": []
         }]
     }"#;
 
@@ -48,15 +51,17 @@ fn json_parse_with_guards_and_delay() {
     );
 }
 
+#[cfg(feature = "json")]
 #[test]
 fn json_parse_invalid_returns_error() {
     let result = parse_json("not valid json");
     assert!(result.is_err());
 }
 
+#[cfg(feature = "json")]
 #[test]
 fn json_parse_empty_chart() {
-    let json = r#"{"initial": "a", "states": [{"id": "a", "kind": "atomic", "transitions": [], "on_entry": [], "on_exit": [], "children": [], "initial": null}]}"#;
+    let json = r#"{"initial": ["a"], "states": [{"id": "a", "kind": "atomic", "transitions": [], "on_entry": [], "on_exit": [], "children": []}]}"#;
     let chart = parse_json(json).unwrap();
     assert_eq!(chart.states.len(), 1);
 }
@@ -82,7 +87,7 @@ fn xml_export_with_history_state() {
         )],
     );
 
-    let output = xml::to_xml(&chart);
+    let output = xml::to_xml(&chart).unwrap();
     assert!(output.contains("<history id=\"hist\" type=\"deep\""));
 }
 
@@ -109,7 +114,7 @@ fn xml_export_with_internal_transition() {
         }],
     );
 
-    let output = xml::to_xml(&chart);
+    let output = xml::to_xml(&chart).unwrap();
     assert!(output.contains("type=\"internal\""));
 }
 
@@ -123,7 +128,7 @@ fn xml_export_with_actions() {
         .push(Transition::new("go", "end").with_action(Action::send("notify")));
 
     let chart = Statechart::new("s1", vec![s, State::final_state("end")]);
-    let output = xml::to_xml(&chart);
+    let output = xml::to_xml(&chart).unwrap();
 
     assert!(output.contains("<onentry>"));
     assert!(output.contains("<raise event=\"entered\""));
@@ -140,7 +145,7 @@ fn xml_export_with_datamodel() {
             .with_item(DataItem::new("name")),
     );
 
-    let output = xml::to_xml(&chart);
+    let output = xml::to_xml(&chart).unwrap();
     assert!(output.contains("<datamodel>"));
     assert!(output.contains("<data id=\"counter\" expr=\"0\""));
     assert!(output.contains("<data id=\"name\""));
@@ -310,6 +315,7 @@ fn display_impl() {
 
 // ── json export edge cases ──────────────────────────────────────────────────
 
+#[cfg(feature = "json")]
 #[test]
 fn json_export_roundtrip_with_nested() {
     let chart = Statechart::new(

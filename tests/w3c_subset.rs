@@ -1,20 +1,19 @@
-//! W3C SCXML test suite subset.
+//! Tests of the supported subset of W3C SCXML.
 //!
-//! Tests adapted from the W3C SCXML conformance test suite:
-//! https://www.w3.org/Voice/2013/scxml-irp/
-//!
-//! We test the subset of features this crate supports (parsing, structural
-//! correctness, state hierarchy). We don't test runtime execution since
-//! this crate is not an interpreter.
+//! Each case checks how one element or attribute of the specification is
+//! parsed and validated (parsing, structural correctness, state hierarchy).
+//! These are not documents of the W3C conformance test suite, and none of
+//! them runs one. They test no execution: the reference interpreter behind
+//! the `interpret` feature has its own tests in tests/interpret_semantics.rs.
 
 use scxml::model::StateKind;
 use scxml::{parse_xml, validate};
 
 // ── §3.2 <state> ────────────────────────────────────────────────────────────
 
-/// Test 144: A state with no children is treated as atomic.
+/// A state with no children is treated as atomic.
 #[test]
-fn w3c_144_atomic_state() {
+fn state_without_children_is_atomic() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s1">
             <state id="s1">
@@ -28,10 +27,9 @@ fn w3c_144_atomic_state() {
     assert_eq!(chart.states[0].kind, StateKind::Atomic);
 }
 
-/// Test 147: A compound state must have at least one child state.
-/// (We parse `<state>` with children as Compound.)
+/// A `<state>` with child states is parsed as compound.
 #[test]
-fn w3c_147_compound_state() {
+fn state_with_children_is_compound() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s1">
             <state id="s1" initial="s1_1">
@@ -50,9 +48,9 @@ fn w3c_147_compound_state() {
 
 // ── §3.3 <parallel> ────────────────────────────────────────────────────────
 
-/// Test 155: Parallel state. All children are simultaneously active.
+/// A `<parallel>` is parsed as a parallel state with its child regions.
 #[test]
-fn w3c_155_parallel_state() {
+fn parallel_state_holds_its_regions() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="p">
             <parallel id="p">
@@ -79,9 +77,9 @@ fn w3c_155_parallel_state() {
 
 // ── §3.4 <transition> ──────────────────────────────────────────────────────
 
-/// Test 351: Eventless transition (no event attribute).
+/// A transition without an event attribute is eventless.
 #[test]
-fn w3c_351_eventless_transition() {
+fn transition_without_event_is_eventless() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s1">
             <state id="s1">
@@ -96,9 +94,9 @@ fn w3c_351_eventless_transition() {
     assert_eq!(t.targets[0].as_str(), "pass");
 }
 
-/// Test 352: Transition with guard condition.
+/// A transition keeps its guard condition.
 #[test]
-fn w3c_352_guarded_transition() {
+fn transition_keeps_its_guard() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s1">
             <state id="s1">
@@ -118,9 +116,9 @@ fn w3c_352_guarded_transition() {
     assert!(chart.states[0].transitions[1].guard.is_none());
 }
 
-/// Test 355: Multiple targets on a transition (space-separated).
+/// A space-separated target attribute gives several targets.
 #[test]
-fn w3c_355_multiple_targets() {
+fn transition_with_several_targets() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="p">
             <parallel id="p">
@@ -144,9 +142,9 @@ fn w3c_355_multiple_targets() {
     assert_eq!(t.targets[1].as_str(), "r2_b");
 }
 
-/// Test 403: Internal transition (type="internal").
+/// A transition with type="internal" is internal.
 #[test]
-fn w3c_403_internal_transition() {
+fn internal_transition_type() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s1">
             <state id="s1" initial="s1_1">
@@ -165,9 +163,9 @@ fn w3c_403_internal_transition() {
 
 // ── §3.5 <final> ───────────────────────────────────────────────────────────
 
-/// Test 372: Final state is recognized.
+/// A `<final>` is parsed as a final state.
 #[test]
-fn w3c_372_final_state() {
+fn final_state_is_recognized() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s1">
             <state id="s1">
@@ -183,9 +181,9 @@ fn w3c_372_final_state() {
 
 // ── §3.6 <history> ─────────────────────────────────────────────────────────
 
-/// Test 387: Shallow history state.
+/// A history with type="shallow" is a shallow history state.
 #[test]
-fn w3c_387_shallow_history() {
+fn shallow_history_state() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s1">
             <state id="s1" initial="s1_1">
@@ -212,9 +210,9 @@ fn w3c_387_shallow_history() {
     assert_eq!(hist.transitions.len(), 1);
 }
 
-/// Test 388: Deep history state.
+/// A history with type="deep" is a deep history state.
 #[test]
-fn w3c_388_deep_history() {
+fn deep_history_state() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s1">
             <state id="s1" initial="s1_1">
@@ -238,9 +236,9 @@ fn w3c_388_deep_history() {
 
 // ── §3.9 <datamodel> ──────────────────────────────────────────────────────
 
-/// Test 487: Datamodel with data declarations.
+/// A `<datamodel>` keeps its data declarations.
 #[test]
-fn w3c_487_datamodel() {
+fn datamodel_keeps_its_data() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s1"
                datamodel="null">
@@ -257,15 +255,18 @@ fn w3c_487_datamodel() {
     let chart = parse_xml(xml).unwrap();
     assert_eq!(chart.datamodel.items.len(), 2);
     assert_eq!(chart.datamodel.items[0].id.as_str(), "x");
-    assert_eq!(chart.datamodel.items[0].expr.as_deref(), Some("1"));
-    assert!(chart.datamodel.items[1].expr.is_none());
+    assert_eq!(
+        chart.datamodel.items[0].value,
+        Some(scxml::DataValue::Expr("1".into()))
+    );
+    assert!(chart.datamodel.items[1].value.is_none());
 }
 
 // ── §3.12 <raise> ──────────────────────────────────────────────────────────
 
-/// Test 550: Raise action stored as descriptor.
+/// A `<raise>` is stored as an action descriptor.
 #[test]
-fn w3c_550_raise_action() {
+fn raise_is_stored_as_a_descriptor() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s1">
             <state id="s1">
@@ -291,7 +292,7 @@ fn w3c_550_raise_action() {
 
 /// The initial attribute on <scxml> must reference an existing state.
 #[test]
-fn w3c_initial_attribute_must_exist() {
+fn initial_attribute_must_exist() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="nonexistent">
             <state id="s1"/>
@@ -306,7 +307,7 @@ fn w3c_initial_attribute_must_exist() {
 
 /// <script> is stored as a descriptor (not executed).
 #[test]
-fn w3c_script_as_descriptor() {
+fn script_is_stored_as_a_descriptor() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s1">
             <state id="s1">
@@ -325,7 +326,7 @@ fn w3c_script_as_descriptor() {
 
 /// <invoke> is stored as a descriptor (not executed).
 #[test]
-fn w3c_invoke_as_descriptor() {
+fn invoke_is_stored_as_a_descriptor() {
     let xml = r#"
         <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s1">
             <state id="s1">
@@ -335,8 +336,11 @@ fn w3c_invoke_as_descriptor() {
     "#;
     let chart = parse_xml(xml).unwrap();
     assert!(matches!(
-        &chart.states[0].on_entry[0].kind,
-        scxml::ActionKind::Invoke { invoke_type: Some(t), src: Some(s), .. }
-        if t == "scxml" && s == "child.scxml"
+        chart.states[0].invokes.as_slice(),
+        [scxml::Invoke {
+            invoke_type: Some(scxml::ValueOrExpr::Value(t)),
+            source: Some(scxml::InvokeSource::Src(scxml::ValueOrExpr::Value(s))),
+            ..
+        }] if t == "scxml" && s == "child.scxml"
     ));
 }

@@ -1,0 +1,143 @@
+{
+  "id": "parallel-selection-without-overlap",
+  "claim": "In a parallel state where no event matches on two levels, XState asks the parallel state's own transitions only when no region selects, takes such a transition once however many regions reach it, and takes the regions' transitions for one event in document order.",
+  "verdict": "CONFIRMED",
+  "observed": "'e', matched by no region, runs the parallel state's pe once; 'f' runs xf then yf.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "on": {
+                "e": {
+                  "actions": "pe"
+                }
+              },
+              "states": {
+                "r1": {
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "on": {
+                        "f": {
+                          "actions": "xf"
+                        }
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "y",
+                  "states": {
+                    "y": {
+                      "on": {
+                        "f": {
+                          "actions": "yf"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "e",
+          "f"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "pe"
+            ]
+          },
+          "2": {
+            "actions": [
+              "xf",
+              "yf"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.x",
+              "m.p.r2",
+              "m.p.r2.y"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r1": "x",
+                "r2": "y"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"x\",\"r2\":\"y\"}}"
+          },
+          {
+            "actions": [
+              "pe"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.x",
+              "m.p.r2",
+              "m.p.r2.y"
+            ],
+            "status": "active",
+            "step": "e",
+            "value": {
+              "p": {
+                "r1": "x",
+                "r2": "y"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"x\",\"r2\":\"y\"}}"
+          },
+          {
+            "actions": [
+              "xf",
+              "yf"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.x",
+              "m.p.r2",
+              "m.p.r2.y"
+            ],
+            "status": "active",
+            "step": "f",
+            "value": {
+              "p": {
+                "r1": "x",
+                "r2": "y"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"x\",\"r2\":\"y\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

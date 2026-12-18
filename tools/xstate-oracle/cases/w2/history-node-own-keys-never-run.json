@@ -1,0 +1,167 @@
+{
+  "id": "history-node-own-keys-never-run",
+  "claim": "A history node is never in XState's configuration when it is the target of a transition, so its on, after, entry and exit are never run: BACK enters p and a with no action, NEVER does nothing, and 100 ms later the machine is still in a.",
+  "verdict": "CONFIRMED",
+  "observed": "BACK enters p and a with no action; NEVER and 100 ms of simulated time change nothing and run nothing; OUT leaves for q with no action: entry x and exit y never run.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "p.h"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "a": {},
+                "ghost": {},
+                "h": {
+                  "type": "history",
+                  "target": "a",
+                  "on": {
+                    "NEVER": "ghost"
+                  },
+                  "after": {
+                    "100": "ghost"
+                  },
+                  "entry": [
+                    "x"
+                  ],
+                  "exit": [
+                    "y"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK",
+          "NEVER",
+          {
+            "advance": 100
+          },
+          "OUT"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ]
+          },
+          "2": {
+            "actions": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ]
+          },
+          "3": {
+            "actions": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ]
+          },
+          "4": {
+            "actions": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "NEVER",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    }
+  ]
+}

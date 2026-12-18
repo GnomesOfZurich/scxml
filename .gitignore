@@ -1,7 +1,6 @@
 # Rust compiled files and executables
 **/debug/
 **/target/
-**/Cargo.lock
 
 # System Files
 .DS_Store
@@ -30,3 +29,10 @@ node_modules/
 # WASM build artifacts
 /pkg/
 /demo/pkg/
+
+# The release workflow's files: the package job writes them to
+# release-files/, and the later jobs download them there or to attested/.
+# Cargo refuses to package while a file it would list is not committed, so
+# both folders stay ignored (scripts/ci/check-workflows.sh checks this).
+/release-files/
+/attested/

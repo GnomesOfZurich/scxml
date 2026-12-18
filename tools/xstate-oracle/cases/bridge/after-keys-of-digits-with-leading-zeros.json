@@ -1,0 +1,921 @@
+{
+  "id": "after-keys-of-digits-with-leading-zeros",
+  "claim": "An after key made of digits with leading zeros is the same number of milliseconds as the key without them, and two after keys of different durations fire in the order of their durations, whatever the order of the keys and whether or not a key is integer-like.",
+  "verdict": "CONFIRMED",
+  "observed": "01000 fires at 1000 ms and not at 999; 001 fires at 1 ms; 00 fires with the first advance like 0. Keys 2000 and 01000, 01000 and 2000, 250 and 0100, 0100 and 250, and 0250 and 0100 run the shorter delay's action first, both inside one advance past both and step by step.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "01000": {
+                  "target": "b",
+                  "actions": "fired"
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 999
+          },
+          {
+            "advance": 1
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "a",
+            "actions": []
+          },
+          "2": {
+            "value": "b",
+            "actions": [
+              "fired"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 999
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "fired"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1
+            },
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "1000": {
+                  "target": "b",
+                  "actions": "fired"
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 999
+          },
+          {
+            "advance": 1
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "a",
+            "actions": []
+          },
+          "2": {
+            "value": "b",
+            "actions": [
+              "fired"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 999
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "fired"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1
+            },
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "001": {
+                  "target": "b",
+                  "actions": "fired"
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 0.5
+          },
+          {
+            "advance": 0.5
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "a",
+            "actions": []
+          },
+          "2": {
+            "value": "b",
+            "actions": [
+              "fired"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 0.5
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "fired"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 0.5
+            },
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "00": {
+                  "target": "b",
+                  "actions": "fired"
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 1
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "b",
+            "actions": [
+              "fired"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "fired"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1
+            },
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "0": {
+                  "target": "b",
+                  "actions": "fired"
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 1
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "b",
+            "actions": [
+              "fired"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "fired"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1
+            },
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "2000": {
+                  "actions": "first"
+                },
+                "01000": {
+                  "actions": "second"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 5000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "second",
+              "first"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "second",
+              "first"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 5000
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "2000": {
+                  "actions": "first"
+                },
+                "01000": {
+                  "actions": "second"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          },
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "second"
+            ]
+          },
+          "2": {
+            "actions": [
+              "first"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "second"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "first"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "2000": {
+                  "actions": "second"
+                },
+                "01000": {
+                  "actions": "first"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 5000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "first",
+              "second"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "first",
+              "second"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 5000
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "250": {
+                  "actions": "first"
+                },
+                "0100": {
+                  "actions": "second"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 5000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "second",
+              "first"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "second",
+              "first"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 5000
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "250": {
+                  "actions": "second"
+                },
+                "0100": {
+                  "actions": "first"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 5000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "first",
+              "second"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "first",
+              "second"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 5000
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "0250": {
+                  "actions": "first"
+                },
+                "0100": {
+                  "actions": "second"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          },
+          {
+            "advance": 150
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "second"
+            ]
+          },
+          "2": {
+            "actions": [
+              "first"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "second"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "first"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 150
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "100": {
+                  "actions": "second"
+                },
+                "250": {
+                  "actions": "first"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 5000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "second",
+              "first"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "second",
+              "first"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 5000
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

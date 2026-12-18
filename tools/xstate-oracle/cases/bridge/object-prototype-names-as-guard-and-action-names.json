@@ -1,0 +1,3414 @@
+{
+  "id": "object-prototype-names-as-guard-and-action-names",
+  "claim": "A guard or an action whose name is a property name of Object.prototype runs as one of any other name when the machine is given an implementation under that name, as an own property of the object of implementations.",
+  "verdict": "CONFIRMED",
+  "observed": "For all twelve names, __proto__ included, the guard given under the name is the one evaluated (true takes the transition, false the next one), and the action given under the name runs at entry, at exit with its params and among the actions of a transition, in the order of the same machine with the name plainName.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "plainName",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "plainName": true
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "plainName"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "plainName"
+            ],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "plainName",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "plainName": false
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "c",
+            "actions": [],
+            "guards": [
+              "plainName"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "plainName"
+            ],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "plainName"
+              ],
+              "exit": [
+                {
+                  "type": "plainName",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "plainName",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": [
+              "plainName"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              {
+                "type": "plainName",
+                "params": {
+                  "k": "v"
+                }
+              },
+              "before",
+              "plainName",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "plainName"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              {
+                "params": {
+                  "k": "v"
+                },
+                "type": "plainName"
+              },
+              "before",
+              "plainName",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "constructor",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "constructor": true
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "constructor"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "constructor"
+            ],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "constructor",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "constructor": false
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "c",
+            "actions": [],
+            "guards": [
+              "constructor"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "constructor"
+            ],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "constructor"
+              ],
+              "exit": [
+                {
+                  "type": "constructor",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "constructor",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": [
+              "constructor"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              {
+                "type": "constructor",
+                "params": {
+                  "k": "v"
+                }
+              },
+              "before",
+              "constructor",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "constructor"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              {
+                "params": {
+                  "k": "v"
+                },
+                "type": "constructor"
+              },
+              "before",
+              "constructor",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "hasOwnProperty",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "hasOwnProperty": true
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "hasOwnProperty"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "hasOwnProperty"
+            ],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "hasOwnProperty",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "hasOwnProperty": false
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "c",
+            "actions": [],
+            "guards": [
+              "hasOwnProperty"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "hasOwnProperty"
+            ],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "hasOwnProperty"
+              ],
+              "exit": [
+                {
+                  "type": "hasOwnProperty",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "hasOwnProperty",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": [
+              "hasOwnProperty"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              {
+                "type": "hasOwnProperty",
+                "params": {
+                  "k": "v"
+                }
+              },
+              "before",
+              "hasOwnProperty",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "hasOwnProperty"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              {
+                "params": {
+                  "k": "v"
+                },
+                "type": "hasOwnProperty"
+              },
+              "before",
+              "hasOwnProperty",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "isPrototypeOf",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "isPrototypeOf": true
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "isPrototypeOf"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "isPrototypeOf"
+            ],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "isPrototypeOf",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "isPrototypeOf": false
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "c",
+            "actions": [],
+            "guards": [
+              "isPrototypeOf"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "isPrototypeOf"
+            ],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "isPrototypeOf"
+              ],
+              "exit": [
+                {
+                  "type": "isPrototypeOf",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "isPrototypeOf",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": [
+              "isPrototypeOf"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              {
+                "type": "isPrototypeOf",
+                "params": {
+                  "k": "v"
+                }
+              },
+              "before",
+              "isPrototypeOf",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "isPrototypeOf"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              {
+                "params": {
+                  "k": "v"
+                },
+                "type": "isPrototypeOf"
+              },
+              "before",
+              "isPrototypeOf",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "propertyIsEnumerable",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "propertyIsEnumerable": true
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "propertyIsEnumerable"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "propertyIsEnumerable"
+            ],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "propertyIsEnumerable",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "propertyIsEnumerable": false
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "c",
+            "actions": [],
+            "guards": [
+              "propertyIsEnumerable"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "propertyIsEnumerable"
+            ],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "propertyIsEnumerable"
+              ],
+              "exit": [
+                {
+                  "type": "propertyIsEnumerable",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "propertyIsEnumerable",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": [
+              "propertyIsEnumerable"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              {
+                "type": "propertyIsEnumerable",
+                "params": {
+                  "k": "v"
+                }
+              },
+              "before",
+              "propertyIsEnumerable",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "propertyIsEnumerable"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              {
+                "params": {
+                  "k": "v"
+                },
+                "type": "propertyIsEnumerable"
+              },
+              "before",
+              "propertyIsEnumerable",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "toLocaleString",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "toLocaleString": true
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "toLocaleString"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "toLocaleString"
+            ],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "toLocaleString",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "toLocaleString": false
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "c",
+            "actions": [],
+            "guards": [
+              "toLocaleString"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "toLocaleString"
+            ],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "toLocaleString"
+              ],
+              "exit": [
+                {
+                  "type": "toLocaleString",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "toLocaleString",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": [
+              "toLocaleString"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              {
+                "type": "toLocaleString",
+                "params": {
+                  "k": "v"
+                }
+              },
+              "before",
+              "toLocaleString",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "toLocaleString"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              {
+                "params": {
+                  "k": "v"
+                },
+                "type": "toLocaleString"
+              },
+              "before",
+              "toLocaleString",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "toString",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "toString": true
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "toString"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "toString"
+            ],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "toString",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "toString": false
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "c",
+            "actions": [],
+            "guards": [
+              "toString"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "toString"
+            ],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "toString"
+              ],
+              "exit": [
+                {
+                  "type": "toString",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "toString",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": [
+              "toString"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              {
+                "type": "toString",
+                "params": {
+                  "k": "v"
+                }
+              },
+              "before",
+              "toString",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "toString"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              {
+                "params": {
+                  "k": "v"
+                },
+                "type": "toString"
+              },
+              "before",
+              "toString",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "valueOf",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "valueOf": true
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "valueOf"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "valueOf"
+            ],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "valueOf",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "valueOf": false
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "c",
+            "actions": [],
+            "guards": [
+              "valueOf"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "valueOf"
+            ],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "valueOf"
+              ],
+              "exit": [
+                {
+                  "type": "valueOf",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "valueOf",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": [
+              "valueOf"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              {
+                "type": "valueOf",
+                "params": {
+                  "k": "v"
+                }
+              },
+              "before",
+              "valueOf",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "valueOf"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              {
+                "params": {
+                  "k": "v"
+                },
+                "type": "valueOf"
+              },
+              "before",
+              "valueOf",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__proto__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "__proto__": true
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "__proto__"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "__proto__"
+            ],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__proto__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "__proto__": false
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "c",
+            "actions": [],
+            "guards": [
+              "__proto__"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "__proto__"
+            ],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "__proto__"
+              ],
+              "exit": [
+                {
+                  "type": "__proto__",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "__proto__",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": [
+              "__proto__"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              {
+                "type": "__proto__",
+                "params": {
+                  "k": "v"
+                }
+              },
+              "before",
+              "__proto__",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "__proto__"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              {
+                "params": {
+                  "k": "v"
+                },
+                "type": "__proto__"
+              },
+              "before",
+              "__proto__",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__defineGetter__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "__defineGetter__": true
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "__defineGetter__"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "__defineGetter__"
+            ],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__defineGetter__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "__defineGetter__": false
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "c",
+            "actions": [],
+            "guards": [
+              "__defineGetter__"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "__defineGetter__"
+            ],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "__defineGetter__"
+              ],
+              "exit": [
+                {
+                  "type": "__defineGetter__",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "__defineGetter__",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": [
+              "__defineGetter__"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              {
+                "type": "__defineGetter__",
+                "params": {
+                  "k": "v"
+                }
+              },
+              "before",
+              "__defineGetter__",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "__defineGetter__"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              {
+                "params": {
+                  "k": "v"
+                },
+                "type": "__defineGetter__"
+              },
+              "before",
+              "__defineGetter__",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__defineSetter__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "__defineSetter__": true
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "__defineSetter__"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "__defineSetter__"
+            ],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__defineSetter__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "__defineSetter__": false
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "c",
+            "actions": [],
+            "guards": [
+              "__defineSetter__"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "__defineSetter__"
+            ],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "__defineSetter__"
+              ],
+              "exit": [
+                {
+                  "type": "__defineSetter__",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "__defineSetter__",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": [
+              "__defineSetter__"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              {
+                "type": "__defineSetter__",
+                "params": {
+                  "k": "v"
+                }
+              },
+              "before",
+              "__defineSetter__",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "__defineSetter__"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              {
+                "params": {
+                  "k": "v"
+                },
+                "type": "__defineSetter__"
+              },
+              "before",
+              "__defineSetter__",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__lookupGetter__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "__lookupGetter__": true
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "__lookupGetter__"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "__lookupGetter__"
+            ],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__lookupGetter__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "__lookupGetter__": false
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "c",
+            "actions": [],
+            "guards": [
+              "__lookupGetter__"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "__lookupGetter__"
+            ],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "__lookupGetter__"
+              ],
+              "exit": [
+                {
+                  "type": "__lookupGetter__",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "__lookupGetter__",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": [
+              "__lookupGetter__"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              {
+                "type": "__lookupGetter__",
+                "params": {
+                  "k": "v"
+                }
+              },
+              "before",
+              "__lookupGetter__",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "__lookupGetter__"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              {
+                "params": {
+                  "k": "v"
+                },
+                "type": "__lookupGetter__"
+              },
+              "before",
+              "__lookupGetter__",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__lookupSetter__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "__lookupSetter__": true
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "__lookupSetter__"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [
+              "__lookupSetter__"
+            ],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__lookupSetter__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "guards": {
+          "__lookupSetter__": false
+        },
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "c",
+            "actions": [],
+            "guards": [
+              "__lookupSetter__"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "__lookupSetter__"
+            ],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "c",
+            "valueText": "\"c\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "__lookupSetter__"
+              ],
+              "exit": [
+                {
+                  "type": "__lookupSetter__",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "__lookupSetter__",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": [
+              "__lookupSetter__"
+            ]
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              {
+                "type": "__lookupSetter__",
+                "params": {
+                  "k": "v"
+                }
+              },
+              "before",
+              "__lookupSetter__",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "__lookupSetter__"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              {
+                "params": {
+                  "k": "v"
+                },
+                "type": "__lookupSetter__"
+              },
+              "before",
+              "__lookupSetter__",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    }
+  ]
+}

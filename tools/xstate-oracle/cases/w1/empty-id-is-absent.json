@@ -1,0 +1,158 @@
+{
+  "id": "empty-id-is-absent",
+  "claim": "An explicit id \"\" is falsy and treated as absent: nodes get derived ids (m.a, m.b) and a machine id \"\" becomes (machine), so #(machine).b resolves; a target \"#\" from a node with id \"\" is refused at createMachine.",
+  "verdict": "CONFIRMED",
+  "observed": "Nodes with id \"\" get m.a and m.b and GO reaches b; a machine id \"\" gives (machine) and #(machine).b resolves; GO to # from a node with id \"\" throws at createMachine: Child state node # does not exist on machine m.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "id": "",
+              "on": {
+                "GO": "b"
+              }
+            },
+            "b": {
+              "id": ""
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "nodes": [
+              "m",
+              "m.a"
+            ]
+          },
+          "1": {
+            "nodes": [
+              "m",
+              "m.b"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "#(machine).b"
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "b",
+            "nodes": [
+              "(machine)",
+              "(machine).b"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "(machine)",
+              "(machine).a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "(machine)",
+              "(machine).b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "id": "",
+              "on": {
+                "GO": "#"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine"
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#' does not exist on machine 'm'"
+      }
+    }
+  ]
+}

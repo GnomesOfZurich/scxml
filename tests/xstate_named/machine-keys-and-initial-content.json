@@ -1,0 +1,126 @@
+[
+ {
+  "name": "an initial object with actions on a compound state",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"entry\":[\"enterP\"],\"initial\":{\"target\":\"a\",\"actions\":[\"first\"]},\"states\":{\"a\":{\"entry\":[\"enterA\"],\"on\":{\"go\":\"b\"}},\"b\":{\"on\":{\"back\":\"a\"}}}}}}",
+  "sequences": [
+   [
+    "go",
+    "back"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "an initial object with actions in a region of a parallel state",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"type\":\"parallel\",\"states\":{\"r1\":{\"initial\":{\"target\":\"x\",\"actions\":[\"inR1\"]},\"states\":{\"x\":{\"entry\":[\"enterX\"],\"on\":{\"go\":\"y\"}},\"y\":{\"on\":{\"go\":\"x\"}}}},\"r2\":{\"initial\":\"z\",\"states\":{\"z\":{\"on\":{\"go\":\"z\"}}}}}}}}",
+  "sequences": [
+   [
+    "go",
+    "go"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "an initial object with actions entered through a history default",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"o\",\"states\":{\"o\":{\"on\":{\"in\":\"p.h\"}},\"p\":{\"initial\":{\"target\":\"a\",\"actions\":[\"init\"]},\"on\":{\"out\":\"o\"},\"states\":{\"a\":{\"on\":{\"go\":\"b\"}},\"b\":{\"on\":{\"go\":\"a\"}},\"h\":{\"type\":\"history\",\"target\":\"a\"}}}}}",
+  "sequences": [
+   [
+    "in",
+    "go",
+    "out",
+    "in"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "an initial object with actions above a history state without a default",
+  "expect": "Refused: XStateMismatch::HistoryDefault",
+  "machine": "{\"id\":\"m\",\"initial\":\"o\",\"states\":{\"o\":{\"on\":{\"in\":\"p.h\"}},\"p\":{\"entry\":[\"enterP\"],\"initial\":{\"target\":\"a\",\"actions\":[\"first\"]},\"on\":{\"out\":\"o\"},\"states\":{\"a\":{\"entry\":[\"enterA\"],\"on\":{\"go\":\"b\"}},\"b\":{\"on\":{\"go\":\"a\"}},\"h\":{\"type\":\"history\"}}}}}",
+  "sequences": [
+   [
+    "in",
+    "go",
+    "out",
+    "in",
+    "out",
+    "in"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "entry, exit and on of the machine, read through a state of their own",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"entry\":[\"start\"],\"exit\":[\"stop\"],\"on\":{\"reset\":\".a\"},\"states\":{\"a\":{\"on\":{\"go\":\"b\"}},\"b\":{\"on\":{\"go\":\"a\"}}}}",
+  "sequences": [
+   [
+    "go",
+    "reset",
+    "go"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "an initial object with actions on the machine",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":{\"target\":\"a\",\"actions\":[\"first\"]},\"states\":{\"a\":{\"entry\":[\"enterA\"],\"on\":{\"go\":\"b\"}},\"b\":{\"on\":{\"go\":\"a\"}}}}",
+  "sequences": [
+   [
+    "go",
+    "go"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "a parallel machine, read through a parallel state of its own",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"type\":\"parallel\",\"states\":{\"a\":{\"initial\":\"x\",\"states\":{\"x\":{\"on\":{\"go\":\"y\"}},\"y\":{\"on\":{\"go\":\"x\"}}}},\"b\":{\"initial\":\"u\",\"states\":{\"u\":{\"on\":{\"go\":\"v\"}},\"v\":{\"on\":{\"go\":\"u\"}}}}}}",
+  "sequences": [
+   [
+    "go",
+    "go"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "keys of the machine's own beside a final state at its top, which finishes the machine in XState",
+  "expect": "Refused: UnexpectedKey",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"entry\":[\"start\"],\"states\":{\"a\":{\"on\":{\"go\":\"f\"}},\"f\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "go"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "a wildcard key below a state with a delay",
+  "expect": "Refused: XStateMismatch::WildcardBelowDelay",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"initial\":\"c\",\"after\":{\"1000\":\"x\"},\"states\":{\"c\":{\"on\":{\"*\":\"y\"}}}},\"x\":{\"on\":{\"go\":\"p\"}},\"y\":{\"on\":{\"go\":\"p\"}}}}",
+  "sequences": [
+   [
+    "go"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "a description, which the strict entry refuses",
+  "expect": "Refused: UnexpectedKey",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"description\":\"d\",\"states\":{\"a\":{\"on\":{\"go\":\"b\"}},\"b\":{\"on\":{\"go\":\"a\"}}}}",
+  "sequences": [
+   [
+    "go"
+   ]
+  ],
+  "guards": {}
+ }
+]

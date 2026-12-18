@@ -1,0 +1,138 @@
+name: Hardening
+
+# The longer checks, beside ci.yml: every fuzz target for a bounded time
+# (fuzz.yml), and the never-panic properties of tests/never_panic.rs, the
+# resolve and round-trip properties of tests/proptest_invariants.rs and the
+# run properties of tests/semantics_properties.rs with a raised case count,
+# failing on any crash. Nightly, on every pull request to main,
+# release/next and the release lines, and on a push to a release line (a
+# push to release/next or main is the head of a pull request whose run
+# already checked it). The workflow
+# reads the repository and holds no secret, and its jobs restore no cache:
+# a run on a release line builds from the sources and the lockfile, so a
+# cache that another run wrote cannot change what it tests.
+on:
+  push:
+    branches: ['release/*.x']
+  pull_request:
+    branches: [main, release/next, 'release/*.x']
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: hardening-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  fuzz:
+    name: Fuzz
+    permissions:
+      contents: read
+    uses: $/.github/workflows/fuzz.yml
+    with:
+      seconds: 120
+
+  # Optimised builds, so many cases fit, with overflow checks and debug
+  # assertions on as in a debug build: an arithmetic overflow on hostile
+  # input panics here instead of wrapping to a wrong value unseen.
+  # Shrinking is bounded, and a failing case leaves its input in
+  # target/tmp/never_panic/ (written before each call, so a hang keeps it
+  # too) and its seed in tests/*.proptest-regressions: both are kept.
+  never-panic:
+    name: Never-panic properties, many cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: "true"
+      CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      - name: tests/never_panic.rs with 20,000 cases per property
+        env:
+          PROPTEST_CASES: 20000
+          PROPTEST_MAX_SHRINK_TIME: 600000
+        run: cargo test --locked --release --all-features --test never_panic
+      - name: Keep the inputs of a failing case
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: never-panic-inputs
+          path: |
+            target/tmp/never_panic/
+            tests/*.proptest-regressions
+          retention-days: 14
+
+  # The generated-chart properties of tests/proptest_invariants.rs (the
+  # resolve invariants and the whole-chart round trips) and of
+  # tests/semantics_properties.rs (the interpreter and the entry sets against
+  # the transcription of the W3C algorithm), each in a job of its own with
+  # the same build settings, so each fits its hour: the first file's
+  # fingerprint property alone takes most of the hour at its 7,500 cases.
+  properties:
+    name: Generated-chart properties, many cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: "true"
+      CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      - name: tests/proptest_invariants.rs with 20,000 cases per property
+        env:
+          PROPTEST_CASES: 20000
+          PROPTEST_MAX_SHRINK_TIME: 600000
+        run: cargo test --locked --release --all-features --test proptest_invariants
+      - name: Keep the failing seeds
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: property-seeds
+          path: tests/*.proptest-regressions
+          retention-days: 14
+
+  semantics:
+    name: Interpreter against the W3C algorithm, many cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: "true"
+      CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      - name: tests/semantics_properties.rs with 20,000 cases per property
+        env:
+          PROPTEST_CASES: 20000
+          PROPTEST_MAX_SHRINK_TIME: 600000
+        run: cargo test --locked --release --all-features --test semantics_properties
+      - name: Keep the failing seeds
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: semantics-seeds
+          path: tests/*.proptest-regressions
+          retention-days: 14

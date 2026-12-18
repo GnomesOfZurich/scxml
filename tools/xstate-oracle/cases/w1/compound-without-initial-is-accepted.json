@@ -1,0 +1,42 @@
+{
+  "id": "compound-without-initial-is-accepted",
+  "claim": "A compound state with states and no initial (r holding the key p.a) is valid XState at createMachine.",
+  "verdict": "CONTRADICTED",
+  "observed": "createMachine throws: No initial state specified for compound state node \"#m.r\". Try adding { initial: \"p.a\" } to the state config.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {},
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {}
+              }
+            },
+            "r": {
+              "states": {
+                "p.a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          }
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: No initial state specified for compound state node \"#m.r\". Try adding { initial: \"p.a\" } to the state config."
+      }
+    }
+  ]
+}

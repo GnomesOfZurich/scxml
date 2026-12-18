@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="draft" name="document-lifecycle">
+  <state id="draft">
+    <transition event="submit" target="submitted"/>
+  </state>
+  <state id="submitted">
+    <transition event="start_review" target="review"/>
+  </state>
+  <state id="review">
+    <transition event="approve" cond="all_reviewers_complete" target="approved"/>
+    <transition event="request_changes" target="draft"/>
+  </state>
+  <state id="approved">
+    <transition event="archive" target="archived"/>
+  </state>
+  <final id="archived"/>
+</scxml>

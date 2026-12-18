@@ -1,0 +1,128 @@
+{
+  "id": "region-transition-to-own-child-stays-in-region",
+  "claim": "A transition on region r1 of a parallel state to its own child b (relative target .b, no reenter) has r1 as its domain: it exits a and enters b only, leaving r1 and the other region alone.",
+  "verdict": "CONFIRMED",
+  "observed": "GO runs exA then enB and gives {p: {r1: b, r2: c}}; r1, r2, c and p are neither exited nor entered.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "entry": "enP",
+              "exit": "exP",
+              "states": {
+                "r1": {
+                  "initial": "a",
+                  "entry": "enR1",
+                  "exit": "exR1",
+                  "on": {
+                    "GO": ".b"
+                  },
+                  "states": {
+                    "a": {
+                      "entry": "enA",
+                      "exit": "exA"
+                    },
+                    "b": {
+                      "entry": "enB",
+                      "exit": "exB"
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "c",
+                  "entry": "enR2",
+                  "exit": "exR2",
+                  "states": {
+                    "c": {
+                      "entry": "enC",
+                      "exit": "exC"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "exA",
+              "enB"
+            ],
+            "value": {
+              "p": {
+                "r1": "b",
+                "r2": "c"
+              }
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enP",
+              "enR1",
+              "enA",
+              "enR2",
+              "enC"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.a",
+              "m.p.r2",
+              "m.p.r2.c"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r1": "a",
+                "r2": "c"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"a\",\"r2\":\"c\"}}"
+          },
+          {
+            "actions": [
+              "exA",
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.b",
+              "m.p.r2",
+              "m.p.r2.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": {
+                "r1": "b",
+                "r2": "c"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"b\",\"r2\":\"c\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

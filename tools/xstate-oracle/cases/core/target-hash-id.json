@@ -1,0 +1,180 @@
+{
+  "id": "target-hash-id",
+  "claim": "A target '#someId' looks up the first segment, minus one '#', in the machine's id map, so the node can be anywhere; an unknown id throws at createMachine with \"Child state node '#x' does not exist on machine '<id>'\" without the 'Invalid transition definition' wrapper; '##x' reaches the id '#x'.",
+  "verdict": "CONFIRMED",
+  "observed": "'#deep' enters a node three levels down in another branch; '#nope' throws at createMachine with exactly \"Child state node '#nope' does not exist on machine 'm'\", no wrapper; '##x' enters the node whose id is '#x'.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "#deep"
+              }
+            },
+            "b": {
+              "initial": "c",
+              "states": {
+                "c": {
+                  "initial": "d",
+                  "states": {
+                    "d": {},
+                    "e": {
+                      "id": "deep"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "deep",
+              "m",
+              "m.b",
+              "m.b.c"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "deep",
+              "m",
+              "m.b",
+              "m.b.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "b": {
+                "c": "e"
+              }
+            },
+            "valueText": "{\"b\":{\"c\":\"e\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "#nope"
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$all": [
+            {
+              "$contains": "Child state node '#nope' does not exist on machine 'm'"
+            },
+            {
+              "$not": {
+                "$contains": "Invalid transition definition"
+              }
+            }
+          ]
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#nope' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "##x"
+              }
+            },
+            "b": {
+              "id": "#x"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "#x",
+              "m"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "#x",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    }
+  ]
+}

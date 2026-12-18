@@ -1,0 +1,202 @@
+{
+  "id": "completion-key-exact-first-and-heard-elsewhere",
+  "claim": "XState takes the exact key xstate.done.state.<id> before a * key on the same state whatever their order in the object, and selects a completion event through the same transition search as any event, so a state in another region can take it.",
+  "verdict": "CONFIRMED",
+  "observed": "With * written before xstate.done.state.m.p, the completion runs exact and goes to q. A state b in region r2 takes xstate.done.state.m.P.r1 and goes to c with heard.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "on": {
+                "*": {
+                  "target": "#m.s",
+                  "actions": "star"
+                },
+                "xstate.done.state.m.p": {
+                  "target": "#m.q",
+                  "actions": "exact"
+                }
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "GO": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            },
+            "q": {},
+            "s": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "exact"
+            ],
+            "nodes": [
+              "m",
+              "m.q"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [
+              "exact"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "on": {
+                        "GO": "f"
+                      }
+                    },
+                    "f": {
+                      "type": "final"
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "b",
+                  "states": {
+                    "b": {
+                      "on": {
+                        "xstate.done.state.m.P.r1": {
+                          "target": "c",
+                          "actions": "heard"
+                        }
+                      }
+                    },
+                    "c": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "heard"
+            ],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.f",
+              "m.P.r2",
+              "m.P.r2.c"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.a",
+              "m.P.r2",
+              "m.P.r2.b"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": "a",
+                "r2": "b"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"a\",\"r2\":\"b\"}}"
+          },
+          {
+            "actions": [
+              "heard"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.f",
+              "m.P.r2",
+              "m.P.r2.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "P": {
+                "r1": "f",
+                "r2": "c"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"f\",\"r2\":\"c\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

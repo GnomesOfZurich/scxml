@@ -1,0 +1,125 @@
+{
+  "question": "Does the chart, whose transition without event, condition and target is enabled again at once under SCXML, run the action without end in one step, or once as XState does? The importer's documentation states this difference.",
+  "chart_is": "the chart the strict importer reads from the machine",
+  "chart": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<scxml xmlns=\"http://www.w3.org/2005/07/scxml\" xmlns:gnomes=\"http://gnomes.dev/scxml\" version=\"1.0\" initial=\"p\" name=\"m\">\n  <state id=\"p\" initial=\"a\">\n    <onentry>\n      <gnomes:action name=\"enterP\"/>\n    </onentry>\n    <onexit>\n      <gnomes:action name=\"exitP\"/>\n    </onexit>\n    <state id=\"a\">\n      <onentry>\n        <gnomes:action name=\"enterA\"/>\n      </onentry>\n      <onexit>\n        <gnomes:action name=\"exitA\"/>\n      </onexit>\n      <transition event=\"NEXT\" target=\"b\"/>\n      <transition>\n        <gnomes:action name=\"t\"/>\n      </transition>\n    </state>\n    <state id=\"b\">\n      <transition event=\"PREV\" target=\"a\"/>\n    </state>\n  </state>\n</scxml>\n",
+  "machine": {
+    "id": "m",
+    "initial": "p",
+    "states": {
+      "p": {
+        "initial": "a",
+        "entry": [
+          "enterP"
+        ],
+        "exit": [
+          "exitP"
+        ],
+        "states": {
+          "a": {
+            "entry": [
+              "enterA"
+            ],
+            "exit": [
+              "exitA"
+            ],
+            "always": {
+              "target": "",
+              "actions": [
+                "t"
+              ]
+            },
+            "on": {
+              "NEXT": "b"
+            }
+          },
+          "b": {
+            "on": {
+              "PREV": "a"
+            }
+          }
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "events": [
+        "x"
+      ],
+      "guards": {},
+      "xstate": [
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.a"
+          ],
+          "actions": [
+            "enterP",
+            "enterA",
+            "t"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.a"
+          ],
+          "actions": [
+            "t"
+          ]
+        }
+      ],
+      "answer": "at step 0, the stated difference: an eventless transition that changes nothing runs once per macrostep in XState"
+    },
+    {
+      "events": [
+        "NEXT",
+        "PREV"
+      ],
+      "guards": {},
+      "xstate": [
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.a"
+          ],
+          "actions": [
+            "enterP",
+            "enterA",
+            "t"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.b"
+          ],
+          "actions": [
+            "exitA"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.a"
+          ],
+          "actions": [
+            "enterA",
+            "t"
+          ]
+        }
+      ],
+      "answer": "at step 0, the stated difference: an eventless transition that changes nothing runs once per macrostep in XState"
+    }
+  ]
+}

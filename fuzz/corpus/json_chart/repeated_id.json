@@ -1,0 +1,1 @@
+{"initial": ["a"], "states": [{"id": "a", "kind": "compound", "initial": ["a"], "children": [{"id": "a", "kind": "atomic", "transitions": [{"event": "in", "targets": ["a"]}]}], "transitions": [{"event": "up", "targets": ["a"]}]}]}

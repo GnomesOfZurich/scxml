@@ -1,0 +1,564 @@
+{
+  "id": "parallel-completion-through-parallel-or-final-child",
+  "claim": "XState raises the completion of a parallel state whose child is a parallel state (walking up the chain of completed parallel ancestors) or a final state, whatever the order in which the regions complete, so its onDone fires: in the orders ea, eb, ec and eb, ec, ea, for a final child beside a region, and when the last final state entered sits two parallel levels down.",
+  "verdict": "CONFIRMED",
+  "observed": "In both event orders the third event completes P1 through the completed parallel child P2 and onDone takes the machine to end (status done). A final child F beside region R counts as complete: go takes the machine to end. With the final f1 two parallel levels below P, go completes Q and then P, and the machine reaches end.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P1",
+          "states": {
+            "P1": {
+              "type": "parallel",
+              "onDone": "end",
+              "states": {
+                "A": {
+                  "initial": "a1",
+                  "states": {
+                    "a1": {
+                      "on": {
+                        "ea": "af"
+                      }
+                    },
+                    "af": {
+                      "type": "final"
+                    }
+                  }
+                },
+                "P2": {
+                  "type": "parallel",
+                  "states": {
+                    "B": {
+                      "initial": "b1",
+                      "states": {
+                        "b1": {
+                          "on": {
+                            "eb": "bf"
+                          }
+                        },
+                        "bf": {
+                          "type": "final"
+                        }
+                      }
+                    },
+                    "C": {
+                      "initial": "c1",
+                      "states": {
+                        "c1": {
+                          "on": {
+                            "ec": "cf"
+                          }
+                        },
+                        "cf": {
+                          "type": "final"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "end": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "ea",
+          "eb",
+          "ec"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "status": "active"
+          },
+          "3": {
+            "status": "done",
+            "nodes": [
+              "m",
+              "m.end"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P1",
+              "m.P1.A",
+              "m.P1.A.a1",
+              "m.P1.P2",
+              "m.P1.P2.B",
+              "m.P1.P2.B.b1",
+              "m.P1.P2.C",
+              "m.P1.P2.C.c1"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P1": {
+                "A": "a1",
+                "P2": {
+                  "B": "b1",
+                  "C": "c1"
+                }
+              }
+            },
+            "valueText": "{\"P1\":{\"A\":\"a1\",\"P2\":{\"B\":\"b1\",\"C\":\"c1\"}}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P1",
+              "m.P1.A",
+              "m.P1.A.af",
+              "m.P1.P2",
+              "m.P1.P2.B",
+              "m.P1.P2.B.b1",
+              "m.P1.P2.C",
+              "m.P1.P2.C.c1"
+            ],
+            "status": "active",
+            "step": "ea",
+            "value": {
+              "P1": {
+                "A": "af",
+                "P2": {
+                  "B": "b1",
+                  "C": "c1"
+                }
+              }
+            },
+            "valueText": "{\"P1\":{\"A\":\"af\",\"P2\":{\"B\":\"b1\",\"C\":\"c1\"}}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P1",
+              "m.P1.A",
+              "m.P1.A.af",
+              "m.P1.P2",
+              "m.P1.P2.B",
+              "m.P1.P2.B.bf",
+              "m.P1.P2.C",
+              "m.P1.P2.C.c1"
+            ],
+            "status": "active",
+            "step": "eb",
+            "value": {
+              "P1": {
+                "A": "af",
+                "P2": {
+                  "B": "bf",
+                  "C": "c1"
+                }
+              }
+            },
+            "valueText": "{\"P1\":{\"A\":\"af\",\"P2\":{\"B\":\"bf\",\"C\":\"c1\"}}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.end"
+            ],
+            "status": "done",
+            "step": "ec",
+            "value": "end",
+            "valueText": "\"end\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P1",
+          "states": {
+            "P1": {
+              "type": "parallel",
+              "onDone": "end",
+              "states": {
+                "A": {
+                  "initial": "a1",
+                  "states": {
+                    "a1": {
+                      "on": {
+                        "ea": "af"
+                      }
+                    },
+                    "af": {
+                      "type": "final"
+                    }
+                  }
+                },
+                "P2": {
+                  "type": "parallel",
+                  "states": {
+                    "B": {
+                      "initial": "b1",
+                      "states": {
+                        "b1": {
+                          "on": {
+                            "eb": "bf"
+                          }
+                        },
+                        "bf": {
+                          "type": "final"
+                        }
+                      }
+                    },
+                    "C": {
+                      "initial": "c1",
+                      "states": {
+                        "c1": {
+                          "on": {
+                            "ec": "cf"
+                          }
+                        },
+                        "cf": {
+                          "type": "final"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "end": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "eb",
+          "ec",
+          "ea"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "3": {
+            "status": "done",
+            "nodes": [
+              "m",
+              "m.end"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P1",
+              "m.P1.A",
+              "m.P1.A.a1",
+              "m.P1.P2",
+              "m.P1.P2.B",
+              "m.P1.P2.B.b1",
+              "m.P1.P2.C",
+              "m.P1.P2.C.c1"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P1": {
+                "A": "a1",
+                "P2": {
+                  "B": "b1",
+                  "C": "c1"
+                }
+              }
+            },
+            "valueText": "{\"P1\":{\"A\":\"a1\",\"P2\":{\"B\":\"b1\",\"C\":\"c1\"}}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P1",
+              "m.P1.A",
+              "m.P1.A.a1",
+              "m.P1.P2",
+              "m.P1.P2.B",
+              "m.P1.P2.B.bf",
+              "m.P1.P2.C",
+              "m.P1.P2.C.c1"
+            ],
+            "status": "active",
+            "step": "eb",
+            "value": {
+              "P1": {
+                "A": "a1",
+                "P2": {
+                  "B": "bf",
+                  "C": "c1"
+                }
+              }
+            },
+            "valueText": "{\"P1\":{\"A\":\"a1\",\"P2\":{\"B\":\"bf\",\"C\":\"c1\"}}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P1",
+              "m.P1.A",
+              "m.P1.A.a1",
+              "m.P1.P2",
+              "m.P1.P2.B",
+              "m.P1.P2.B.bf",
+              "m.P1.P2.C",
+              "m.P1.P2.C.cf"
+            ],
+            "status": "active",
+            "step": "ec",
+            "value": {
+              "P1": {
+                "A": "a1",
+                "P2": {
+                  "B": "bf",
+                  "C": "cf"
+                }
+              }
+            },
+            "valueText": "{\"P1\":{\"A\":\"a1\",\"P2\":{\"B\":\"bf\",\"C\":\"cf\"}}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.end"
+            ],
+            "status": "done",
+            "step": "ea",
+            "value": "end",
+            "valueText": "\"end\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "onDone": "end",
+              "states": {
+                "F": {
+                  "type": "final"
+                },
+                "R": {
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "on": {
+                        "go": "f"
+                      }
+                    },
+                    "f": {
+                      "type": "final"
+                    }
+                  }
+                }
+              }
+            },
+            "end": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "done",
+            "nodes": [
+              "m",
+              "m.end"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.F",
+              "m.P.R",
+              "m.P.R.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "F": {},
+                "R": "a"
+              }
+            },
+            "valueText": "{\"P\":{\"F\":{},\"R\":\"a\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.end"
+            ],
+            "status": "done",
+            "step": "go",
+            "value": "end",
+            "valueText": "\"end\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "onDone": "end",
+              "states": {
+                "r3": {
+                  "initial": "f3",
+                  "states": {
+                    "f3": {
+                      "type": "final"
+                    }
+                  }
+                },
+                "Q": {
+                  "type": "parallel",
+                  "states": {
+                    "r1": {
+                      "initial": "a1",
+                      "states": {
+                        "a1": {
+                          "on": {
+                            "go": "f1"
+                          }
+                        },
+                        "f1": {
+                          "type": "final"
+                        }
+                      }
+                    },
+                    "r2": {
+                      "initial": "f2",
+                      "states": {
+                        "f2": {
+                          "type": "final"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "end": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "done",
+            "nodes": [
+              "m",
+              "m.end"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.Q",
+              "m.P.Q.r1",
+              "m.P.Q.r1.a1",
+              "m.P.Q.r2",
+              "m.P.Q.r2.f2",
+              "m.P.r3",
+              "m.P.r3.f3"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "Q": {
+                  "r1": "a1",
+                  "r2": "f2"
+                },
+                "r3": "f3"
+              }
+            },
+            "valueText": "{\"P\":{\"r3\":\"f3\",\"Q\":{\"r1\":\"a1\",\"r2\":\"f2\"}}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.end"
+            ],
+            "status": "done",
+            "step": "go",
+            "value": "end",
+            "valueText": "\"end\""
+          }
+        ]
+      }
+    }
+  ]
+}

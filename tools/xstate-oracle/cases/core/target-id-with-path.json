@@ -1,0 +1,271 @@
+{
+  "id": "target-id-with-path",
+  "claim": "In '#id.child.grandchild' the first segment is an id and the rest are child keys; an id containing a dot is reached only escaped ('#foo\\.bar'); unescaped '#foo.bar' means id foo then child bar; escaping '.' and '\\' with '\\' reaches any id.",
+  "verdict": "CONFIRMED",
+  "observed": "'#k.c.g' enters child g of child c of the node with id k; '#foo\\.bar' (runtime string) enters the node with id 'foo.bar'; '#foo.bar' enters child bar of id foo even when a node with id 'foo.bar' exists; '#a\\\\b\\.c' enters the id 'a\\b.c'.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "#k.c.g"
+              }
+            },
+            "b": {
+              "id": "k",
+              "initial": "c",
+              "states": {
+                "c": {
+                  "initial": "f",
+                  "states": {
+                    "f": {},
+                    "g": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "b": {
+                "c": "g"
+              }
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "k",
+              "m",
+              "m.b.c",
+              "m.b.c.g"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "b": {
+                "c": "g"
+              }
+            },
+            "valueText": "{\"b\":{\"c\":\"g\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "#foo\\.bar"
+              }
+            },
+            "b": {
+              "id": "foo.bar"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "foo.bar",
+              "m"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "foo.bar",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "#foo.bar"
+              }
+            },
+            "b": {
+              "id": "foo",
+              "initial": "x",
+              "states": {
+                "x": {},
+                "bar": {}
+              }
+            },
+            "c": {
+              "id": "foo.bar"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "b": "bar"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "foo",
+              "m",
+              "m.b.bar"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "b": "bar"
+            },
+            "valueText": "{\"b\":\"bar\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "#a\\\\b\\.c"
+              }
+            },
+            "b": {
+              "id": "a\\b.c"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "a\\b.c",
+              "m"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a\\b.c",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "id": "exact-key-before-wildcard-of-equal-base",
+  "claim": "On one node, the exact key's transitions are tried before the wildcard keys': with keys a.* to y and a to x (in that text order), the event a goes to x.",
+  "verdict": "CONFIRMED",
+  "observed": "The event a takes s to x.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "a.*": "y",
+                "a": "x"
+              }
+            },
+            "x": {},
+            "y": {}
+          }
+        },
+        "events": [
+          "a"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "x"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "a",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    }
+  ]
+}

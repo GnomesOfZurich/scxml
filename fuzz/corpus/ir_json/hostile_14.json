@@ -1,0 +1,213 @@
+{
+  "format": "scxml-ir",
+  "layout": 1,
+  "fingerprint_version": 1,
+  "fingerprint": "8629439000afa8295c28e22d226f19ed48de987d0536c781d0f066bba3655505",
+  "chart": {
+    "name": null,
+    "binding": "early",
+    "datamodel_language": null,
+    "initial": [],
+    "initial_entry": {
+      "domain": {
+        "kind": "root"
+      },
+      "entry": [
+        0,
+        1
+      ],
+      "history": []
+    },
+    "states": [
+      {
+        "id": "p",
+        "kind": "compound",
+        "parent": null,
+        "children": [
+          1,
+          2
+        ],
+        "depth": 0,
+        "initial": [
+          1
+        ],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 0
+          },
+          "entry": [
+            1
+          ],
+          "history": []
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "a",
+        "kind": "atomic",
+        "parent": 0,
+        "children": [],
+        "depth": 1,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [
+          0
+        ],
+        "on_exit_ids": [],
+        "transitions": [
+          0
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [
+          0
+        ],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "b",
+        "kind": "atomic",
+        "parent": 0,
+        "children": [],
+        "depth": 1,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "f",
+        "kind": "final",
+        "parent": null,
+        "children": [],
+        "depth": 0,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "source": 1,
+        "descriptors": [
+          {
+            "prefix": "go"
+          }
+        ],
+        "guard_id": 0,
+        "targets": [
+          2
+        ],
+        "transition_type": "external",
+        "action_ids": [
+          2
+        ],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 0
+          },
+          "entry": [
+            2
+          ],
+          "history": []
+        }
+      }
+    ],
+    "events": [
+      "go"
+    ],
+    "internal_events": [
+      "done",
+      "in",
+      "out"
+    ],
+    "guards": [
+      "ready"
+    ],
+    "actions": [
+      {
+        "kind": {
+          "type": "raise",
+          "event": "in"
+        }
+      },
+      {
+        "kind": {
+          "type": "raise",
+          "event": "done"
+        }
+      },
+      {
+        "kind": {
+          "type": "raise",
+          "event": "out"
+        }
+      },
+      {
+        "kind": {
+          "type": "script",
+          "content": "setup"
+        }
+      }
+    ],
+    "invokes": [
+      {
+        "id": null,
+        "invoke_type": null,
+        "source": null,
+        "autoforward": false,
+        "data": {
+          "params": []
+        },
+        "finalize_ids": [
+          1
+        ]
+      }
+    ],
+    "datamodel": {
+      "items": []
+    },
+    "script_id": 3
+  }
+}

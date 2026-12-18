@@ -1,35 +1,62 @@
-# cargo-deny configuration — CRA supply chain policy
+# cargo-deny configuration: the supply-chain policy
 #
 # Run: cargo deny check
-# CI:  cargo deny check advisories licenses sources
+# CI:  cargo deny --locked check
+#
+# CI runs every section (advisories, bans, licenses, sources) on every push
+# and pull request and weekly; scripts/ci/check-workflows.sh fails when the
+# command above and the one in .github/workflows/ci.yml differ. The fuzz
+# crate has a lockfile of its own and the same policy: its check runs this
+# file through scripts/gates/check-fuzz-supply-chain.sh.
 
 [graph]
 all-features = true
 
 [advisories]
-# Deny any crate with a known security advisory
+# Every advisory fails the check unless it is listed below with its reason:
+# a vulnerability, a notice that a crate is unmaintained or unsound (in any
+# crate of the tree, not only a direct dependency), and a yanked version.
 db-path = "~/.cargo/advisory-db"
+yanked = "deny"
+unmaintained = "all"
+unsound = "all"
+# An advisory on a path no release of the manifest can remove gets an entry
+# { id = "RUSTSEC-...", reason = "..." } here. None is needed today.
+ignore = []
 
 [licenses]
-# Permissive licenses only — no copyleft in the dependency tree
+# Permissive licenses only: no copyleft in the dependency tree
 allow = [
     "MIT",
     "Apache-2.0",
     "Unicode-3.0",
 ]
+# The fuzz tool's own license carries the NCSA license (a permissive,
+# BSD-style one) beside MIT and Apache-2.0. It is not in the tree of the
+# crate that ships; the exception names the one crate.
+exceptions = [
+    { allow = ["NCSA"], crate = "libfuzzer-sys" },
+]
 
 [bans]
-# No duplicate versions of critical crates
-multiple-versions = "warn"
+# Two versions of one crate in the tree fail the check, unless the pair is
+# listed under skip below with its reason.
+multiple-versions = "deny"
+# In the root graph the bindings crate (wasm/, publish = false) names the
+# library by path, with no version; the fuzz crate does the same in its own
+# graph, checked through scripts/gates/check-fuzz-supply-chain.sh.
+allow-wildcard-paths = true
 wildcards = "deny"
 
 # Known-accepted transitive duplicates.
 skip = [
-    # serde_derive 1.0.229 and thiserror-impl 2.0.19 (proc-macros) started
-    # pulling syn 3.0 while the rest of the tree stays on syn 2.0. Compile-time
-    # only, not linked into runtime. Revisit when the older proc-macros catch
-    # up to syn 3.
-    { crate = "syn@3.0.0", reason = "proc-macro-only transitive from serde_derive/thiserror-impl; runtime tree stays on syn 2" },
+    # Every proc-macro of the tree is on syn 3 but munge_macro, which rkyv
+    # reaches through munge; zerocopy-derive, also on syn 2, is reached only
+    # through dev-dependencies, which the duplicate check does not read.
+    # Compile-time only, not linked into the library. The entry names a
+    # requirement, not a version, so a syn 2 patch release does not leave it
+    # matching nothing.
+    { crate = "syn:^2", reason = "munge_macro 0.4.7 (rkyv -> munge), munge's newest release, requires syn 2; the rest of the tree is on syn 3; drop when munge moves to syn 3" },
 ]
 
 [sources]

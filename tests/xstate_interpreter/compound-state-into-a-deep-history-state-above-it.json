@@ -1,0 +1,199 @@
+{
+  "question": "Does the chart, in which the lenient importers read this transition as an internal transition of s to h, run the entry of s again without its exit as XState does, keep s untouched, or exit and enter it? The strict importer refuses the transition, so only the lenient reading is in question.",
+  "chart_is": "the chart the lenient importer reads from the machine",
+  "chart": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<scxml xmlns=\"http://www.w3.org/2005/07/scxml\" xmlns:gnomes=\"http://gnomes.dev/scxml\" version=\"1.0\" initial=\"p\" name=\"m\">\n  <state id=\"p\" initial=\"s\">\n    <transition event=\"OUT\" target=\"q\"/>\n    <history id=\"h\" type=\"deep\">\n      <transition target=\"a\"/>\n    </history>\n    <state id=\"s\" initial=\"a\">\n      <onentry>\n        <gnomes:action name=\"enterS\"/>\n      </onentry>\n      <onexit>\n        <gnomes:action name=\"exitS\"/>\n      </onexit>\n      <transition event=\"BACK\" target=\"h\" type=\"internal\"/>\n      <state id=\"a\">\n        <transition event=\"N\" target=\"b\"/>\n      </state>\n      <state id=\"b\">\n        <transition event=\"P\" target=\"a\"/>\n      </state>\n    </state>\n  </state>\n  <state id=\"q\">\n    <transition event=\"IN\" target=\"p\"/>\n  </state>\n</scxml>\n",
+  "machine": {
+    "id": "m",
+    "initial": "p",
+    "states": {
+      "p": {
+        "initial": "s",
+        "on": {
+          "OUT": "q"
+        },
+        "states": {
+          "h": {
+            "history": "deep",
+            "target": "s.a"
+          },
+          "s": {
+            "initial": "a",
+            "entry": [
+              "enterS"
+            ],
+            "exit": [
+              "exitS"
+            ],
+            "on": {
+              "BACK": "#m.p.h"
+            },
+            "states": {
+              "a": {
+                "on": {
+                  "N": "b"
+                }
+              },
+              "b": {
+                "on": {
+                  "P": "a"
+                }
+              }
+            }
+          }
+        }
+      },
+      "q": {
+        "on": {
+          "IN": "p"
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "events": [
+        "BACK"
+      ],
+      "guards": {},
+      "xstate": [
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "enterS"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "enterS"
+          ]
+        }
+      ],
+      "answer": "at step 1, the stated difference: a transition into a history state from inside its parent"
+    },
+    {
+      "events": [
+        "N",
+        "BACK"
+      ],
+      "guards": {},
+      "xstate": [
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "enterS"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.b"
+          ],
+          "actions": []
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "enterS"
+          ]
+        }
+      ],
+      "answer": "at step 2, the stated difference: a transition into a history state from inside its parent"
+    },
+    {
+      "events": [
+        "N",
+        "OUT",
+        "IN",
+        "BACK"
+      ],
+      "guards": {},
+      "xstate": [
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "enterS"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.b"
+          ],
+          "actions": []
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.q"
+          ],
+          "actions": [
+            "exitS"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "enterS"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.b"
+          ],
+          "actions": [
+            "enterS"
+          ]
+        }
+      ],
+      "answer": "at step 4, the stated difference: a transition into a history state from inside its parent"
+    }
+  ]
+}

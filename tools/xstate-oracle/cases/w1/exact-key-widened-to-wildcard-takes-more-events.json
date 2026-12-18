@@ -1,0 +1,158 @@
+{
+  "id": "exact-key-widened-to-wildcard-takes-more-events",
+  "claim": "In the document lifecycle example the exact key submit ignores the event submit.extra in draft, while the same machine with the key written as submit.* takes it to submitted.",
+  "verdict": "CONFIRMED",
+  "observed": "With the key submit, submit.extra leaves the machine in draft; with the key submit.*, submit.extra takes it to submitted.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "document-lifecycle",
+          "initial": "draft",
+          "states": {
+            "draft": {
+              "on": {
+                "submit": "submitted"
+              }
+            },
+            "submitted": {
+              "on": {
+                "start_review": "review"
+              }
+            },
+            "review": {
+              "on": {
+                "approve": {
+                  "target": "approved",
+                  "guard": "all_reviewers_complete"
+                },
+                "request_changes": "draft"
+              }
+            },
+            "approved": {
+              "on": {
+                "archive": "archived"
+              }
+            },
+            "archived": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "submit.extra"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "draft"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "document-lifecycle",
+              "document-lifecycle.draft"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "draft",
+            "valueText": "\"draft\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "document-lifecycle",
+              "document-lifecycle.draft"
+            ],
+            "status": "active",
+            "step": "submit.extra",
+            "value": "draft",
+            "valueText": "\"draft\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "document-lifecycle",
+          "initial": "draft",
+          "states": {
+            "draft": {
+              "on": {
+                "submit.*": "submitted"
+              }
+            },
+            "submitted": {
+              "on": {
+                "start_review": "review"
+              }
+            },
+            "review": {
+              "on": {
+                "approve": {
+                  "target": "approved",
+                  "guard": "all_reviewers_complete"
+                },
+                "request_changes": "draft"
+              }
+            },
+            "approved": {
+              "on": {
+                "archive": "archived"
+              }
+            },
+            "archived": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "submit.extra"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "submitted"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "document-lifecycle",
+              "document-lifecycle.draft"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "draft",
+            "valueText": "\"draft\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "document-lifecycle",
+              "document-lifecycle.submitted"
+            ],
+            "status": "active",
+            "step": "submit.extra",
+            "value": "submitted",
+            "valueText": "\"submitted\""
+          }
+        ]
+      }
+    }
+  ]
+}

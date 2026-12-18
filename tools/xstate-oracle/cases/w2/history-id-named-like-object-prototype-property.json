@@ -1,0 +1,967 @@
+{
+  "id": "history-id-named-like-object-prototype-property",
+  "claim": "XState keeps history records in a plain object keyed by the history node's id, so a history node whose explicit id is an own property name of Object.prototype (toString, constructor, valueOf, hasOwnProperty, isPrototypeOf, propertyIsEnumerable, toLocaleString, __defineGetter__, __defineSetter__, __lookupGetter__, __lookupSetter__) throws 'is not iterable' when entered before its parent has ever been exited; once the parent has been exited the record is an own property and the history works; a history key of that name without an explicit id is harmless.",
+  "verdict": "CONFIRMED",
+  "observed": "For each of the eleven names, BACK from q puts the actor in status error with TypeError: historyValue[targetNode.id] is not iterable. When p is the initial state and OUT exits it first, BACK enters p and restores a. A history key toString without an explicit id (id m.p.toString) enters its default b.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "#toString"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "a": {},
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "target": "b",
+                  "id": "toString"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "is not iterable"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "error",
+            "step": "BACK",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "#constructor"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "a": {},
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "target": "b",
+                  "id": "constructor"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "is not iterable"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "error",
+            "step": "BACK",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "#valueOf"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "a": {},
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "target": "b",
+                  "id": "valueOf"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "is not iterable"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "error",
+            "step": "BACK",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "#hasOwnProperty"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "a": {},
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "target": "b",
+                  "id": "hasOwnProperty"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "is not iterable"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "error",
+            "step": "BACK",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "#isPrototypeOf"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "a": {},
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "target": "b",
+                  "id": "isPrototypeOf"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "is not iterable"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "error",
+            "step": "BACK",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "#propertyIsEnumerable"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "a": {},
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "target": "b",
+                  "id": "propertyIsEnumerable"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "is not iterable"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "error",
+            "step": "BACK",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "#toLocaleString"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "a": {},
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "target": "b",
+                  "id": "toLocaleString"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "is not iterable"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "error",
+            "step": "BACK",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "#__defineGetter__"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "a": {},
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "target": "b",
+                  "id": "__defineGetter__"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "is not iterable"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "error",
+            "step": "BACK",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "#__defineSetter__"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "a": {},
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "target": "b",
+                  "id": "__defineSetter__"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "is not iterable"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "error",
+            "step": "BACK",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "#__lookupGetter__"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "a": {},
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "target": "b",
+                  "id": "__lookupGetter__"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "is not iterable"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "error",
+            "step": "BACK",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "#__lookupSetter__"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "a": {},
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "target": "b",
+                  "id": "__lookupSetter__"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "is not iterable"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "error",
+            "step": "BACK",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "#toString"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "a": {},
+                "b": {},
+                "h": {
+                  "type": "history",
+                  "target": "b",
+                  "id": "toString"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "OUT",
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "status": "active",
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "on": {
+                "BACK": "#m.p.toString"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "a": {},
+                "b": {},
+                "toString": {
+                  "type": "history",
+                  "target": "b"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

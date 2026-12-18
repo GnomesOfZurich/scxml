@@ -1,0 +1,84 @@
+name: Fuzz
+
+# Runs every fuzz target under fuzz/ for a bounded time on its seed corpus
+# (fuzz/corpus/<target>/, with the example files of the repository added)
+# and fails on any crash; the crashing input is kept as an artifact and
+# becomes a named regression case in tests/never_panic.rs. hardening.yml
+# calls this workflow nightly and on the release branches; it can also be
+# started by hand.
+#
+# cargo-fuzz builds optimised (the release profile) and, without -O, adds
+# -Cdebug-assertions, which also turns overflow checks on. The flag and the
+# profile variables below say so explicitly, so an arithmetic overflow
+# panics as a crash whatever cargo-fuzz's default becomes.
+on:
+  workflow_call:
+    inputs:
+      seconds:
+        description: How long each target runs.
+        required: false
+        type: number
+        default: 60
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: How long each target runs.
+        required: false
+        type: number
+        default: 60
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fuzz:
+    name: Fuzz (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS: "true"
+      CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: "true"
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [xml_untrusted, xml_trusted, json_chart, xstate, simulator, archive, ir_json, iso_duration, wasm_bodies]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the nightly scripts/gates/nightly-toolchain names
+        run: rustup toolchain install "$(cat scripts/gates/nightly-toolchain)" --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: fuzz
+      - name: Install cargo-fuzz
+        run: cargo +"$(cat scripts/gates/nightly-toolchain)" install --locked cargo-fuzz@0.13.2
+      - name: Add the example files to the seed corpus
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -eu
+          mkdir -p "fuzz/corpus/${TARGET}"
+          case "$TARGET" in
+            xml_untrusted|xml_trusted) cp examples/*.scxml "fuzz/corpus/${TARGET}/" ;;
+            xstate) cp examples/*.xstate.json "fuzz/corpus/${TARGET}/" ;;
+            simulator) cp examples/*.scxml examples/*.xstate.json fuzz/corpus/json_chart/* "fuzz/corpus/${TARGET}/" ;;
+            wasm_bodies) cp examples/*.scxml examples/*.xstate.json "fuzz/corpus/${TARGET}/" ;;
+          esac
+      - name: Run the target
+        working-directory: fuzz
+        env:
+          TARGET: ${{ matrix.target }}
+          SECONDS_EACH: ${{ inputs.seconds || 60 }}
+        run: cargo +"$(cat ../scripts/gates/nightly-toolchain)" fuzz run --debug-assertions "$TARGET" "corpus/${TARGET}" -- -max_total_time="${SECONDS_EACH}" -rss_limit_mb=2048
+      - name: Keep the crashing input
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-crash-${{ matrix.target }}
+          path: fuzz/artifacts/
+          retention-days: 14

@@ -2,17 +2,19 @@ use compact_str::CompactString;
 use serde::{Deserialize, Serialize};
 
 use super::action::Action;
+use super::statechart::Extension;
 
 /// A transition between states, following W3C SCXML semantics.
 ///
 /// Transitions are triggered by events, optionally guarded by named predicates,
 /// and may execute named actions. Guards and actions are **string references**;
 /// the calling code provides implementations at evaluation time.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(
     feature = "rkyv",
     derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)
 )]
+#[serde(deny_unknown_fields)]
 pub struct Transition {
     /// Event that triggers this transition. `None` = eventless (always-enabled).
     pub event: Option<CompactString>,
@@ -23,7 +25,8 @@ pub struct Transition {
     pub guard: Option<CompactString>,
 
     /// Target state id(s). Multiple targets for parallel state entry.
-    /// Empty = self-transition (re-enter current state).
+    /// Empty for a targetless transition: it runs its actions and changes
+    /// no state. A self-transition names its own state as a target.
     #[serde(default)]
     pub targets: Vec<CompactString>,
 
@@ -42,6 +45,12 @@ pub struct Transition {
     /// Required approval quorum count (Gnomes extension: `gnomes:quorum="3"`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quorum: Option<u32>,
+
+    /// The attributes of the extension namespace on the `<transition>` that
+    /// the crate does not interpret, in document order (see
+    /// [`Extension`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extensions: Vec<Extension>,
 }
 
 /// Whether a transition exits the source state.
@@ -52,7 +61,12 @@ pub struct Transition {
 )]
 #[serde(rename_all = "snake_case")]
 pub enum TransitionType {
-    /// Default: source state is exited and re-entered.
+    /// Default. A transition with targets exits the source state. The
+    /// source is entered again when entering the targets enters it: as a
+    /// target, as an ancestor of one, by the default entry of a state
+    /// entered with them, as a region of a parallel state entered with them,
+    /// or through a history state among the targets (its record or its
+    /// default). A targetless transition exits and enters no state.
     #[default]
     External,
     /// Source state is NOT exited (only valid when target is a descendant).
@@ -70,6 +84,7 @@ impl Transition {
             actions: Vec::new(),
             delay: None,
             quorum: None,
+            extensions: Vec::new(),
         }
     }
 
@@ -83,6 +98,7 @@ impl Transition {
             actions: Vec::new(),
             delay: None,
             quorum: None,
+            extensions: Vec::new(),
         }
     }
 
@@ -133,6 +149,19 @@ impl Transition {
     /// Set quorum on a mutable reference (builder-friendly).
     pub fn set_quorum(&mut self, quorum: u32) -> &mut Self {
         self.quorum = Some(quorum);
+        self
+    }
+
+    /// Set the transition type to internal on a mutable reference
+    /// (builder-friendly).
+    pub fn set_internal(&mut self) -> &mut Self {
+        self.transition_type = TransitionType::Internal;
+        self
+    }
+
+    /// Add an action on a mutable reference (builder-friendly).
+    pub fn add_action(&mut self, action: Action) -> &mut Self {
+        self.actions.push(action);
         self
     }
 }

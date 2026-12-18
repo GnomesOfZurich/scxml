@@ -1,0 +1,115 @@
+{
+  "id": "history-under-parallel-defaults-to-parent",
+  "claim": "A history node under a parallel state with no target defaults to the parallel state itself, so a transition into it from a state inside, with nothing recorded and no reenter, takes the domain above the parallel state: the parallel state is exited and entered again.",
+  "verdict": "CONTRADICTED",
+  "observed": "H from a1 runs exP and not enP: the domain lies above P, so P is exited, as a default of P itself implies, but P is not entered again. The configuration becomes {m, r1, a1, r2, b1} without P (value {P:{r1:'a1',r2:'b1'}}); with entry and exit actions on every node the step runs exB1, exA1, exR1, exP, enR1, enA1, enB1, and a second H exits and re-enters the regions again without touching P. The part 'entered again' fails.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "entry": "enP",
+              "exit": "exP",
+              "states": {
+                "r1": {
+                  "initial": "a1",
+                  "states": {
+                    "a1": {
+                      "on": {
+                        "H": "#m.P.h"
+                      }
+                    },
+                    "a2": {}
+                  }
+                },
+                "r2": {
+                  "initial": "b1",
+                  "states": {
+                    "b1": {}
+                  }
+                },
+                "h": {
+                  "type": "history"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "H"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "exP",
+              "enP"
+            ],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.a1",
+              "m.P.r2",
+              "m.P.r2.b1"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enP"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.a1",
+              "m.P.r2",
+              "m.P.r2.b1"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": "a1",
+                "r2": "b1"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"a1\",\"r2\":\"b1\"}}"
+          },
+          {
+            "actions": [
+              "exP"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P.r1",
+              "m.P.r1.a1",
+              "m.P.r2",
+              "m.P.r2.b1"
+            ],
+            "status": "active",
+            "step": "H",
+            "value": {
+              "P": {
+                "r1": "a1",
+                "r2": "b1"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"a1\",\"r2\":\"b1\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

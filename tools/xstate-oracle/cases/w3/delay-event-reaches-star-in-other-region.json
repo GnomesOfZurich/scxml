@@ -1,0 +1,356 @@
+{
+  "id": "delay-event-reaches-star-in-other-region",
+  "claim": "XState gives the event of a delay in one region of a parallel state to every region, so a targetless '*' transition in another region takes it, also when that region holds a delay of its own before the star; a region holding a delay and a star as siblings, alone, never gives the star its delay event.",
+  "verdict": "CONFIRMED",
+  "observed": "With r1 holding s1 (after 1000 to s2) and s2 (targetless '*' with log) and r2 holding u1 (after 1000 to u2), advancing 1000 ms moves r1 to s2 and then u1's delay event is taken by s2's star: log runs once, value {r1: s2, r2: u2}. With a star-only r1, u1's delay event runs log once. With the delay and the star as siblings in r1 and no delay in r2, log never runs.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "s1",
+                  "states": {
+                    "s1": {
+                      "after": {
+                        "1000": "s2"
+                      }
+                    },
+                    "s2": {
+                      "on": {
+                        "*": {
+                          "actions": "log"
+                        }
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "u1",
+                  "states": {
+                    "u1": {
+                      "after": {
+                        "1000": "u2"
+                      }
+                    },
+                    "u2": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "log"
+            ],
+            "value": {
+              "p": {
+                "r1": "s2",
+                "r2": "u2"
+              }
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.s1",
+              "m.p.r2",
+              "m.p.r2.u1"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r1": "s1",
+                "r2": "u1"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"s1\",\"r2\":\"u1\"}}"
+          },
+          {
+            "actions": [
+              "log"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.s2",
+              "m.p.r2",
+              "m.p.r2.u2"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "p": {
+                "r1": "s2",
+                "r2": "u2"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"s2\",\"r2\":\"u2\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "s",
+                  "states": {
+                    "s": {
+                      "on": {
+                        "*": {
+                          "actions": "log"
+                        }
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "u1",
+                  "states": {
+                    "u1": {
+                      "after": {
+                        "1000": "u2"
+                      }
+                    },
+                    "u2": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "log"
+            ],
+            "value": {
+              "p": {
+                "r1": "s",
+                "r2": "u2"
+              }
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.s",
+              "m.p.r2",
+              "m.p.r2.u1"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r1": "s",
+                "r2": "u1"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"s\",\"r2\":\"u1\"}}"
+          },
+          {
+            "actions": [
+              "log"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.s",
+              "m.p.r2",
+              "m.p.r2.u2"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "p": {
+                "r1": "s",
+                "r2": "u2"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"s\",\"r2\":\"u2\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "s1",
+                  "states": {
+                    "s1": {
+                      "after": {
+                        "1000": "s2"
+                      }
+                    },
+                    "s2": {
+                      "on": {
+                        "*": {
+                          "actions": "log"
+                        }
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "u1",
+                  "states": {
+                    "u1": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          },
+          {
+            "advance": 5000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": []
+          },
+          "2": {
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.s1",
+              "m.p.r2",
+              "m.p.r2.u1"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r1": "s1",
+                "r2": "u1"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"s1\",\"r2\":\"u1\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.s2",
+              "m.p.r2",
+              "m.p.r2.u1"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "p": {
+                "r1": "s2",
+                "r2": "u1"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"s2\",\"r2\":\"u1\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.r1",
+              "m.p.r1.s2",
+              "m.p.r2",
+              "m.p.r2.u1"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 5000
+            },
+            "value": {
+              "p": {
+                "r1": "s2",
+                "r2": "u1"
+              }
+            },
+            "valueText": "{\"p\":{\"r1\":\"s2\",\"r2\":\"u1\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,735 @@
+{
+  "format": "scxml-ir",
+  "layout": 1,
+  "fingerprint_version": 1,
+  "fingerprint": "8acc7085cceb8a4baa1f2a0bd20ec1eeda6d3c12274656afe8e14efdab1cc8c9",
+  "chart": {
+    "name": "payment-release-screening",
+    "binding": "early",
+    "datamodel_language": null,
+    "initial": [
+      0
+    ],
+    "initial_entry": {
+      "domain": {
+        "kind": "root"
+      },
+      "entry": [
+        0,
+        1,
+        2,
+        6,
+        7
+      ],
+      "history": []
+    },
+    "states": [
+      {
+        "id": "screening",
+        "kind": "parallel",
+        "parent": null,
+        "children": [
+          1,
+          6
+        ],
+        "depth": 0,
+        "initial": [],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 0
+          },
+          "entry": [
+            1,
+            2,
+            6,
+            7
+          ],
+          "history": []
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          0,
+          1,
+          2
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "sanctions_screening",
+        "kind": "compound",
+        "parent": 0,
+        "children": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "depth": 1,
+        "initial": [
+          2
+        ],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 1
+          },
+          "entry": [
+            2
+          ],
+          "history": []
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "sanctions_pending",
+        "kind": "atomic",
+        "parent": 1,
+        "children": [],
+        "depth": 2,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          3,
+          4
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "sanctions_escalated",
+        "kind": "atomic",
+        "parent": 1,
+        "children": [],
+        "depth": 2,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          5,
+          6
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "sanctions_passed",
+        "kind": "final",
+        "parent": 1,
+        "children": [],
+        "depth": 2,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "sanctions_blocked",
+        "kind": "final",
+        "parent": 1,
+        "children": [],
+        "depth": 2,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "fraud_screening",
+        "kind": "compound",
+        "parent": 0,
+        "children": [
+          7,
+          8,
+          9,
+          10
+        ],
+        "depth": 1,
+        "initial": [
+          7
+        ],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 6
+          },
+          "entry": [
+            7
+          ],
+          "history": []
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "fraud_pending",
+        "kind": "atomic",
+        "parent": 6,
+        "children": [],
+        "depth": 2,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          7,
+          8
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "fraud_manual_review",
+        "kind": "atomic",
+        "parent": 6,
+        "children": [],
+        "depth": 2,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          9,
+          10
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "fraud_passed",
+        "kind": "final",
+        "parent": 6,
+        "children": [],
+        "depth": 2,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "fraud_blocked",
+        "kind": "final",
+        "parent": 6,
+        "children": [],
+        "depth": 2,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "ready_to_release",
+        "kind": "atomic",
+        "parent": null,
+        "children": [],
+        "depth": 0,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          11
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "released",
+        "kind": "final",
+        "parent": null,
+        "children": [],
+        "depth": 0,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "blocked",
+        "kind": "final",
+        "parent": null,
+        "children": [],
+        "depth": 0,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "source": 0,
+        "descriptors": [
+          {
+            "prefix": "checks_complete"
+          }
+        ],
+        "guard_id": 0,
+        "targets": [
+          11
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            11
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 0,
+        "descriptors": [
+          {
+            "prefix": "check_failed"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          13
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            13
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 0,
+        "descriptors": [
+          {
+            "prefix": "timeout"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          13
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": {
+          "years": 0,
+          "months": 0,
+          "weeks": 0,
+          "days": 0,
+          "hours": 0,
+          "minutes": 30,
+          "seconds": 0,
+          "nanos": 0
+        },
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            13
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 2,
+        "descriptors": [
+          {
+            "prefix": "sanctions_clear"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          4
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 1
+          },
+          "entry": [
+            4
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 2,
+        "descriptors": [
+          {
+            "prefix": "sanctions_hit"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          3
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 1
+          },
+          "entry": [
+            3
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 3,
+        "descriptors": [
+          {
+            "prefix": "false_positive"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          4
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 1
+          },
+          "entry": [
+            4
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 3,
+        "descriptors": [
+          {
+            "prefix": "confirm_match"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          5
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 1
+          },
+          "entry": [
+            5
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 7,
+        "descriptors": [
+          {
+            "prefix": "risk_low"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          9
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 6
+          },
+          "entry": [
+            9
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 7,
+        "descriptors": [
+          {
+            "prefix": "risk_high"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          8
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 6
+          },
+          "entry": [
+            8
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 8,
+        "descriptors": [
+          {
+            "prefix": "analyst_clear"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          9
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 6
+          },
+          "entry": [
+            9
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 8,
+        "descriptors": [
+          {
+            "prefix": "analyst_block"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          10
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 6
+          },
+          "entry": [
+            10
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 11,
+        "descriptors": [
+          {
+            "prefix": "release"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          12
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            12
+          ],
+          "history": []
+        }
+      }
+    ],
+    "events": [
+      "analyst_block",
+      "analyst_clear",
+      "check_failed",
+      "checks_complete",
+      "confirm_match",
+      "false_positive",
+      "release",
+      "risk_high",
+      "risk_low",
+      "sanctions_clear",
+      "sanctions_hit",
+      "timeout"
+    ],
+    "internal_events": [
+      "done.state.fraud_screening",
+      "done.state.sanctions_screening",
+      "done.state.screening"
+    ],
+    "guards": [
+      "ops.all_clear"
+    ],
+    "actions": [],
+    "invokes": [],
+    "datamodel": {
+      "items": []
+    },
+    "script_id": null
+  }
+}

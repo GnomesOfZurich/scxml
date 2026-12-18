@@ -1,0 +1,1755 @@
+{
+  "format": "scxml-ir",
+  "layout": 1,
+  "fingerprint_version": 1,
+  "fingerprint": "3261ac17c5339f9a6cab1d31ddafc4adeb4d8b40c677d7397922152f556af448",
+  "chart": {
+    "name": "every form",
+    "binding": "late",
+    "datamodel_language": "ecmascript",
+    "initial": [
+      0
+    ],
+    "initial_entry": {
+      "domain": {
+        "kind": "root"
+      },
+      "entry": [
+        0,
+        1
+      ],
+      "history": []
+    },
+    "states": [
+      {
+        "id": "p",
+        "kind": "compound",
+        "parent": null,
+        "children": [
+          1,
+          2
+        ],
+        "depth": 0,
+        "initial": [
+          1
+        ],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 0
+          },
+          "entry": [
+            1
+          ],
+          "history": []
+        },
+        "initial_action_ids": [
+          0
+        ],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          0
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "s",
+        "kind": "atomic",
+        "parent": 0,
+        "children": [],
+        "depth": 1,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18
+        ],
+        "on_exit_ids": [
+          19
+        ],
+        "transitions": [
+          1,
+          2,
+          3
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": [
+            {
+              "id": "a",
+              "value": null
+            },
+            {
+              "id": "b",
+              "value": {
+                "expr": "1"
+              }
+            },
+            {
+              "id": "c",
+              "value": {
+                "src": "c.json"
+              }
+            },
+            {
+              "id": "d",
+              "value": {
+                "content": "[]"
+              }
+            }
+          ]
+        },
+        "invoke_ids": [
+          0,
+          1,
+          2
+        ],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "h",
+        "kind": {
+          "history": "deep"
+        },
+        "parent": 0,
+        "children": [],
+        "depth": 1,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": {
+          "targets": {
+            "kind": "written",
+            "targets": [
+              1
+            ],
+            "action_ids": [
+              21
+            ]
+          },
+          "entry": {
+            "kind": "parents_default"
+          }
+        },
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "q",
+        "kind": "parallel",
+        "parent": null,
+        "children": [
+          4,
+          5
+        ],
+        "depth": 0,
+        "initial": [],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 3
+          },
+          "entry": [
+            4,
+            5
+          ],
+          "history": []
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "queued",
+        "kind": "atomic",
+        "parent": 3,
+        "children": [],
+        "depth": 1,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          4
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "quiet",
+        "kind": "atomic",
+        "parent": 3,
+        "children": [],
+        "depth": 1,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "m",
+        "kind": "compound",
+        "parent": null,
+        "children": [
+          7,
+          8,
+          11,
+          12
+        ],
+        "depth": 0,
+        "initial": [
+          9
+        ],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 6
+          },
+          "entry": [
+            8,
+            9
+          ],
+          "history": []
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "m1",
+        "kind": "atomic",
+        "parent": 6,
+        "children": [],
+        "depth": 1,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          5
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "m2",
+        "kind": "compound",
+        "parent": 6,
+        "children": [
+          9,
+          10
+        ],
+        "depth": 1,
+        "initial": [
+          9
+        ],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 8
+          },
+          "entry": [
+            9
+          ],
+          "history": []
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "m2a",
+        "kind": "atomic",
+        "parent": 8,
+        "children": [],
+        "depth": 2,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "m2b",
+        "kind": "atomic",
+        "parent": 8,
+        "children": [],
+        "depth": 2,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "hs",
+        "kind": {
+          "history": "shallow"
+        },
+        "parent": 6,
+        "children": [],
+        "depth": 1,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": {
+          "targets": {
+            "kind": "parents_default"
+          },
+          "entry": {
+            "kind": "parents_default"
+          }
+        },
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "mf",
+        "kind": "final",
+        "parent": 6,
+        "children": [],
+        "depth": 1,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "k",
+        "kind": "compound",
+        "parent": null,
+        "children": [
+          14
+        ],
+        "depth": 0,
+        "initial": [
+          16,
+          19
+        ],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 13
+          },
+          "entry": [
+            14,
+            15,
+            16,
+            18,
+            19
+          ],
+          "history": []
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "kp",
+        "kind": "parallel",
+        "parent": 13,
+        "children": [
+          15,
+          18,
+          20
+        ],
+        "depth": 1,
+        "initial": [],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 14
+          },
+          "entry": [
+            15,
+            16,
+            18,
+            19
+          ],
+          "history": []
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "k1",
+        "kind": "compound",
+        "parent": 14,
+        "children": [
+          16,
+          17
+        ],
+        "depth": 2,
+        "initial": [
+          16
+        ],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 15
+          },
+          "entry": [
+            16
+          ],
+          "history": []
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "k1a",
+        "kind": "atomic",
+        "parent": 15,
+        "children": [],
+        "depth": 3,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          6
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "k1b",
+        "kind": "atomic",
+        "parent": 15,
+        "children": [],
+        "depth": 3,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "k2",
+        "kind": "compound",
+        "parent": 14,
+        "children": [
+          19
+        ],
+        "depth": 2,
+        "initial": [
+          19
+        ],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 18
+          },
+          "entry": [
+            19
+          ],
+          "history": []
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "k2a",
+        "kind": "atomic",
+        "parent": 18,
+        "children": [],
+        "depth": 3,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "hk",
+        "kind": {
+          "history": "deep"
+        },
+        "parent": 14,
+        "children": [],
+        "depth": 2,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": {
+          "targets": {
+            "kind": "written",
+            "targets": [
+              17
+            ],
+            "action_ids": []
+          },
+          "entry": {
+            "kind": "stored",
+            "set": {
+              "domain": {
+                "kind": "state",
+                "state": 14
+              },
+              "entry": [
+                15,
+                17
+              ],
+              "history": []
+            }
+          }
+        },
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "f",
+        "kind": "final",
+        "parent": null,
+        "children": [],
+        "depth": 0,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": [
+            {
+              "name": "r",
+              "value": {
+                "expr": "1"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "g",
+        "kind": "final",
+        "parent": null,
+        "children": [],
+        "depth": 0,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "content": {
+            "expr": "doc"
+          }
+        }
+      },
+      {
+        "id": "w",
+        "kind": "compound",
+        "parent": null,
+        "children": [
+          24,
+          25
+        ],
+        "depth": 0,
+        "initial": [
+          24
+        ],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 23
+          },
+          "entry": [
+            24
+          ],
+          "history": [
+            {
+              "state": 24,
+              "kind": "shallow"
+            }
+          ]
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "hw",
+        "kind": {
+          "history": "shallow"
+        },
+        "parent": 23,
+        "children": [],
+        "depth": 1,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": {
+          "targets": {
+            "kind": "parents_default"
+          },
+          "entry": {
+            "kind": "substituted_child"
+          }
+        },
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "w1",
+        "kind": "compound",
+        "parent": 23,
+        "children": [
+          26
+        ],
+        "depth": 1,
+        "initial": [
+          26
+        ],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 25
+          },
+          "entry": [
+            26
+          ],
+          "history": []
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "w1a",
+        "kind": "atomic",
+        "parent": 25,
+        "children": [],
+        "depth": 2,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "u",
+        "kind": "compound",
+        "parent": null,
+        "children": [
+          28,
+          29
+        ],
+        "depth": 0,
+        "initial": [
+          28
+        ],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 27
+          },
+          "entry": [
+            28
+          ],
+          "history": [
+            {
+              "state": 28,
+              "kind": "shallow"
+            }
+          ]
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "hu",
+        "kind": {
+          "history": "shallow"
+        },
+        "parent": 27,
+        "children": [],
+        "depth": 1,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": {
+          "targets": {
+            "kind": "parents_default"
+          },
+          "entry": {
+            "kind": "substituted_child"
+          }
+        },
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "v",
+        "kind": "compound",
+        "parent": 27,
+        "children": [
+          30
+        ],
+        "depth": 1,
+        "initial": [
+          31
+        ],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 29
+          },
+          "entry": [
+            30,
+            31
+          ],
+          "history": [
+            {
+              "state": 31,
+              "kind": "deep"
+            }
+          ]
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "vq",
+        "kind": "parallel",
+        "parent": 29,
+        "children": [
+          31,
+          32,
+          33
+        ],
+        "depth": 2,
+        "initial": [],
+        "default_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 30
+          },
+          "entry": [
+            32,
+            33
+          ],
+          "history": []
+        },
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "hv",
+        "kind": {
+          "history": "deep"
+        },
+        "parent": 30,
+        "children": [],
+        "depth": 3,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": {
+          "targets": {
+            "kind": "parents_default"
+          },
+          "entry": {
+            "kind": "parents_default"
+          }
+        },
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "vr1",
+        "kind": "atomic",
+        "parent": 30,
+        "children": [],
+        "depth": 3,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          7
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "vr2",
+        "kind": "atomic",
+        "parent": 30,
+        "children": [],
+        "depth": 3,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "source": 0,
+        "descriptors": [
+          {
+            "prefix": "inner"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          1
+        ],
+        "transition_type": "internal",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 0
+          },
+          "entry": [
+            1
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 1,
+        "descriptors": [
+          {
+            "prefix": "back"
+          },
+          {
+            "prefix": "go"
+          }
+        ],
+        "guard_id": 3,
+        "targets": [
+          21
+        ],
+        "transition_type": "internal",
+        "action_ids": [],
+        "delay": {
+          "years": 0,
+          "months": 0,
+          "weeks": 0,
+          "days": 0,
+          "hours": 0,
+          "minutes": 0,
+          "seconds": 0,
+          "nanos": 250000000
+        },
+        "quorum": 3,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            21
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 1,
+        "descriptors": [
+          {
+            "prefix": "restore"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          2
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "through_history",
+            "state": {
+              "upper": 0
+            }
+          },
+          "entry": [
+            2
+          ],
+          "history": [
+            {
+              "state": 2,
+              "kind": "deep"
+            }
+          ]
+        }
+      },
+      {
+        "source": 1,
+        "descriptors": [
+          {
+            "prefix": "error"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          22
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            22
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 4,
+        "descriptors": [
+          "any"
+        ],
+        "guard_id": null,
+        "targets": [
+          5
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            3,
+            4,
+            5
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 7,
+        "descriptors": [],
+        "guard_id": 4,
+        "targets": [
+          10
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 6
+          },
+          "entry": [
+            8,
+            10
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 16,
+        "descriptors": [
+          {
+            "prefix": "fork"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          17,
+          19
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 13
+          },
+          "entry": [
+            14,
+            15,
+            17,
+            18,
+            19
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 32,
+        "descriptors": [
+          {
+            "prefix": "again"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          29
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "state",
+            "state": 27
+          },
+          "entry": [
+            29,
+            30,
+            31
+          ],
+          "history": [
+            {
+              "state": 31,
+              "kind": "deep"
+            }
+          ]
+        }
+      }
+    ],
+    "events": [
+      "again",
+      "back",
+      "error",
+      "fork",
+      "go",
+      "inner",
+      "restore"
+    ],
+    "internal_events": [
+      "done",
+      "done.state.m",
+      "e",
+      "out",
+      "ping",
+      "restored",
+      "start"
+    ],
+    "guards": [
+      "a",
+      "b",
+      "c",
+      "ok",
+      "ready"
+    ],
+    "actions": [
+      {
+        "kind": {
+          "type": "raise",
+          "event": "start"
+        }
+      },
+      {
+        "kind": {
+          "type": "raise",
+          "event": "e"
+        }
+      },
+      {
+        "kind": {
+          "type": "send",
+          "message": {
+            "event": {
+              "event": {
+                "value": "ping"
+              },
+              "namelist": [],
+              "params": []
+            }
+          },
+          "target": {
+            "value": "#_internal"
+          },
+          "send_type": null,
+          "id": null,
+          "delay": null
+        }
+      },
+      {
+        "kind": {
+          "type": "send",
+          "message": {
+            "event": {
+              "event": {
+                "value": "e"
+              },
+              "namelist": [],
+              "params": []
+            }
+          },
+          "target": {
+            "value": "#_parent"
+          },
+          "send_type": null,
+          "id": null,
+          "delay": null
+        }
+      },
+      {
+        "kind": {
+          "type": "send",
+          "message": {
+            "event": {
+              "event": {
+                "expr": "name"
+              },
+              "namelist": [
+                "n"
+              ],
+              "params": [
+                {
+                  "name": "p",
+                  "value": {
+                    "location": "l"
+                  }
+                }
+              ]
+            }
+          },
+          "target": {
+            "expr": "t"
+          },
+          "send_type": {
+            "value": "scxml"
+          },
+          "id": {
+            "expr": "ids.x"
+          },
+          "delay": {
+            "value": "PT1S"
+          }
+        }
+      },
+      {
+        "kind": {
+          "type": "send",
+          "message": {
+            "event": {
+              "event": {
+                "value": "later"
+              },
+              "namelist": [
+                "n"
+              ],
+              "params": [
+                {
+                  "name": "p",
+                  "value": {
+                    "location": "l"
+                  }
+                }
+              ]
+            }
+          },
+          "target": {
+            "expr": "t"
+          },
+          "send_type": {
+            "value": "scxml"
+          },
+          "id": {
+            "expr": "ids.x"
+          },
+          "delay": null
+        }
+      },
+      {
+        "kind": {
+          "type": "send",
+          "message": {
+            "content": {
+              "inline": "<x/>"
+            }
+          },
+          "target": null,
+          "send_type": null,
+          "id": null,
+          "delay": null
+        }
+      },
+      {
+        "kind": {
+          "type": "send",
+          "message": {
+            "content": {
+              "expr": "doc"
+            }
+          },
+          "target": null,
+          "send_type": null,
+          "id": null,
+          "delay": null
+        }
+      },
+      {
+        "kind": {
+          "type": "assign",
+          "location": "x",
+          "value": {
+            "expr": "1"
+          }
+        }
+      },
+      {
+        "kind": {
+          "type": "assign",
+          "location": "y",
+          "value": {
+            "inline": "<y a=\"1\"/>"
+          }
+        }
+      },
+      {
+        "kind": {
+          "type": "log",
+          "label": "a:b{[\"\\",
+          "expr": "]}"
+        }
+      },
+      {
+        "kind": {
+          "type": "log",
+          "label": null,
+          "expr": null
+        }
+      },
+      {
+        "kind": {
+          "type": "cancel",
+          "sendid": {
+            "value": "id"
+          }
+        }
+      },
+      {
+        "kind": {
+          "type": "cancel",
+          "sendid": {
+            "expr": "ids.x"
+          }
+        }
+      },
+      {
+        "kind": {
+          "type": "if",
+          "cond": "a",
+          "actions": [
+            {
+              "kind": {
+                "type": "raise",
+                "event": "inside"
+              }
+            },
+            {
+              "kind": {
+                "type": "send",
+                "message": {
+                  "event": {
+                    "event": {
+                      "value": "inside.sent"
+                    },
+                    "namelist": [],
+                    "params": []
+                  }
+                },
+                "target": {
+                  "value": "#_internal"
+                },
+                "send_type": null,
+                "id": null,
+                "delay": null
+              }
+            }
+          ],
+          "else_ifs": [
+            {
+              "cond": "b",
+              "actions": [
+                {
+                  "kind": {
+                    "type": "raise",
+                    "event": "y"
+                  }
+                },
+                {
+                  "kind": {
+                    "type": "raise",
+                    "event": "z"
+                  }
+                }
+              ]
+            },
+            {
+              "cond": "c",
+              "actions": []
+            }
+          ],
+          "else_actions": []
+        }
+      },
+      {
+        "kind": {
+          "type": "foreach",
+          "array": "xs",
+          "item": "x",
+          "index": "i",
+          "actions": [
+            {
+              "kind": {
+                "type": "raise",
+                "event": "inner"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": {
+          "type": "foreach",
+          "array": "ys",
+          "item": "y",
+          "index": null,
+          "actions": []
+        }
+      },
+      {
+        "kind": {
+          "type": "script",
+          "content": "s()"
+        }
+      },
+      {
+        "kind": {
+          "type": "custom",
+          "name": "c",
+          "params": [
+            [
+              "k",
+              "v"
+            ]
+          ]
+        }
+      },
+      {
+        "kind": {
+          "type": "raise",
+          "event": "out"
+        }
+      },
+      {
+        "kind": {
+          "type": "raise",
+          "event": "done"
+        }
+      },
+      {
+        "kind": {
+          "type": "raise",
+          "event": "restored"
+        }
+      },
+      {
+        "kind": {
+          "type": "script",
+          "content": "init()"
+        }
+      }
+    ],
+    "invokes": [
+      {
+        "id": {
+          "expr": "ids.child"
+        },
+        "invoke_type": {
+          "value": "scxml"
+        },
+        "source": {
+          "src": {
+            "value": "child.scxml"
+          }
+        },
+        "autoforward": true,
+        "data": {
+          "params": [
+            {
+              "name": "a",
+              "value": {
+                "expr": "1 + 1"
+              }
+            },
+            {
+              "name": "b",
+              "value": {
+                "location": "data.b"
+              }
+            }
+          ]
+        },
+        "finalize_ids": [
+          20
+        ]
+      },
+      {
+        "id": {
+          "value": "second"
+        },
+        "invoke_type": {
+          "expr": "kind"
+        },
+        "source": {
+          "content": {
+            "inline": "<scxml/>"
+          }
+        },
+        "autoforward": false,
+        "data": {
+          "namelist": [
+            "x",
+            "y"
+          ]
+        },
+        "finalize_ids": []
+      },
+      {
+        "id": null,
+        "invoke_type": null,
+        "source": {
+          "content": {
+            "expr": "doc"
+          }
+        },
+        "autoforward": false,
+        "data": {
+          "params": []
+        },
+        "finalize_ids": []
+      }
+    ],
+    "datamodel": {
+      "items": [
+        {
+          "id": "top",
+          "value": {
+            "expr": "0"
+          }
+        }
+      ]
+    },
+    "script_id": 22
+  }
+}

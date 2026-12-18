@@ -1,0 +1,101 @@
+{
+  "id": "state-id-with-leading-hash",
+  "claim": "A state whose explicit id starts with '#' cannot be named by that id as written: the target '#x' for id '#x' throws at createMachine, while '##x' would be needed.",
+  "verdict": "CONFIRMED",
+  "observed": "Target '#x' for a node with id '#x' throws at createMachine: \"Child state node '#x' does not exist on machine 'm'\"; target '##x' enters it.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "go": "#x"
+              }
+            },
+            "t": {
+              "id": "#x",
+              "entry": "en:t"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "Child state node '#x' does not exist on machine 'm'"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#x' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "go": "##x"
+              }
+            },
+            "t": {
+              "id": "#x",
+              "entry": "en:t"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "en:t"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "en:t"
+            ],
+            "guards": [],
+            "nodes": [
+              "#x",
+              "m"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": "t",
+            "valueText": "\"t\""
+          }
+        ]
+      }
+    }
+  ]
+}

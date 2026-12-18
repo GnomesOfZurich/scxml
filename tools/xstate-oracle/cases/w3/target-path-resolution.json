@@ -1,0 +1,418 @@
+{
+  "id": "target-path-resolution",
+  "claim": "XState resolves a target path by splitting on unescaped dots, and a segment starting with '#' is looked up as an id after a second split, so 'w.#k\\.x' names child x of the node with id k; a backslash escapes the next character (a trailing backslash appends 'undefined'); '##k' names the id '#k'; an empty segment ends the path; an explicit empty id falls back to the default id.",
+  "verdict": "CONFIRMED",
+  "observed": "'w.#k\\.x' enters child x of id k (not the node with id 'k.x'); '#k\\.x' enters the node with id 'k.x'; '#k\\' enters the node with id 'kundefined'; '##k' enters id '#k'; 'w..x' enters w and its initial v, not x; a node with id '' is reached as '#m.t'.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "go": "w.#k\\.x"
+              }
+            },
+            "w": {},
+            "k1": {
+              "id": "k",
+              "initial": "x",
+              "states": {
+                "x": {
+                  "entry": "en:k.x-child"
+                }
+              }
+            },
+            "k2": {
+              "id": "k.x",
+              "entry": "en:id-k.x"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "en:k.x-child"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "en:k.x-child"
+            ],
+            "guards": [],
+            "nodes": [
+              "k",
+              "m",
+              "m.k1.x"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "k1": "x"
+            },
+            "valueText": "{\"k1\":\"x\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "go": "#k\\.x"
+              }
+            },
+            "k1": {
+              "id": "k",
+              "initial": "x",
+              "states": {
+                "x": {
+                  "entry": "en:k.x-child"
+                }
+              }
+            },
+            "k2": {
+              "id": "k.x",
+              "entry": "en:id-k.x"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "en:id-k.x"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "en:id-k.x"
+            ],
+            "guards": [],
+            "nodes": [
+              "k.x",
+              "m"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": "k2",
+            "valueText": "\"k2\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "go": "#k\\"
+              }
+            },
+            "k1": {
+              "id": "kundefined",
+              "entry": "en:kundefined"
+            },
+            "k2": {
+              "id": "k",
+              "entry": "en:k"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "en:kundefined"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "en:kundefined"
+            ],
+            "guards": [],
+            "nodes": [
+              "kundefined",
+              "m"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": "k1",
+            "valueText": "\"k1\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "go": "##k"
+              }
+            },
+            "k1": {
+              "id": "#k",
+              "entry": "en:hashk"
+            },
+            "k2": {
+              "id": "k",
+              "entry": "en:k"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "en:hashk"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "en:hashk"
+            ],
+            "guards": [],
+            "nodes": [
+              "#k",
+              "m"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": "k1",
+            "valueText": "\"k1\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "go": "w..x"
+              }
+            },
+            "w": {
+              "initial": "v",
+              "entry": "en:w",
+              "states": {
+                "v": {
+                  "entry": "en:v"
+                },
+                "x": {
+                  "entry": "en:x"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "en:w",
+              "en:v"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "en:w",
+              "en:v"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.w",
+              "m.w.v"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "w": "v"
+            },
+            "valueText": "{\"w\":\"v\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "go": "#m.t"
+              }
+            },
+            "t": {
+              "id": "",
+              "entry": "en:t"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "en:t"
+            ],
+            "value": "t"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "en:t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.t"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": "t",
+            "valueText": "\"t\""
+          }
+        ]
+      }
+    }
+  ]
+}

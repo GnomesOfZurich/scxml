@@ -1,0 +1,19 @@
+name = "scxml-core"
+version = "0.1.0"
+defaultTargets = ["ScxmlCore", "scxml-oracle"]
+
+# The model and its proofs. ScxmlCore.AxiomAudit is a second root, which
+# nothing imports, so that `lake build` runs the axiom audit after the rest.
+[[lean_lib]]
+name = "ScxmlCore"
+roots = ["ScxmlCore", "ScxmlCore.AxiomAudit"]
+
+# The reader of the IR's JSON envelope and of event scripts.
+[[lean_lib]]
+name = "ScxmlOracle"
+roots = ["ScxmlOracle.Read"]
+
+# The model as a command-line oracle: see ScxmlOracle/Main.lean.
+[[lean_exe]]
+name = "scxml-oracle"
+root = "ScxmlOracle.Main"

@@ -1,0 +1,143 @@
+{
+  "id": "prototype-property-names-as-state-keys-and-event",
+  "claim": "As keys of states, constructor, toString, hasOwnProperty, prototype and valueOf are ordinary states in XState, and a key __proto__.* is matched by the event __proto__.",
+  "verdict": "CONFIRMED",
+  "observed": "GO walks constructor, toString, hasOwnProperty, prototype; the event __proto__ takes the key __proto__.* to valueOf.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "constructor",
+          "states": {
+            "constructor": {
+              "on": {
+                "GO": "toString"
+              }
+            },
+            "toString": {
+              "on": {
+                "GO": "hasOwnProperty"
+              }
+            },
+            "hasOwnProperty": {
+              "on": {
+                "GO": "prototype"
+              }
+            },
+            "prototype": {
+              "on": {
+                "__proto__.*": "valueOf"
+              }
+            },
+            "valueOf": {}
+          }
+        },
+        "events": [
+          "GO",
+          "GO",
+          "GO",
+          "__proto__"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "nodes": [
+              "m",
+              "m.constructor"
+            ]
+          },
+          "1": {
+            "nodes": [
+              "m",
+              "m.toString"
+            ]
+          },
+          "2": {
+            "nodes": [
+              "m",
+              "m.hasOwnProperty"
+            ]
+          },
+          "3": {
+            "nodes": [
+              "m",
+              "m.prototype"
+            ]
+          },
+          "4": {
+            "nodes": [
+              "m",
+              "m.valueOf"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.constructor"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "constructor",
+            "valueText": "\"constructor\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.toString"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "toString",
+            "valueText": "\"toString\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.hasOwnProperty"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "hasOwnProperty",
+            "valueText": "\"hasOwnProperty\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.prototype"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "prototype",
+            "valueText": "\"prototype\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.valueOf"
+            ],
+            "status": "active",
+            "step": "__proto__",
+            "value": "valueOf",
+            "valueText": "\"valueOf\""
+          }
+        ]
+      }
+    }
+  ]
+}

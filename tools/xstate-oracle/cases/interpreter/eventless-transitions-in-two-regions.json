@@ -1,0 +1,85 @@
+{
+  "id": "eventless-transitions-in-two-regions",
+  "claim": "XState scans the active atomic states for eventless transitions in the order they were entered: after region r1 has moved from a to b, the transition of d in region r2 is found before the one of b, leaves the parallel state and hides it, so c is never entered and its entry action never runs.",
+  "verdict": "CONFIRMED",
+  "observed": "The machine ends in out at the start with no action run: seen, the entry action of c, is missing.",
+  "for_the_interpreter": {
+    "chart": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<scxml xmlns=\"http://www.w3.org/2005/07/scxml\" xmlns:gnomes=\"http://gnomes.dev/scxml\" version=\"1.0\" initial=\"p\" name=\"m\">\n  <parallel id=\"p\">\n    <state id=\"r1\" initial=\"a\">\n      <state id=\"a\">\n        <transition target=\"b\"/>\n      </state>\n      <state id=\"b\">\n        <transition target=\"c\"/>\n      </state>\n      <state id=\"c\">\n        <onentry>\n          <gnomes:action name=\"seen\"/>\n        </onentry>\n        <transition event=\"reset\" target=\"a\"/>\n      </state>\n    </state>\n    <state id=\"r2\" initial=\"d\">\n      <state id=\"d\">\n        <transition target=\"out\"/>\n      </state>\n    </state>\n  </parallel>\n  <final id=\"out\"/>\n</scxml>\n",
+    "chart_is": "the chart the strict importer reads from the machine",
+    "question": "Does the chart, run by SCXML's selection in document order, enter c and run seen before it leaves for out? The machine and its export run alike in XState, so only a run of the chart can tell."
+  },
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "always": "b"
+                    },
+                    "b": {
+                      "always": "c"
+                    },
+                    "c": {
+                      "entry": "seen",
+                      "on": {
+                        "reset": "a"
+                      }
+                    }
+                  }
+                },
+                "r2": {
+                  "initial": "d",
+                  "states": {
+                    "d": {
+                      "always": "#m.out"
+                    }
+                  }
+                }
+              }
+            },
+            "out": {
+              "type": "final"
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "done",
+            "nodes": [
+              "m",
+              "m.out"
+            ],
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.out"
+            ],
+            "status": "done",
+            "step": "start",
+            "value": "out",
+            "valueText": "\"out\""
+          }
+        ]
+      }
+    }
+  ]
+}

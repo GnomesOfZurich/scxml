@@ -1,0 +1,173 @@
+{
+  "id": "on-done-replaces-own-completion-key",
+  "claim": "XState files onDone under the node's own completion key and replaces an on key of that name: the onDone transition runs and the on key's does not; an onDone that is an empty array replaces the key with nothing.",
+  "verdict": "CONFIRMED",
+  "observed": "onDone runs (action onDone, target q) and the on key's onKey does not; with onDone [] the completion takes nothing and the machine rests in p.f.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "onDone": {
+                "target": "q",
+                "actions": "onDone"
+              },
+              "on": {
+                "xstate.done.state.m.p": {
+                  "target": "r",
+                  "actions": "onKey"
+                }
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "GO": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            },
+            "q": {},
+            "r": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "onDone"
+            ],
+            "nodes": [
+              "m",
+              "m.q"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [
+              "onDone"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "onDone": [],
+              "on": {
+                "xstate.done.state.m.p": {
+                  "target": "r",
+                  "actions": "onKey"
+                }
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "GO": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            },
+            "q": {},
+            "r": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.f"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.f"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "f"
+            },
+            "valueText": "{\"p\":\"f\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

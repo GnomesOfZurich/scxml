@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GnomesOfZurich/scxml/schema/state-graph.layout-1.schema.json",
+  "title": "scxml StateGraph, layout 1",
+  "description": "The JSON form of scxml::export::graph::StateGraph, layout 1, as serde writes it: a resolved chart as one node per state, in document order with every parent before its children, and one edge per transition, in the order of the resolved chart's table. Node i is the state at position i of the resolved chart and edge j the transition at position j. States are named by id. Every property listed is always present, optional values are null when absent, and no other property is allowed at any level. The form evolves by one rule: each layout has one closed schema, and the schema of a released layout is never edited. A field added, removed or retyped makes a new layout, with a schema file of its own. The definitions of state_kind, history_kind, event_descriptor, duration and index are those of the resolved chart's schema.",
+  "$ref": "#/$defs/graph",
+  "$defs": {
+    "graph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["initial", "nodes", "edges"],
+      "properties": {
+        "initial": { "type": "array", "items": { "type": "string" } },
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } }
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "parent",
+        "depth",
+        "initial",
+        "history_default",
+        "default_for_history"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "$ref": "#/$defs/state_kind" },
+        "parent": { "type": ["string", "null"] },
+        "depth": { "$ref": "#/$defs/index" },
+        "initial": { "type": "array", "items": { "type": "string" } },
+        "history_default": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/history_default" }] },
+        "default_for_history": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "history_default": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "targets"],
+          "properties": {
+            "kind": { "const": "written" },
+            "targets": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": { "kind": { "const": "parents_default" } }
+        }
+      ]
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "targets",
+        "descriptors",
+        "guard",
+        "delay",
+        "quorum",
+        "transition_type"
+      ],
+      "properties": {
+        "source": { "type": "string" },
+        "targets": { "type": "array", "items": { "type": "string" } },
+        "descriptors": { "type": "array", "items": { "$ref": "#/$defs/event_descriptor" } },
+        "guard": { "type": ["string", "null"] },
+        "delay": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/duration" }] },
+        "quorum": { "type": ["integer", "null"], "minimum": 0, "maximum": 4294967295 },
+        "transition_type": { "enum": ["external", "internal"] }
+      }
+    },
+    "state_kind": {
+      "oneOf": [
+        { "enum": ["atomic", "compound", "parallel", "final"] },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["history"],
+          "properties": { "history": { "$ref": "#/$defs/history_kind" } }
+        }
+      ]
+    },
+    "history_kind": { "enum": ["shallow", "deep"] },
+    "event_descriptor": {
+      "oneOf": [
+        { "const": "any" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["prefix"],
+          "properties": { "prefix": { "type": "string" } }
+        }
+      ]
+    },
+    "duration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["years", "months", "weeks", "days", "hours", "minutes", "seconds", "nanos"],
+      "properties": {
+        "years": { "$ref": "#/$defs/index" },
+        "months": { "$ref": "#/$defs/index" },
+        "weeks": { "$ref": "#/$defs/index" },
+        "days": { "$ref": "#/$defs/index" },
+        "hours": { "$ref": "#/$defs/index" },
+        "minutes": { "$ref": "#/$defs/index" },
+        "seconds": { "$ref": "#/$defs/index" },
+        "nanos": { "type": "integer", "minimum": 0, "maximum": 999999999 }
+      }
+    },
+    "index": { "type": "integer", "minimum": 0, "maximum": 4294967295 }
+  }
+}

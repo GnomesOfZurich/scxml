@@ -1,0 +1,362 @@
+[
+ {
+  "name": "a guard and actions named constructor, the guard holding",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"constructor\"],\"exit\":[{\"type\":\"constructor\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"constructor\",\"target\":\"b\",\"actions\":[\"before\",\"constructor\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "constructor": true
+  }
+ },
+ {
+  "name": "a guard and actions named constructor, the guard failing",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"constructor\"],\"exit\":[{\"type\":\"constructor\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"constructor\",\"target\":\"b\",\"actions\":[\"before\",\"constructor\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "constructor": false
+  }
+ },
+ {
+  "name": "a guard and actions named hasOwnProperty, the guard holding",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"hasOwnProperty\"],\"exit\":[{\"type\":\"hasOwnProperty\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"hasOwnProperty\",\"target\":\"b\",\"actions\":[\"before\",\"hasOwnProperty\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "hasOwnProperty": true
+  }
+ },
+ {
+  "name": "a guard and actions named hasOwnProperty, the guard failing",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"hasOwnProperty\"],\"exit\":[{\"type\":\"hasOwnProperty\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"hasOwnProperty\",\"target\":\"b\",\"actions\":[\"before\",\"hasOwnProperty\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "hasOwnProperty": false
+  }
+ },
+ {
+  "name": "a guard and actions named isPrototypeOf, the guard holding",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"isPrototypeOf\"],\"exit\":[{\"type\":\"isPrototypeOf\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"isPrototypeOf\",\"target\":\"b\",\"actions\":[\"before\",\"isPrototypeOf\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "isPrototypeOf": true
+  }
+ },
+ {
+  "name": "a guard and actions named isPrototypeOf, the guard failing",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"isPrototypeOf\"],\"exit\":[{\"type\":\"isPrototypeOf\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"isPrototypeOf\",\"target\":\"b\",\"actions\":[\"before\",\"isPrototypeOf\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "isPrototypeOf": false
+  }
+ },
+ {
+  "name": "a guard and actions named propertyIsEnumerable, the guard holding",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"propertyIsEnumerable\"],\"exit\":[{\"type\":\"propertyIsEnumerable\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"propertyIsEnumerable\",\"target\":\"b\",\"actions\":[\"before\",\"propertyIsEnumerable\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "propertyIsEnumerable": true
+  }
+ },
+ {
+  "name": "a guard and actions named propertyIsEnumerable, the guard failing",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"propertyIsEnumerable\"],\"exit\":[{\"type\":\"propertyIsEnumerable\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"propertyIsEnumerable\",\"target\":\"b\",\"actions\":[\"before\",\"propertyIsEnumerable\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "propertyIsEnumerable": false
+  }
+ },
+ {
+  "name": "a guard and actions named toLocaleString, the guard holding",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"toLocaleString\"],\"exit\":[{\"type\":\"toLocaleString\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"toLocaleString\",\"target\":\"b\",\"actions\":[\"before\",\"toLocaleString\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "toLocaleString": true
+  }
+ },
+ {
+  "name": "a guard and actions named toLocaleString, the guard failing",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"toLocaleString\"],\"exit\":[{\"type\":\"toLocaleString\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"toLocaleString\",\"target\":\"b\",\"actions\":[\"before\",\"toLocaleString\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "toLocaleString": false
+  }
+ },
+ {
+  "name": "a guard and actions named toString, the guard holding",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"toString\"],\"exit\":[{\"type\":\"toString\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"toString\",\"target\":\"b\",\"actions\":[\"before\",\"toString\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "toString": true
+  }
+ },
+ {
+  "name": "a guard and actions named toString, the guard failing",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"toString\"],\"exit\":[{\"type\":\"toString\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"toString\",\"target\":\"b\",\"actions\":[\"before\",\"toString\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "toString": false
+  }
+ },
+ {
+  "name": "a guard and actions named valueOf, the guard holding",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"valueOf\"],\"exit\":[{\"type\":\"valueOf\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"valueOf\",\"target\":\"b\",\"actions\":[\"before\",\"valueOf\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "valueOf": true
+  }
+ },
+ {
+  "name": "a guard and actions named valueOf, the guard failing",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"valueOf\"],\"exit\":[{\"type\":\"valueOf\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"valueOf\",\"target\":\"b\",\"actions\":[\"before\",\"valueOf\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "valueOf": false
+  }
+ },
+ {
+  "name": "a guard and actions named __proto__, the guard holding",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"__proto__\"],\"exit\":[{\"type\":\"__proto__\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"__proto__\",\"target\":\"b\",\"actions\":[\"before\",\"__proto__\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "__proto__": true
+  }
+ },
+ {
+  "name": "a guard and actions named __proto__, the guard failing",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"__proto__\"],\"exit\":[{\"type\":\"__proto__\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"__proto__\",\"target\":\"b\",\"actions\":[\"before\",\"__proto__\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "__proto__": false
+  }
+ },
+ {
+  "name": "a guard and actions named __defineGetter__, the guard holding",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"__defineGetter__\"],\"exit\":[{\"type\":\"__defineGetter__\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"__defineGetter__\",\"target\":\"b\",\"actions\":[\"before\",\"__defineGetter__\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "__defineGetter__": true
+  }
+ },
+ {
+  "name": "a guard and actions named __defineGetter__, the guard failing",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"__defineGetter__\"],\"exit\":[{\"type\":\"__defineGetter__\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"__defineGetter__\",\"target\":\"b\",\"actions\":[\"before\",\"__defineGetter__\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "__defineGetter__": false
+  }
+ },
+ {
+  "name": "a guard and actions named __defineSetter__, the guard holding",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"__defineSetter__\"],\"exit\":[{\"type\":\"__defineSetter__\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"__defineSetter__\",\"target\":\"b\",\"actions\":[\"before\",\"__defineSetter__\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "__defineSetter__": true
+  }
+ },
+ {
+  "name": "a guard and actions named __defineSetter__, the guard failing",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"__defineSetter__\"],\"exit\":[{\"type\":\"__defineSetter__\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"__defineSetter__\",\"target\":\"b\",\"actions\":[\"before\",\"__defineSetter__\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "__defineSetter__": false
+  }
+ },
+ {
+  "name": "a guard and actions named __lookupGetter__, the guard holding",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"__lookupGetter__\"],\"exit\":[{\"type\":\"__lookupGetter__\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"__lookupGetter__\",\"target\":\"b\",\"actions\":[\"before\",\"__lookupGetter__\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "__lookupGetter__": true
+  }
+ },
+ {
+  "name": "a guard and actions named __lookupGetter__, the guard failing",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"__lookupGetter__\"],\"exit\":[{\"type\":\"__lookupGetter__\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"__lookupGetter__\",\"target\":\"b\",\"actions\":[\"before\",\"__lookupGetter__\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "__lookupGetter__": false
+  }
+ },
+ {
+  "name": "a guard and actions named __lookupSetter__, the guard holding",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"__lookupSetter__\"],\"exit\":[{\"type\":\"__lookupSetter__\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"__lookupSetter__\",\"target\":\"b\",\"actions\":[\"before\",\"__lookupSetter__\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "__lookupSetter__": true
+  }
+ },
+ {
+  "name": "a guard and actions named __lookupSetter__, the guard failing",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"entry\":[\"__lookupSetter__\"],\"exit\":[{\"type\":\"__lookupSetter__\",\"params\":{\"k\":\"v\"}}],\"on\":{\"GO\":[{\"guard\":\"__lookupSetter__\",\"target\":\"b\",\"actions\":[\"before\",\"__lookupSetter__\",\"after\"]},{\"target\":\"c\"}]}},\"b\":{\"on\":{\"BACK\":\"a\"}},\"c\":{\"on\":{\"BACK\":\"a\"}}}}",
+  "sequences": [
+   [
+    "GO",
+    "BACK",
+    "GO"
+   ]
+  ],
+  "guards": {
+   "__lookupSetter__": false
+  }
+ }
+]

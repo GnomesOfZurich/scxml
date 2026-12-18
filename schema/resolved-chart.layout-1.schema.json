@@ -1,0 +1,484 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GnomesOfZurich/scxml/schema/resolved-chart.layout-1.schema.json",
+  "title": "scxml ResolvedChart, layout 1",
+  "description": "The JSON form of scxml::ResolvedChart, layout 1, as written by ResolvedChart::to_json: an envelope that names the format, the layout, the fingerprint version and the chart's fingerprint, with the chart under chart. Every property listed is always present, optional values are null when absent, and no other property is allowed at any level. The form evolves by one rule: each layout has one closed schema, and the schema of a released layout is never edited. A field added, removed or retyped makes a new layout, and ResolvedChart::from_json keeps reading every released layout. A change in how the fields are derived, with the same fields, moves the fingerprint version and not the layout.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "layout", "fingerprint_version", "fingerprint", "chart"],
+  "properties": {
+    "format": { "const": "scxml-ir" },
+    "layout": { "const": 1 },
+    "fingerprint_version": { "const": 1 },
+    "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "chart": { "$ref": "#/$defs/chart" }
+  },
+  "$defs": {
+    "chart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name", "binding", "datamodel_language", "initial", "initial_entry", "states", "transitions",
+        "events", "internal_events", "guards", "actions", "invokes", "datamodel", "script_id"
+      ],
+      "properties": {
+        "name": { "type": ["string", "null"] },
+        "binding": { "enum": ["early", "late"] },
+        "datamodel_language": { "type": ["string", "null"] },
+        "initial": { "$ref": "#/$defs/indices" },
+        "initial_entry": { "$ref": "#/$defs/exit_entry" },
+        "states": { "type": "array", "items": { "$ref": "#/$defs/state" } },
+        "transitions": { "type": "array", "items": { "$ref": "#/$defs/transition" } },
+        "events": { "type": "array", "items": { "type": "string" } },
+        "internal_events": { "type": "array", "items": { "type": "string" } },
+        "guards": { "type": "array", "items": { "type": "string" } },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } },
+        "invokes": { "type": "array", "items": { "$ref": "#/$defs/invoke" } },
+        "datamodel": { "$ref": "#/$defs/datamodel" },
+        "script_id": { "$ref": "#/$defs/optional_index" }
+      }
+    },
+    "datamodel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "value"],
+            "properties": {
+              "id": { "type": "string" },
+              "value": {
+                "oneOf": [
+                  { "type": "null" },
+                  {
+                    "type": "object", "additionalProperties": false,
+                    "required": ["expr"], "properties": { "expr": { "type": "string" } }
+                  },
+                  {
+                    "type": "object", "additionalProperties": false,
+                    "required": ["src"], "properties": { "src": { "type": "string" } }
+                  },
+                  {
+                    "type": "object", "additionalProperties": false,
+                    "required": ["content"], "properties": { "content": { "type": "string" } }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "index": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "indices": { "type": "array", "items": { "$ref": "#/$defs/index" } },
+    "optional_index": { "type": ["integer", "null"], "minimum": 0, "maximum": 4294967295 },
+    "strings": { "type": "array", "items": { "type": "string" } },
+    "history_kind": { "enum": ["shallow", "deep"] },
+    "state_kind": {
+      "oneOf": [
+        { "enum": ["atomic", "compound", "parallel", "final"] },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["history"],
+          "properties": { "history": { "$ref": "#/$defs/history_kind" } }
+        }
+      ]
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "kind", "parent", "children", "depth", "initial", "default_entry",
+        "initial_action_ids", "on_entry_ids", "on_exit_ids", "transitions", "history_default",
+        "datamodel", "invoke_ids", "donedata"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "$ref": "#/$defs/state_kind" },
+        "parent": { "$ref": "#/$defs/optional_index" },
+        "children": { "$ref": "#/$defs/indices" },
+        "depth": { "$ref": "#/$defs/index" },
+        "initial": { "$ref": "#/$defs/indices" },
+        "default_entry": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/exit_entry" }] },
+        "initial_action_ids": { "type": "array", "items": { "$ref": "#/$defs/index" } },
+        "on_entry_ids": { "type": "array", "items": { "$ref": "#/$defs/index" } },
+        "on_exit_ids": { "type": "array", "items": { "$ref": "#/$defs/index" } },
+        "transitions": { "$ref": "#/$defs/indices" },
+        "history_default": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["targets", "entry"],
+              "properties": {
+                "targets": {
+                  "oneOf": [
+                    {
+                      "type": "object", "additionalProperties": false,
+                      "required": ["kind", "targets", "action_ids"],
+                      "properties": {
+                        "kind": { "const": "written" },
+                        "targets": { "$ref": "#/$defs/indices" },
+                        "action_ids": { "$ref": "#/$defs/indices" }
+                      }
+                    },
+                    {
+                      "type": "object", "additionalProperties": false,
+                      "required": ["kind"],
+                      "properties": { "kind": { "const": "parents_default" } }
+                    }
+                  ]
+                },
+                "entry": {
+                  "oneOf": [
+                    {
+                      "type": "object", "additionalProperties": false,
+                      "required": ["kind", "set"],
+                      "properties": {
+                        "kind": { "const": "stored" },
+                        "set": { "$ref": "#/$defs/exit_entry" }
+                      }
+                    },
+                    {
+                      "type": "object", "additionalProperties": false,
+                      "required": ["kind"],
+                      "properties": { "kind": { "enum": ["parents_default", "substituted_child"] } }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "datamodel": { "$ref": "#/$defs/datamodel" },
+        "invoke_ids": { "$ref": "#/$defs/indices" },
+        "donedata": { "$ref": "#/$defs/donedata" }
+      }
+    },
+    "value_or_expr": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["value"], "properties": { "value": { "type": "string" } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["expr"], "properties": { "expr": { "type": "string" } }
+        }
+      ]
+    },
+    "optional_value_or_expr": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/value_or_expr" }]
+    },
+    "content": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["expr"], "properties": { "expr": { "type": "string" } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["inline"], "properties": { "inline": { "type": "string" } }
+        }
+      ]
+    },
+    "donedata": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["params"],
+          "properties": { "params": { "type": "array", "items": { "$ref": "#/$defs/param" } } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["content"], "properties": { "content": { "$ref": "#/$defs/content" } }
+        }
+      ]
+    },
+    "param": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "value"],
+      "properties": {
+        "name": { "type": "string" },
+        "value": {
+          "oneOf": [
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["expr"], "properties": { "expr": { "type": "string" } }
+            },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["location"], "properties": { "location": { "type": "string" } }
+            }
+          ]
+        }
+      }
+    },
+    "invoke": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "invoke_type", "source", "autoforward", "data", "finalize_ids"],
+      "properties": {
+        "id": { "$ref": "#/$defs/optional_value_or_expr" },
+        "invoke_type": { "$ref": "#/$defs/optional_value_or_expr" },
+        "source": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["src"], "properties": { "src": { "$ref": "#/$defs/value_or_expr" } }
+            },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["content"], "properties": { "content": { "$ref": "#/$defs/content" } }
+            }
+          ]
+        },
+        "autoforward": { "type": "boolean" },
+        "data": {
+          "oneOf": [
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["namelist"],
+              "properties": { "namelist": { "$ref": "#/$defs/strings" } }
+            },
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["params"],
+              "properties": { "params": { "type": "array", "items": { "$ref": "#/$defs/param" } } }
+            }
+          ]
+        },
+        "finalize_ids": { "type": "array", "items": { "$ref": "#/$defs/index" } }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source", "descriptors", "guard_id", "targets", "transition_type", "action_ids", "delay",
+        "quorum", "exit_entry"
+      ],
+      "properties": {
+        "source": { "$ref": "#/$defs/index" },
+        "descriptors": { "type": "array", "items": { "$ref": "#/$defs/event_descriptor" } },
+        "guard_id": { "$ref": "#/$defs/optional_index" },
+        "targets": { "$ref": "#/$defs/indices" },
+        "transition_type": { "enum": ["external", "internal"] },
+        "action_ids": { "type": "array", "items": { "$ref": "#/$defs/index" } },
+        "delay": {
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/duration" }]
+        },
+        "quorum": { "type": ["integer", "null"], "minimum": 0, "maximum": 4294967295 },
+        "exit_entry": { "$ref": "#/$defs/exit_entry" }
+      }
+    },
+    "event_descriptor": {
+      "oneOf": [
+        { "const": "any" },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["prefix"], "properties": { "prefix": { "type": "string" } }
+        }
+      ]
+    },
+    "duration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["years", "months", "weeks", "days", "hours", "minutes", "seconds", "nanos"],
+      "properties": {
+        "years": { "$ref": "#/$defs/index" },
+        "months": { "$ref": "#/$defs/index" },
+        "weeks": { "$ref": "#/$defs/index" },
+        "days": { "$ref": "#/$defs/index" },
+        "hours": { "$ref": "#/$defs/index" },
+        "minutes": { "$ref": "#/$defs/index" },
+        "seconds": { "$ref": "#/$defs/index" },
+        "nanos": { "type": "integer", "minimum": 0, "maximum": 999999999 }
+      }
+    },
+    "exit_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domain", "entry", "history"],
+      "properties": {
+        "domain": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind"],
+              "properties": { "kind": { "enum": ["targetless", "root"] } }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "state"],
+              "properties": { "kind": { "const": "state" }, "state": { "$ref": "#/$defs/index" } }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "state"],
+              "properties": {
+                "kind": { "const": "through_history" },
+                "state": {
+                  "type": "object", "additionalProperties": false,
+                  "required": ["upper"], "properties": { "upper": { "$ref": "#/$defs/optional_index" } }
+                }
+              }
+            }
+          ]
+        },
+        "entry": { "$ref": "#/$defs/indices" },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["state", "kind"],
+            "properties": {
+              "state": { "$ref": "#/$defs/index" },
+              "kind": { "$ref": "#/$defs/history_kind" }
+            }
+          }
+        }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": { "kind": { "$ref": "#/$defs/action_kind" } }
+    },
+    "action_kind": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "event"],
+          "properties": { "type": { "const": "raise" }, "event": { "type": "string" } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "message", "target", "send_type", "id", "delay"],
+          "properties": {
+            "type": { "const": "send" },
+            "message": {
+              "oneOf": [
+                {
+                  "type": "object", "additionalProperties": false,
+                  "required": ["event"],
+                  "properties": {
+                    "event": {
+                      "type": "object", "additionalProperties": false,
+                      "required": ["event", "namelist", "params"],
+                      "properties": {
+                        "event": { "$ref": "#/$defs/value_or_expr" },
+                        "namelist": { "$ref": "#/$defs/strings" },
+                        "params": { "type": "array", "items": { "$ref": "#/$defs/param" } }
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "object", "additionalProperties": false,
+                  "required": ["content"], "properties": { "content": { "$ref": "#/$defs/content" } }
+                }
+              ]
+            },
+            "target": { "$ref": "#/$defs/optional_value_or_expr" },
+            "send_type": { "$ref": "#/$defs/optional_value_or_expr" },
+            "id": { "$ref": "#/$defs/optional_value_or_expr" },
+            "delay": { "$ref": "#/$defs/optional_value_or_expr" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "location", "value"],
+          "properties": {
+            "type": { "const": "assign" },
+            "location": { "type": "string" },
+            "value": { "$ref": "#/$defs/content" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "label", "expr"],
+          "properties": {
+            "type": { "const": "log" },
+            "label": { "type": ["string", "null"] },
+            "expr": { "type": ["string", "null"] }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "sendid"],
+          "properties": { "type": { "const": "cancel" }, "sendid": { "$ref": "#/$defs/value_or_expr" } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "cond", "actions", "else_ifs", "else_actions"],
+          "properties": {
+            "type": { "const": "if" },
+            "cond": { "type": "string" },
+            "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } },
+            "else_ifs": {
+              "type": "array",
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "required": ["cond", "actions"],
+                "properties": {
+                  "cond": { "type": "string" },
+                  "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } }
+                }
+              }
+            },
+            "else_actions": {
+              "oneOf": [
+                { "type": "null" },
+                { "type": "array", "items": { "$ref": "#/$defs/action" } }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "array", "item", "index", "actions"],
+          "properties": {
+            "type": { "const": "foreach" },
+            "array": { "type": "string" },
+            "item": { "type": "string" },
+            "index": { "type": ["string", "null"] },
+            "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "content"],
+          "properties": { "type": { "const": "script" }, "content": { "type": "string" } }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["type", "name", "params"],
+          "properties": {
+            "type": { "const": "custom" },
+            "name": { "type": "string" },
+            "params": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "prefixItems": [{ "type": "string" }, { "type": "string" }],
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

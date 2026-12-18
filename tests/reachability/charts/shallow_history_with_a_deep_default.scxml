@@ -1,0 +1,19 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="P">
+  <state id="P" initial="C2">
+    <history id="H" type="shallow"><transition target="x"/></history>
+    <state id="C1" initial="a">
+      <history id="H1" type="shallow"><transition target="a"/></history>
+      <state id="a"><transition event="e1" target="b2"/></state>
+      <state id="B" initial="b1">
+        <state id="b1"><transition event="e6" target="b2"/></state>
+        <state id="b2"><transition event="e2" target="H"/></state>
+      </state>
+      <state id="x"><transition event="e7" target="a"/></state>
+    </state>
+    <state id="C2">
+      <transition event="e3" target="OUT"/>
+      <transition event="e4" target="H1"/>
+    </state>
+  </state>
+  <state id="OUT"><transition event="e5" target="a"/></state>
+</scxml>

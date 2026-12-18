@@ -1,0 +1,238 @@
+{
+  "id": "star-takes-nested-parallel-completion",
+  "claim": "When a parallel state g inside a parallel state gg completes and gg's other region is already final, XState raises the completion of gg as well as those of the regions and of g, and a targetless '*' transition on an ancestor takes each of them: five times for regions c, a, b and parallel states g and gg.",
+  "verdict": "CONFIRMED",
+  "observed": "At start the three regions complete in one step and top's '*' runs log five times; the machine stays active. With an exact key for gg's completion beside the star, the actions are log, log, log, log, ggdone: the completion of gg is raised last, after those of c, a, b and g.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "top",
+          "states": {
+            "top": {
+              "on": {
+                "*": {
+                  "actions": "log"
+                }
+              },
+              "initial": "gg",
+              "states": {
+                "gg": {
+                  "type": "parallel",
+                  "states": {
+                    "c": {
+                      "initial": "c1",
+                      "states": {
+                        "c1": {
+                          "always": "cf"
+                        },
+                        "cf": {
+                          "type": "final"
+                        }
+                      }
+                    },
+                    "g": {
+                      "type": "parallel",
+                      "states": {
+                        "a": {
+                          "initial": "a1",
+                          "states": {
+                            "a1": {
+                              "always": "af"
+                            },
+                            "af": {
+                              "type": "final"
+                            }
+                          }
+                        },
+                        "b": {
+                          "initial": "b1",
+                          "states": {
+                            "b1": {
+                              "always": "bf"
+                            },
+                            "bf": {
+                              "type": "final"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "actions": [
+              "log",
+              "log",
+              "log",
+              "log",
+              "log"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "log",
+              "log",
+              "log",
+              "log",
+              "log"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.top",
+              "m.top.gg",
+              "m.top.gg.c",
+              "m.top.gg.c.cf",
+              "m.top.gg.g",
+              "m.top.gg.g.a",
+              "m.top.gg.g.a.af",
+              "m.top.gg.g.b",
+              "m.top.gg.g.b.bf"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "top": {
+                "gg": {
+                  "c": "cf",
+                  "g": {
+                    "a": "af",
+                    "b": "bf"
+                  }
+                }
+              }
+            },
+            "valueText": "{\"top\":{\"gg\":{\"c\":\"cf\",\"g\":{\"a\":\"af\",\"b\":\"bf\"}}}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "top",
+          "states": {
+            "top": {
+              "on": {
+                "*": {
+                  "actions": "log"
+                },
+                "xstate.done.state.m.top.gg": {
+                  "actions": "ggdone"
+                }
+              },
+              "initial": "gg",
+              "states": {
+                "gg": {
+                  "type": "parallel",
+                  "states": {
+                    "c": {
+                      "initial": "cf",
+                      "states": {
+                        "cf": {
+                          "type": "final"
+                        }
+                      }
+                    },
+                    "g": {
+                      "type": "parallel",
+                      "states": {
+                        "a": {
+                          "initial": "af",
+                          "states": {
+                            "af": {
+                              "type": "final"
+                            }
+                          }
+                        },
+                        "b": {
+                          "initial": "bf",
+                          "states": {
+                            "bf": {
+                              "type": "final"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "actions": [
+              "log",
+              "log",
+              "log",
+              "log",
+              "ggdone"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "log",
+              "log",
+              "log",
+              "log",
+              "ggdone"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.top",
+              "m.top.gg",
+              "m.top.gg.c",
+              "m.top.gg.c.cf",
+              "m.top.gg.g",
+              "m.top.gg.g.a",
+              "m.top.gg.g.a.af",
+              "m.top.gg.g.b",
+              "m.top.gg.g.b.bf"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "top": {
+                "gg": {
+                  "c": "cf",
+                  "g": {
+                    "a": "af",
+                    "b": "bf"
+                  }
+                }
+              }
+            },
+            "valueText": "{\"top\":{\"gg\":{\"c\":\"cf\",\"g\":{\"a\":\"af\",\"b\":\"bf\"}}}}"
+          }
+        ]
+      }
+    }
+  ]
+}

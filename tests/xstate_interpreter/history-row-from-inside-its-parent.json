@@ -1,0 +1,693 @@
+{
+  "question": "Does the chart enter only below the transition's domain, so that the only difference from XState's run is the entry actions of the states between the domain and the history state's parent?",
+  "chart_is": "the chart the strict importer reads from the machine, for the runs whose machine has no parallel state; the readers refuse the machine with a parallel state, and the exporter refuses its chart",
+  "runs": [
+    {
+      "oracle_run": 0,
+      "machine": {
+        "id": "m",
+        "initial": "p",
+        "states": {
+          "p": {
+            "entry": [
+              "en_p"
+            ],
+            "exit": [
+              "ex_p"
+            ],
+            "initial": "s",
+            "on": {
+              "OUT": "q"
+            },
+            "states": {
+              "h": {
+                "type": "history",
+                "history": "deep",
+                "target": "s.a"
+              },
+              "s": {
+                "entry": [
+                  "en_s"
+                ],
+                "exit": [
+                  "ex_s"
+                ],
+                "initial": "a",
+                "states": {
+                  "a": {
+                    "entry": [
+                      "en_a"
+                    ],
+                    "exit": [
+                      "ex_a"
+                    ],
+                    "on": {
+                      "N": "b",
+                      "BACK": {
+                        "target": "#m.p.h",
+                        "reenter": true
+                      }
+                    }
+                  },
+                  "b": {
+                    "entry": [
+                      "en_b"
+                    ],
+                    "exit": [
+                      "ex_b"
+                    ],
+                    "on": {
+                      "P": "a",
+                      "BACK": {
+                        "target": "#m.p.h",
+                        "reenter": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "q": {
+            "on": {
+              "IN": "p"
+            }
+          }
+        }
+      },
+      "events": [
+        "N",
+        "BACK"
+      ],
+      "guards": {},
+      "xstate": [
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "en_p",
+            "en_s",
+            "en_a"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.b"
+          ],
+          "actions": [
+            "ex_a",
+            "en_b"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "ex_b",
+            "en_s",
+            "en_a"
+          ]
+        }
+      ],
+      "answer": "at step 2, the stated difference: a transition into a history state from inside its parent"
+    },
+    {
+      "oracle_run": 1,
+      "machine": {
+        "id": "m",
+        "initial": "p",
+        "states": {
+          "p": {
+            "entry": [
+              "en_p"
+            ],
+            "exit": [
+              "ex_p"
+            ],
+            "initial": "s",
+            "on": {
+              "OUT": "q"
+            },
+            "states": {
+              "h": {
+                "type": "history",
+                "history": "deep",
+                "target": "s.a"
+              },
+              "s": {
+                "entry": [
+                  "en_s"
+                ],
+                "exit": [
+                  "ex_s"
+                ],
+                "initial": "a",
+                "states": {
+                  "a": {
+                    "entry": [
+                      "en_a"
+                    ],
+                    "exit": [
+                      "ex_a"
+                    ],
+                    "on": {
+                      "N": "b",
+                      "BACK": {
+                        "target": "#m.p.h",
+                        "reenter": true
+                      }
+                    }
+                  },
+                  "b": {
+                    "entry": [
+                      "en_b"
+                    ],
+                    "exit": [
+                      "ex_b"
+                    ],
+                    "on": {
+                      "P": "a",
+                      "BACK": {
+                        "target": "#m.p.h",
+                        "reenter": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "q": {
+            "on": {
+              "IN": "p"
+            }
+          }
+        }
+      },
+      "events": [
+        "N",
+        "OUT",
+        "IN",
+        "N",
+        "BACK"
+      ],
+      "guards": {},
+      "xstate": [
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "en_p",
+            "en_s",
+            "en_a"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.b"
+          ],
+          "actions": [
+            "ex_a",
+            "en_b"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.q"
+          ],
+          "actions": [
+            "ex_b",
+            "ex_s",
+            "ex_p"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "en_p",
+            "en_s",
+            "en_a"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.b"
+          ],
+          "actions": [
+            "ex_a",
+            "en_b"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.b"
+          ],
+          "actions": [
+            "ex_b",
+            "en_s",
+            "en_b"
+          ]
+        }
+      ],
+      "answer": "at step 5, the stated difference: a transition into a history state from inside its parent"
+    },
+    {
+      "oracle_run": 2,
+      "machine": {
+        "id": "m",
+        "initial": "p",
+        "states": {
+          "p": {
+            "entry": [
+              "en_p"
+            ],
+            "exit": [
+              "ex_p"
+            ],
+            "initial": "s",
+            "on": {
+              "OUT": "q"
+            },
+            "states": {
+              "h": {
+                "type": "history",
+                "history": "deep",
+                "target": "s.a"
+              },
+              "s": {
+                "entry": [
+                  "en_s"
+                ],
+                "exit": [
+                  "ex_s"
+                ],
+                "initial": "a",
+                "states": {
+                  "a": {
+                    "entry": [
+                      "en_a"
+                    ],
+                    "exit": [
+                      "ex_a"
+                    ],
+                    "on": {
+                      "N": "b",
+                      "BACK": {
+                        "target": "#m.p.h",
+                        "reenter": true
+                      }
+                    }
+                  },
+                  "b": {
+                    "entry": [
+                      "en_b"
+                    ],
+                    "exit": [
+                      "ex_b"
+                    ],
+                    "on": {
+                      "P": "a",
+                      "BACK": {
+                        "target": "#m.p.h",
+                        "reenter": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "q": {
+            "on": {
+              "IN": "p"
+            }
+          }
+        }
+      },
+      "events": [
+        "BACK"
+      ],
+      "guards": {},
+      "xstate": [
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "en_p",
+            "en_s",
+            "en_a"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "ex_a",
+            "en_s",
+            "en_a"
+          ]
+        }
+      ],
+      "answer": "at step 1, the stated difference: a transition into a history state from inside its parent"
+    },
+    {
+      "oracle_run": 3,
+      "machine": {
+        "id": "m",
+        "initial": "p",
+        "states": {
+          "p": {
+            "entry": [
+              "en_p"
+            ],
+            "exit": [
+              "ex_p"
+            ],
+            "initial": "s",
+            "on": {
+              "OUT": "q"
+            },
+            "states": {
+              "h": {
+                "type": "history",
+                "history": "shallow",
+                "target": "s"
+              },
+              "s": {
+                "entry": [
+                  "en_s"
+                ],
+                "exit": [
+                  "ex_s"
+                ],
+                "initial": "a",
+                "states": {
+                  "a": {
+                    "entry": [
+                      "en_a"
+                    ],
+                    "exit": [
+                      "ex_a"
+                    ],
+                    "on": {
+                      "N": "b",
+                      "BACK": {
+                        "target": "#m.p.h",
+                        "reenter": true
+                      }
+                    }
+                  },
+                  "b": {
+                    "entry": [
+                      "en_b"
+                    ],
+                    "exit": [
+                      "ex_b"
+                    ],
+                    "on": {
+                      "P": "a",
+                      "BACK": {
+                        "target": "#m.p.h",
+                        "reenter": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "q": {
+            "on": {
+              "IN": "p"
+            }
+          }
+        }
+      },
+      "events": [
+        "N",
+        "BACK"
+      ],
+      "guards": {},
+      "xstate": [
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "en_p",
+            "en_s",
+            "en_a"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.b"
+          ],
+          "actions": [
+            "ex_a",
+            "en_b"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "ex_b",
+            "ex_s",
+            "en_s",
+            "en_a"
+          ]
+        }
+      ],
+      "answer": "the runs agree"
+    },
+    {
+      "oracle_run": 4,
+      "machine": {
+        "id": "m",
+        "initial": "p",
+        "states": {
+          "p": {
+            "entry": [
+              "en_p"
+            ],
+            "exit": [
+              "ex_p"
+            ],
+            "initial": "s",
+            "on": {
+              "OUT": "q"
+            },
+            "states": {
+              "h": {
+                "type": "history",
+                "history": "shallow",
+                "target": "s"
+              },
+              "s": {
+                "entry": [
+                  "en_s"
+                ],
+                "exit": [
+                  "ex_s"
+                ],
+                "initial": "a",
+                "states": {
+                  "a": {
+                    "entry": [
+                      "en_a"
+                    ],
+                    "exit": [
+                      "ex_a"
+                    ],
+                    "on": {
+                      "N": "b",
+                      "BACK": {
+                        "target": "#m.p.h",
+                        "reenter": true
+                      }
+                    }
+                  },
+                  "b": {
+                    "entry": [
+                      "en_b"
+                    ],
+                    "exit": [
+                      "ex_b"
+                    ],
+                    "on": {
+                      "P": "a",
+                      "BACK": {
+                        "target": "#m.p.h",
+                        "reenter": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "q": {
+            "on": {
+              "IN": "p"
+            }
+          }
+        }
+      },
+      "events": [
+        "N",
+        "OUT",
+        "IN",
+        "N",
+        "BACK"
+      ],
+      "guards": {},
+      "xstate": [
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "en_p",
+            "en_s",
+            "en_a"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.b"
+          ],
+          "actions": [
+            "ex_a",
+            "en_b"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.q"
+          ],
+          "actions": [
+            "ex_b",
+            "ex_s",
+            "ex_p"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "en_p",
+            "en_s",
+            "en_a"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.b"
+          ],
+          "actions": [
+            "ex_a",
+            "en_b"
+          ]
+        },
+        {
+          "status": "active",
+          "nodes": [
+            "m",
+            "m.p",
+            "m.p.s",
+            "m.p.s.a"
+          ],
+          "actions": [
+            "ex_b",
+            "ex_s",
+            "en_s",
+            "en_a"
+          ]
+        }
+      ],
+      "answer": "the runs agree"
+    }
+  ]
+}

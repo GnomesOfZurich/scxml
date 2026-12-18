@@ -1,0 +1,76 @@
+{
+  "id": "root-history-type",
+  "claim": "A machine root of type history crashes with a TypeError at start.",
+  "verdict": "CONFIRMED",
+  "observed": "createMachine accepts the root of type history and the root {history: \"deep\"}; start gives status error with \"TypeError: Cannot read properties of undefined (reading 'type')\" and state value {}.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "history"
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "error": {
+              "$contains": "TypeError"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: Cannot read properties of undefined (reading 'type')",
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": {},
+            "valueText": "{}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "history": "deep"
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "error": {
+              "$contains": "TypeError"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: Cannot read properties of undefined (reading 'type')",
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": {},
+            "valueText": "{}"
+          }
+        ]
+      }
+    }
+  ]
+}

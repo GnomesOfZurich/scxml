@@ -1,0 +1,82 @@
+{
+  "id": "history-under-root-takes-root-initial",
+  "claim": "A history node directly under the machine has the root as parent, so with nothing recorded (the root never records) it enters the root's initial child.",
+  "verdict": "CONFIRMED",
+  "observed": "From b, BACK to the root-level history enters a, the root initial, after the machine had been in a and b.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "NEXT": "b"
+              }
+            },
+            "b": {
+              "on": {
+                "BACK": "h"
+              }
+            },
+            "h": {
+              "history": true
+            }
+          }
+        },
+        "events": [
+          "NEXT",
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "value": "a"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": "b",
+            "valueText": "\"b\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

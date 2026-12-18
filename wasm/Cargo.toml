@@ -1,0 +1,49 @@
+# The WebAssembly bindings of the scxml library: the functions the npm
+# package exports. scripts/build-wasm-package.sh builds the package from this
+# crate with wasm-pack. The crate is not published to crates.io.
+#
+# rust-version is the library's, so that the resolver picks releases that
+# build on it for the dependencies the bindings alone bring too. The crate is
+# built with the toolchain rust-toolchain.toml names (by wasm-pack in the CI
+# wasm job, the release package job and the pages build, and natively by the
+# bindings' steps of scripts/gates/matrix.sh), and the library it wraps is
+# checked on its minimum Rust by the msrv steps of that script.
+
+[package]
+name = "scxml-wasm"
+# The root package's version: scripts/ci/check-release-agreement.sh refuses
+# a release while the two differ, and the npm package takes it from here.
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.88"
+# wasm-pack writes the licence and the repository into package.json; the
+# npm publish step checks the repository.
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/GnomesOfZurich/scxml"
+description = "WebAssembly bindings of the scxml library, built into the npm package by scripts/build-wasm-package.sh."
+publish = false
+
+[lib]
+# cdylib: the WebAssembly module wasm-pack builds. rlib: the library the tests
+# under tests/ link against. Nothing depends on this crate, so no dependant
+# pays for the dynamic library.
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+xstate = ["scxml/xstate"]
+
+[dependencies]
+scxml = { path = "..", default-features = false, features = ["xml", "json", "validate", "export", "interpret"] }
+serde = "1.0.230"
+serde_json = "1.0.157"
+wasm-bindgen = "0.2.130"
+
+# The WebAssembly test file tests/wasm_exports.rs runs under `wasm-pack test`;
+# natively its cfg leaves the file out.
+[dev-dependencies]
+wasm-bindgen-test = "0.3.80"
+
+# The workspace's lint table (the unused-dependency lint), in Cargo.toml.
+[lints]
+workspace = true

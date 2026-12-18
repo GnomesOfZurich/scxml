@@ -1,0 +1,213 @@
+{
+  "id": "candidate-order-exact-then-longest-wildcard",
+  "claim": "XState's candidates on a node are the exact key, then the matching wildcard keys longest first, and a plain key matches only its own name: with keys a.b and a, the event a.b goes to x and a.c to nothing; with GO and *, GO goes to x; with a.* and a.b.*, a.b.c takes a.b.*.",
+  "verdict": "CONFIRMED",
+  "observed": "a.b goes to x and, back in s, a.c stays in s; GO goes to x despite * listed first; a.b.c goes to x through a.b.* despite a.* listed first.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "a.b": "x",
+                "a": "y"
+              }
+            },
+            "x": {
+              "on": {
+                "z": "s"
+              }
+            },
+            "y": {
+              "on": {
+                "z": "s"
+              }
+            }
+          }
+        },
+        "events": [
+          "a.b",
+          "z",
+          "a.c"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "x"
+          },
+          "3": {
+            "value": "s"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "a.b",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "z",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "a.c",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "*": "y",
+                "GO": "x"
+              }
+            },
+            "x": {},
+            "y": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "x"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "a.*": "y",
+                "a.b.*": "x"
+              }
+            },
+            "x": {},
+            "y": {}
+          }
+        },
+        "events": [
+          "a.b.c"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "x"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "a.b.c",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    }
+  ]
+}

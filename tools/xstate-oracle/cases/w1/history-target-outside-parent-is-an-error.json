@@ -1,0 +1,84 @@
+{
+  "id": "history-target-outside-parent-is-an-error",
+  "claim": "A history node's target is resolved as a path under the history's parent, so a bare target q that is not a child of the parent p is an error in XState.",
+  "verdict": "CONFIRMED",
+  "observed": "createMachine accepts the machine; on H the actor stops with status error: Child state 'q' does not exist on 'm.p'.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "H": "hist"
+                  }
+                },
+                "hist": {
+                  "type": "history",
+                  "target": "q"
+                }
+              }
+            },
+            "q": {
+              "on": {
+                "BACK": "p"
+              }
+            }
+          }
+        },
+        "events": [
+          "H"
+        ]
+      },
+      "expect": {
+        "$not": {
+          "steps": {
+            "1": {
+              "status": "active"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "error": "Error: Child state 'q' does not exist on 'm.p'",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "error",
+            "step": "H",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

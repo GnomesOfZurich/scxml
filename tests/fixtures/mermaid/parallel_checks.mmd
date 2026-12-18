@@ -1,0 +1,40 @@
+stateDiagram-v2
+  state screening {
+    state sanctions_screening {
+      sanctions_pending
+      sanctions_escalated
+      sanctions_passed
+      sanctions_blocked
+      [*] --> sanctions_pending
+      sanctions_pending --> sanctions_passed : sanctions_clear
+      sanctions_pending --> sanctions_escalated : sanctions_hit
+      sanctions_escalated --> sanctions_passed : false_positive
+      sanctions_escalated --> sanctions_blocked : confirm_match
+      sanctions_passed --> [*]
+      sanctions_blocked --> [*]
+    }
+    --
+    state fraud_screening {
+      fraud_pending
+      fraud_manual_review
+      fraud_passed
+      fraud_blocked
+      [*] --> fraud_pending
+      fraud_pending --> fraud_passed : risk_low
+      fraud_pending --> fraud_manual_review : risk_high
+      fraud_manual_review --> fraud_passed : analyst_clear
+      fraud_manual_review --> fraud_blocked : analyst_block
+      fraud_passed --> [*]
+      fraud_blocked --> [*]
+    }
+  }
+  ready_to_release
+  released
+  blocked
+  [*] --> screening
+  screening --> ready_to_release : checks_complete #91;ops#46;all_clear#93;
+  screening --> blocked : check_failed
+  screening --> blocked : timeout ⏱PT30M
+  ready_to_release --> released : release
+  released --> [*]
+  blocked --> [*]

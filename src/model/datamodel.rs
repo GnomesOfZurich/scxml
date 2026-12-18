@@ -5,31 +5,51 @@ use serde::{Deserialize, Serialize};
 ///
 /// Maps to `<datamodel>` / `<data>` in W3C SCXML. We store declarations only;
 /// no ECMAScript evaluation or runtime data binding.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(
     feature = "rkyv",
     derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)
 )]
+#[serde(deny_unknown_fields)]
 pub struct DataModel {
     /// Declared data items.
     pub items: Vec<DataItem>,
 }
 
 /// A single data declaration.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(
     feature = "rkyv",
     derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)
 )]
+#[serde(deny_unknown_fields)]
 pub struct DataItem {
     /// Variable identifier (`<data id="...">`).
     pub id: CompactString,
 
-    /// Optional initial value expression (stored as string, not evaluated).
-    pub expr: Option<CompactString>,
+    /// The initial value: the `expr` attribute, the `src` attribute or the
+    /// element's inline content, of which a document writes at most one;
+    /// `None` when it writes none.
+    #[serde(default)]
+    pub value: Option<DataValue>,
+}
 
-    /// Optional source URI for external data.
-    pub src: Option<CompactString>,
+/// Where a data item's initial value comes from: exactly one of `expr`,
+/// `src` and the inline content of `<data>`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(
+    feature = "rkyv",
+    derive(rkyv::Archive, rkyv::Serialize, rkyv::Deserialize)
+)]
+#[serde(rename_all = "snake_case")]
+pub enum DataValue {
+    /// The `expr` attribute: an expression the caller evaluates (stored as
+    /// written, not evaluated).
+    Expr(CompactString),
+    /// The `src` attribute: a URI of external data.
+    Src(CompactString),
+    /// The inline content of the `<data>` element, as written.
+    Content(CompactString),
 }
 
 impl DataModel {
@@ -50,8 +70,7 @@ impl DataItem {
     pub fn new(id: impl Into<CompactString>) -> Self {
         Self {
             id: id.into(),
-            expr: None,
-            src: None,
+            value: None,
         }
     }
 
@@ -59,8 +78,7 @@ impl DataItem {
     pub fn with_expr(id: impl Into<CompactString>, expr: impl Into<CompactString>) -> Self {
         Self {
             id: id.into(),
-            expr: Some(expr.into()),
-            src: None,
+            value: Some(DataValue::Expr(expr.into())),
         }
     }
 }

@@ -1,5 +1,10 @@
 #![cfg(feature = "rkyv")]
 
+// Public, so that the items of the shared module this file does not use are
+// not dead code here: the chart of every form.
+#[path = "common/examples.rs"]
+pub mod examples;
+
 use rkyv::util::AlignedVec;
 use scxml::model::{State, Statechart, Transition};
 
@@ -43,7 +48,8 @@ fn rkyv_serialize_deserialize_roundtrip() {
     .unwrap();
 
     // Verify archived fields match.
-    assert_eq!(archived.initial.as_str(), "draft");
+    let initial: Vec<&str> = archived.initial.iter().map(|i| i.as_str()).collect();
+    assert_eq!(initial, ["draft"]);
     assert_eq!(archived.name.as_ref().unwrap().as_str(), "npa");
     assert_eq!(archived.states.len(), 3);
     assert_eq!(archived.states[0].id.as_str(), "draft");
@@ -65,7 +71,7 @@ fn rkyv_deserialized_chart_is_usable() {
     // Validate the deserialized chart.
     scxml::validate(&deserialized).unwrap();
 
-    assert_eq!(deserialized.initial.as_str(), "draft");
+    assert_eq!(deserialized.initial, ["draft"]);
     assert_eq!(deserialized.states.len(), 3);
     assert_eq!(
         deserialized.states[0].transitions[0].guard.as_deref(),
@@ -137,7 +143,7 @@ fn rkyv_resolved_chart_roundtrip() {
         }],
     );
 
-    let resolved = resolve(&chart);
+    let resolved = resolve(&chart).expect("the chart resolves");
 
     // Zero-copy access path.
     let bytes =
@@ -146,7 +152,7 @@ fn rkyv_resolved_chart_roundtrip() {
     let archived =
         rkyv::api::high::access::<ArchivedResolvedChart, rkyv::rancor::Error>(&bytes).unwrap();
 
-    assert_eq!(archived.initial.as_str(), "idle");
+    assert_eq!(archived.initial.len(), 1);
     assert_eq!(archived.states.len(), 3); // parent + idle + running
     assert_eq!(archived.events.len(), 3); // reset, start, stop
     // events catalog stays sorted in archived form.
@@ -156,11 +162,95 @@ fn rkyv_resolved_chart_roundtrip() {
     // Owned deserialization path.
     let owned: scxml::resolve::ResolvedChart =
         rkyv::from_bytes::<scxml::resolve::ResolvedChart, rkyv::rancor::Error>(&bytes).unwrap();
-    let running = owned.states.iter().find(|s| s.id == "running").unwrap();
-    // own "stop" + inherited "reset" from parent.
-    assert_eq!(running.transitions.len(), 2);
-    assert_eq!(running.transitions[0].event.as_deref(), Some("stop"));
-    assert_eq!(running.transitions[0].defined_in.as_str(), "running");
-    assert_eq!(running.transitions[1].event.as_deref(), Some("reset"));
-    assert_eq!(running.transitions[1].defined_in.as_str(), "parent");
+    assert_eq!(owned, resolved);
+    // The chart enters `idle`, at position 1 (after `parent`).
+    assert_eq!(owned.initial, [scxml::StateId::new(1)]);
+    let running = owned.states.iter().position(|s| s.id == "running").unwrap();
+    // own "stop" + inherited "reset" from parent, each stored once.
+    assert_eq!(owned.transitions.len(), 3);
+    let rows: Vec<(String, &str)> = owned
+        .effective_transitions(scxml::StateId::new(running as u32))
+        .map(|t| {
+            let t = &owned.transitions[t.index()];
+            (
+                t.descriptors[0].to_string(),
+                owned.states[t.source.index()].id.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("stop".to_string(), "running"),
+            ("reset".to_string(), "parent")
+        ]
+    );
+}
+
+#[test]
+fn every_form_chart_round_trips_through_rkyv() {
+    use scxml::resolve::{ArchivedResolvedChart, ResolvedChart, resolve};
+
+    let resolved = resolve(&examples::every_form()).expect("the chart of every form resolves");
+    assert!(
+        resolved.states.iter().any(|s| s.history_default.is_some()),
+        "population: history defaults"
+    );
+    let bytes =
+        rkyv::api::high::to_bytes_in::<_, rkyv::rancor::Error>(&resolved, AlignedVec::<16>::new())
+            .unwrap();
+    let archived =
+        rkyv::api::high::access::<ArchivedResolvedChart, rkyv::rancor::Error>(&bytes).unwrap();
+    assert_eq!(archived.states.len(), resolved.states.len());
+    assert_eq!(archived.actions.len(), resolved.actions.len());
+    let owned = rkyv::from_bytes::<ResolvedChart, rkyv::rancor::Error>(&bytes).unwrap();
+    assert_eq!(owned, resolved);
+    assert_eq!(owned.fingerprint(), resolved.fingerprint());
+}
+
+/// The archive of a resolved chart, read through the checked accessor and
+/// deserialized, equals the chart it was written from.
+#[test]
+fn a_resolved_chart_reads_back_through_the_checked_accessor() {
+    let resolved = scxml::resolve(&npa_chart()).expect("the chart resolves");
+    let bytes =
+        rkyv::api::high::to_bytes_in::<_, rkyv::rancor::Error>(&resolved, AlignedVec::<16>::new())
+            .expect("the resolved chart archives");
+    let archived = scxml::from_archived_resolved_bytes(&bytes).expect("the archive is accepted");
+    assert_eq!(archived.states.len(), resolved.states.len());
+    let back: scxml::ResolvedChart =
+        rkyv::deserialize::<_, rkyv::rancor::Error>(archived).expect("the archive deserializes");
+    assert_eq!(back, resolved);
+}
+
+/// States nested to the default depth limit add no nesting to the resolved
+/// archive, which holds its states in one vector: the checked accessor
+/// accepts it.
+#[test]
+fn a_resolved_chart_of_deeply_nested_states_is_accepted() {
+    let mut state = State::final_state("s64");
+    for level in (0..scxml::DEFAULT_MAX_DEPTH).rev() {
+        let id = format!("s{level}");
+        let child = state.id.to_string();
+        state = State::compound(id, child, vec![state]);
+    }
+    let chart = Statechart::new("s0", vec![state]);
+    let resolved = scxml::resolve(&chart).expect("the chart resolves");
+    let bytes =
+        rkyv::api::high::to_bytes_in::<_, rkyv::rancor::Error>(&resolved, AlignedVec::<16>::new())
+            .expect("the resolved chart archives");
+    let archived = scxml::from_archived_resolved_bytes(&bytes).expect("the archive is accepted");
+    assert_eq!(archived.states.len(), scxml::DEFAULT_MAX_DEPTH + 1);
+}
+
+/// A buffer that is not aligned for the archived types is refused, not read.
+#[test]
+fn a_misaligned_resolved_archive_is_refused() {
+    let resolved = scxml::resolve(&npa_chart()).expect("the chart resolves");
+    let bytes =
+        rkyv::api::high::to_bytes_in::<_, rkyv::rancor::Error>(&resolved, AlignedVec::<16>::new())
+            .expect("the resolved chart archives");
+    let mut shifted = vec![0_u8; bytes.len() + 1];
+    shifted[1..].copy_from_slice(&bytes);
+    assert!(scxml::from_archived_resolved_bytes(&shifted[1..]).is_err());
 }

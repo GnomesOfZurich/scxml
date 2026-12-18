@@ -1,0 +1,417 @@
+{
+  "id": "reserved-event-names-in-on-keys",
+  "claim": "XState raises xstate.done.state.<node id> when a compound reaches a final child, so an on key with that exact name fires on completion while an on key done.state.p (or done.state.p.*) never fires; a key xstate.* on a child takes the parent's delay event xstate.after.<delay>.<node id>, so the parent's delayed transition never fires.",
+  "verdict": "CONFIRMED",
+  "observed": "On reaching p.f the key xstate.done.state.m.p (and xstate.done.state.p on a node with id p) takes the machine to q; the keys done.state.p and done.state.p.* leave it in p.f; at 1000 ms the child key xstate.* runs caught with an event of type xstate.after.1000.m.p and the parent delay to q does not fire.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "on": {
+                "xstate.done.state.m.p": "q"
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "GO": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            },
+            "q": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.q"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "on": {
+                "done.state.p": "q"
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "GO": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            },
+            "q": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.f"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.f"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "f"
+            },
+            "valueText": "{\"p\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "id": "p",
+              "initial": "a",
+              "on": {
+                "done.state.p.*": {
+                  "target": "#q"
+                }
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "on": {
+                    "GO": {
+                      "target": "#f"
+                    }
+                  }
+                },
+                "f": {
+                  "id": "f",
+                  "type": "final"
+                }
+              }
+            },
+            "q": {
+              "id": "q"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "f",
+              "m",
+              "p"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "p"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "f",
+              "m",
+              "p"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "f"
+            },
+            "valueText": "{\"p\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "id": "p",
+              "initial": "a",
+              "on": {
+                "xstate.done.state.p": {
+                  "target": "#q"
+                }
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "on": {
+                    "GO": {
+                      "target": "#f"
+                    }
+                  }
+                },
+                "f": {
+                  "id": "f",
+                  "type": "final"
+                }
+              }
+            },
+            "q": {
+              "id": "q"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "q"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "p"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "q"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "after": {
+                "1000": {
+                  "target": "q",
+                  "actions": "late"
+                }
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "xstate.*": {
+                      "actions": "caught",
+                      "guard": "isAfter"
+                    }
+                  }
+                }
+              }
+            },
+            "q": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ],
+        "guards": {
+          "isAfter": {
+            "eventTypes": [
+              "xstate.after.1000.m.p"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "actions": [
+              "caught"
+            ],
+            "guards": [
+              "isAfter"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [
+              "caught"
+            ],
+            "guards": [
+              "isAfter"
+            ],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,346 @@
+[
+ {
+  "name": "repeated child keys under two compound states, onDone on the first",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"step1\",\"states\":{\"step1\":{\"initial\":\"editing\",\"onDone\":\"step2\",\"states\":{\"editing\":{\"on\":{\"NEXT\":\"done\"}},\"done\":{\"type\":\"final\"}}},\"step2\":{\"initial\":\"editing\",\"states\":{\"editing\":{\"on\":{\"NEXT\":\"done\"}},\"done\":{\"type\":\"final\"}}}}}",
+  "sequences": [
+   [
+    "NEXT",
+    "NEXT"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "onDone that is the empty string beside the state's own completion key",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"initial\":\"a\",\"onDone\":\"\",\"on\":{\"xstate.done.state.m.p\":\"q\"},\"states\":{\"a\":{\"on\":{\"GO\":\"f\",\"SKIP\":\"#m.q\"}},\"f\":{\"type\":\"final\"}}},\"q\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "GO"
+   ],
+   [
+    "SKIP"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "onDone beside the state's own completion key, which it replaces",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"initial\":\"a\",\"onDone\":{\"target\":\"q\",\"actions\":\"onDone\"},\"on\":{\"xstate.done.state.m.p\":{\"target\":\"r\",\"actions\":\"onKey\"}},\"states\":{\"a\":{\"on\":{\"GO\":\"f\",\"R\":\"#m.r\"}},\"f\":{\"type\":\"final\"}}},\"q\":{\"type\":\"final\"},\"r\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "GO"
+   ],
+   [
+    "R"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "always that is the empty string below a state with an always",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"initial\":\"a\",\"always\":\"q\",\"states\":{\"a\":{\"always\":\"\"}}},\"q\":{\"type\":\"final\"}}}",
+  "sequences": [
+   []
+  ],
+  "guards": {}
+ },
+ {
+  "name": "nested parallel states, one event on an outer region, on the inner parallel state and below it",
+  "expect": "Refused: XStateMismatch::MatchOrder",
+  "machine": "{\"id\":\"m\",\"initial\":\"q\",\"states\":{\"q\":{\"type\":\"parallel\",\"states\":{\"rq2\":{\"initial\":\"ax\",\"states\":{\"ax\":{\"on\":{\"e\":\"bx\"}},\"bx\":{\"on\":{\"back\":\"ax\"}}}},\"rq1\":{\"initial\":\"p\",\"states\":{\"p\":{\"type\":\"parallel\",\"on\":{\"e\":\"c2\"},\"states\":{\"r1\":{\"initial\":\"a1\",\"states\":{\"a1\":{}}},\"r2\":{\"initial\":\"a2\",\"states\":{\"a2\":{\"on\":{\"e\":\"#m.z\"}}}}}},\"c2\":{\"on\":{\"back\":\"p\"}}}}}},\"z\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "e"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "onDone of a parallel state with a parallel child",
+  "expect": "Refused: XStateMismatch::Completion",
+  "machine": "{\"id\":\"m\",\"initial\":\"P1\",\"states\":{\"P1\":{\"type\":\"parallel\",\"onDone\":\"end\",\"states\":{\"A\":{\"initial\":\"a1\",\"states\":{\"a1\":{\"on\":{\"ea\":\"af\"}},\"af\":{\"type\":\"final\"}}},\"P2\":{\"type\":\"parallel\",\"states\":{\"B\":{\"initial\":\"b1\",\"states\":{\"b1\":{\"on\":{\"eb\":\"bf\"}},\"bf\":{\"type\":\"final\"}}},\"C\":{\"initial\":\"c1\",\"states\":{\"c1\":{\"on\":{\"ec\":\"cf\"}},\"cf\":{\"type\":\"final\"}}}}}}},\"end\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "ea",
+    "eb",
+    "ec"
+   ],
+   [
+    "eb",
+    "ec",
+    "ea"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "final child of a parallel state",
+  "expect": "Refused: XStateMismatch::Completion",
+  "machine": "{\"id\":\"m\",\"initial\":\"P\",\"states\":{\"P\":{\"type\":\"parallel\",\"states\":{\"F\":{\"type\":\"final\"},\"R\":{\"initial\":\"a\",\"states\":{\"a\":{\"on\":{\"go\":\"f\"}},\"f\":{\"type\":\"final\"}}}}}}}",
+  "sequences": [
+   [
+    "go"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "onDone of a state whose key ends in a dot",
+  "expect": "Refused: XStateMismatch::Completion",
+  "machine": "{\"id\":\"m\",\"initial\":\"p.\",\"states\":{\"p.\":{\"initial\":\"p\",\"onDone\":\"end\",\"states\":{\"p\":{\"initial\":\"x\",\"states\":{\"x\":{\"on\":{\"go\":\"f\"}},\"f\":{\"type\":\"final\"}}}}},\"end\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "go"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "onDone of a region whose key ends in a dot",
+  "expect": "Refused: XStateMismatch::Completion",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"type\":\"parallel\",\"states\":{\"a\":{\"initial\":\"x\",\"states\":{\"x\":{\"on\":{\"GO\":\"f\"}},\"f\":{\"type\":\"final\"}}},\"a.\":{\"initial\":\"y\",\"onDone\":{\"actions\":[\"aDotDone\"]},\"states\":{\"y\":{\"on\":{\"STOP\":\"g\"}},\"g\":{\"type\":\"final\"}}}}}}}",
+  "sequences": [
+   [
+    "GO",
+    "STOP"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "history default that names a history state",
+  "expect": "Refused: XStateMismatch::HistoryDefault",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"initial\":\"c\",\"states\":{\"h\":{\"type\":\"history\",\"target\":\"h2\"},\"h2\":{\"type\":\"history\",\"history\":\"deep\",\"target\":\"c.s\"},\"c\":{\"initial\":\"s\",\"states\":{\"s\":{\"exit\":[\"leaveS\"],\"on\":{\"GO\":\"#m.p.h\"}}}}}}}}",
+  "sequences": [
+   [
+    "GO"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "history state without target under a parent whose initial names a history state",
+  "expect": "Refused: XStateMismatch::HistoryDefault",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"on\":{\"GO\":\"#m.p.h\"}},\"p\":{\"initial\":\"h2\",\"on\":{\"back\":\"#m.a\"},\"states\":{\"h\":{\"type\":\"history\"},\"h2\":{\"type\":\"history\",\"target\":\"x\"},\"x\":{}}}}}",
+  "sequences": [
+   [
+    "GO"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "history target that is an empty array",
+  "expect": "Refused: InvalidValue",
+  "machine": "{\"id\":\"m\",\"initial\":\"x\",\"states\":{\"x\":{\"exit\":\"exX\",\"on\":{\"GO\":\"p.h\"}},\"p\":{\"initial\":\"a\",\"entry\":\"enP\",\"on\":{\"OUT\":\"x\"},\"states\":{\"a\":{\"entry\":\"enA\"},\"h\":{\"type\":\"history\",\"target\":[]}}}}}",
+  "sequences": [
+   [
+    "GO"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "transition target that is null",
+  "expect": "Refused: InvalidValue",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"on\":{\"E\":{\"target\":null},\"GO\":\"b\"}},\"b\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "E"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "state key that starts with a hash beside a node of that id",
+  "expect": "Refused: XStateMismatch::UnusableId",
+  "machine": "{\"id\":\"m\",\"initial\":\"#a\",\"states\":{\"#a\":{\"on\":{\"GO\":\"b\"}},\"x\":{\"id\":\"a\",\"on\":{\"GO\":\"c\"}},\"b\":{\"on\":{\"X\":\"x\"}},\"c\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "GO"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "history node with on, after, entry and exit of its own",
+  "expect": "Refused: UnexpectedKey",
+  "machine": "{\"id\":\"m\",\"initial\":\"q\",\"states\":{\"q\":{\"on\":{\"BACK\":\"p.h\"}},\"p\":{\"initial\":\"a\",\"on\":{\"OUT\":\"q\"},\"states\":{\"a\":{},\"h\":{\"type\":\"history\",\"target\":\"a\",\"on\":{\"NEVER\":\"a\"},\"after\":{\"100\":\"a\"},\"entry\":[\"x\"],\"exit\":[\"y\"]}}}}}",
+  "sequences": [
+   [
+    "BACK",
+    "NEVER",
+    {
+     "advance": 100
+    },
+    "OUT"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "history target that is a hash reference with an escaped dot, found by the second attempt",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"X\",\"states\":{\"X\":{\"id\":\"a\",\"initial\":\"b\",\"states\":{\"b\":{\"on\":{\"N\":\"c\"}},\"c\":{\"on\":{\"H\":{\"target\":\"h\",\"reenter\":true}}},\"h\":{\"type\":\"history\",\"target\":\"#a\\\\.b\"}}}}}",
+  "sequences": [
+   [
+    "N",
+    "H"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "transition into a shallow history state from a child of its parent, with reenter",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"initial\":\"s\",\"on\":{\"out\":\"#m.o\"},\"states\":{\"h\":{\"type\":\"history\"},\"s\":{\"entry\":\"enS\",\"exit\":\"exS\",\"on\":{\"H\":{\"target\":\"h\",\"reenter\":true},\"GO\":\"t\"}},\"t\":{\"on\":{\"BACK\":\"s\"}}}},\"o\":{\"on\":{\"in\":\"#m.p\"}}}}",
+  "sequences": [
+   [
+    "H"
+   ],
+   [
+    "GO",
+    "out",
+    "in",
+    "BACK",
+    "H"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "transition into a shallow history state from a child of its parent, without reenter",
+  "expect": "Refused: XStateMismatch::NoReenter",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"initial\":\"s\",\"on\":{\"out\":\"#m.o\"},\"states\":{\"h\":{\"type\":\"history\"},\"s\":{\"entry\":\"enS\",\"exit\":\"exS\",\"on\":{\"H\":{\"target\":\"h\"},\"GO\":\"t\"}},\"t\":{\"on\":{\"BACK\":\"s\"}}}},\"o\":{\"on\":{\"in\":\"#m.p\"}}}}",
+  "sequences": [
+   [
+    "H"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "transition from inside a region into the history state of its parallel parent",
+  "expect": "Refused: XStateMismatch::Domain",
+  "machine": "{\"id\":\"m\",\"initial\":\"P\",\"states\":{\"P\":{\"type\":\"parallel\",\"entry\":\"enP\",\"exit\":\"exP\",\"states\":{\"r1\":{\"initial\":\"a1\",\"states\":{\"a1\":{\"on\":{\"H\":\"#m.P.h\",\"N\":\"a2\"}},\"a2\":{\"on\":{\"B\":\"a1\"}}}},\"r2\":{\"initial\":\"b1\",\"states\":{\"b1\":{\"on\":{\"X\":\"b1\"}}}},\"h\":{\"type\":\"history\"}}}}}",
+  "sequences": [
+   [
+    "H"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "compound source into a deep history state of its parent, with reenter",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"initial\":\"s\",\"on\":{\"out\":\"#m.o\"},\"states\":{\"h\":{\"type\":\"history\",\"history\":\"deep\",\"target\":\"s.a\"},\"s\":{\"initial\":\"a\",\"exit\":[\"leftS\"],\"on\":{\"back\":{\"target\":\"#m.p.h\",\"reenter\":true}},\"states\":{\"a\":{\"on\":{\"next\":\"b\"}},\"b\":{\"on\":{\"prev\":\"a\"}}}}}},\"o\":{\"on\":{\"in\":\"#m.p\"}}}}",
+  "sequences": [
+   [
+    "back"
+   ],
+   [
+    "next",
+    "back"
+   ],
+   [
+    "next",
+    "out",
+    "in",
+    "back"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "onDone that is an empty array beside the state's own completion key",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"initial\":\"a\",\"onDone\":[],\"on\":{\"xstate.done.state.m.p\":{\"target\":\"r\",\"actions\":\"onKey\"}},\"states\":{\"a\":{\"on\":{\"GO\":\"f\",\"R\":\"#m.r\",\"Q\":\"#m.q\"}},\"f\":{\"type\":\"final\"}}},\"q\":{\"type\":\"final\"},\"r\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "GO"
+   ],
+   [
+    "R"
+   ],
+   [
+    "Q"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "target that is the empty string as the value of an on key",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"exit\":\"exA\",\"on\":{\"E\":\"\",\"GO\":\"b\"}},\"b\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "E",
+    "GO"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "target with two hashes, naming a node whose id starts with a hash",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"on\":{\"GO\":\"##x\"}},\"b\":{\"id\":\"#x\",\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "GO"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "hash segment after an id reference in a target",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"s\",\"states\":{\"s\":{\"on\":{\"GO\":\"#a.#bb\",\"N\":\"a\"}},\"a\":{\"id\":\"a\",\"initial\":\"c\",\"states\":{\"c\":{\"on\":{\"B\":\"#m.s\"}}}},\"z\":{\"id\":\"bb\",\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "GO"
+   ],
+   [
+    "N",
+    "B",
+    "GO"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "escaped hash as a segment of a target path",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"s\",\"states\":{\"s\":{\"on\":{\"GO\":\"a.\\\\#bb\",\"N\":\"a\"}},\"a\":{\"id\":\"a\",\"initial\":\"c\",\"states\":{\"c\":{\"on\":{\"B\":\"#m.s\"}}}},\"z\":{\"id\":\"bb\",\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "GO"
+   ],
+   [
+    "N",
+    "B",
+    "GO"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "hash segment of a target path split again at its escaped dot",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"s\",\"states\":{\"s\":{\"on\":{\"GO\":\"s.#a\\\\.b\",\"N\":\"a.c\",\"D\":\"d\"}},\"a\":{\"id\":\"a\",\"initial\":\"b\",\"states\":{\"b\":{\"on\":{\"B\":\"#m.s\"}},\"c\":{\"type\":\"final\"}}},\"d\":{\"id\":\"a.b\",\"type\":\"final\"}}}",
+  "sequences": [
+   [
+    "GO",
+    "B",
+    "N"
+   ],
+   [
+    "D"
+   ]
+  ],
+  "guards": {}
+ }
+]

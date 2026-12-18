@@ -1,0 +1,82 @@
+{
+  "id": "history-default-empty-array-enters-nothing",
+  "claim": "A history state whose target is an empty array has no effective target in XState when nothing is recorded: the domain is the source, so the source x is not exited, p is entered, and nothing is entered below p.",
+  "verdict": "CONTRADICTED",
+  "observed": "GO runs no action and the configuration stays {m, x}: x is not exited, as claimed, but p is not entered either. The part of the claim that p is entered fails; the transition behaves as a targetless one.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "x": {
+              "exit": "exX",
+              "on": {
+                "GO": "p.h"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "entry": "enP",
+              "states": {
+                "a": {
+                  "entry": "enA"
+                },
+                "h": {
+                  "type": "history",
+                  "target": []
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "enP"
+            ],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.x"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    }
+  ]
+}

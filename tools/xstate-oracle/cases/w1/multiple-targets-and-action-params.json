@@ -1,0 +1,122 @@
+{
+  "id": "multiple-targets-and-action-params",
+  "claim": "XState holds several targets (one per parallel region) and named action params: target [p.a.a2, p.b.b2] enters both non-default children, and an action {type: notify, params: {channel: ops}} runs with its params.",
+  "verdict": "CONFIRMED",
+  "observed": "GO gives {p: {a: a2, b: b2}} and runs notify with params {channel: ops}.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": {
+                  "target": [
+                    "p.a.a2",
+                    "p.b.b2"
+                  ]
+                }
+              },
+              "exit": [
+                {
+                  "type": "notify",
+                  "params": {
+                    "channel": "ops"
+                  }
+                }
+              ]
+            },
+            "p": {
+              "type": "parallel",
+              "states": {
+                "a": {
+                  "initial": "a1",
+                  "states": {
+                    "a1": {},
+                    "a2": {}
+                  }
+                },
+                "b": {
+                  "initial": "b1",
+                  "states": {
+                    "b1": {},
+                    "b2": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "p": {
+                "a": "a2",
+                "b": "b2"
+              }
+            },
+            "actions": [
+              {
+                "type": "notify",
+                "params": {
+                  "channel": "ops"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              {
+                "params": {
+                  "channel": "ops"
+                },
+                "type": "notify"
+              }
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a",
+              "m.p.a.a2",
+              "m.p.b",
+              "m.p.b.b2"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": {
+                "a": "a2",
+                "b": "b2"
+              }
+            },
+            "valueText": "{\"p\":{\"a\":\"a2\",\"b\":\"b2\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

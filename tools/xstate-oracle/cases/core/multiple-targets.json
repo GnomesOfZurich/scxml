@@ -1,0 +1,230 @@
+{
+  "id": "multiple-targets",
+  "claim": "A target may be an array: each element is resolved on its own, all are entered, and the domain is the least common ancestor of the source and all targets; nothing validates the array; '' counts as no target.",
+  "verdict": "CONFIRMED",
+  "observed": "Targets [#m.P.r1.y, #m.P.r2.y] enter both regions at y. Targets [b, c], two siblings in one compound state, are accepted and leave both m.b and m.c active (value \"b\"). Target '' runs only the action t, with no exit or entry.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": {
+                  "target": [
+                    "#m.P.r1.y",
+                    "#m.P.r2.y"
+                  ]
+                }
+              }
+            },
+            "P": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "x",
+                  "states": {
+                    "x": {},
+                    "y": {}
+                  }
+                },
+                "r2": {
+                  "initial": "x",
+                  "states": {
+                    "x": {},
+                    "y": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.y",
+              "m.P.r2",
+              "m.P.r2.y"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.y",
+              "m.P.r2",
+              "m.P.r2.y"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "P": {
+                "r1": "y",
+                "r2": "y"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"y\",\"r2\":\"y\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": {
+                  "target": [
+                    "b",
+                    "c"
+                  ]
+                }
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": "enA",
+              "exit": "exA",
+              "on": {
+                "GO": {
+                  "target": "",
+                  "actions": "t"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "actions": [
+              "t"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

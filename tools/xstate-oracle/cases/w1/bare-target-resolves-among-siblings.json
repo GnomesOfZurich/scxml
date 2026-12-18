@@ -1,0 +1,243 @@
+{
+  "id": "bare-target-resolves-among-siblings",
+  "claim": "A bare target is a path under the source's parent, .x is under the source and #id is by node id: from p.a the bare target q (not a child of p) and from the top-level q the bare target a (a child of p) each make createMachine throw Invalid transition definition for state node; same-named states under different parents are valid.",
+  "verdict": "CONFIRMED",
+  "observed": "createMachine throws Invalid transition definition for state node 'm.p.a': Child state 'q' does not exist on 'm.p', and for 'm.q': Child state 'a' does not exist on 'm'; .b from p enters p.b and #qq enters q; two regions each with children empty and filled run, FILL2 moving only r2.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "OUT": "q"
+                  }
+                }
+              }
+            },
+            "q": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "Invalid transition definition for state node 'm.p.a'"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Invalid transition definition for state node 'm.p.a':\nChild state 'q' does not exist on 'm.p'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {}
+              }
+            },
+            "q": {
+              "on": {
+                "IN": "a"
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "Invalid transition definition for state node 'm.q'"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Invalid transition definition for state node 'm.q':\nChild state 'a' does not exist on 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "on": {
+                "GO": ".b",
+                "OUT": "#qq"
+              },
+              "states": {
+                "a": {},
+                "b": {}
+              }
+            },
+            "q": {
+              "id": "qq"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "OUT"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "p": "b"
+            }
+          },
+          "2": {
+            "value": "q"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "qq"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "r1": {
+              "initial": "empty",
+              "states": {
+                "empty": {
+                  "on": {
+                    "FILL1": "filled"
+                  }
+                },
+                "filled": {}
+              }
+            },
+            "r2": {
+              "initial": "empty",
+              "states": {
+                "empty": {
+                  "on": {
+                    "FILL2": "filled"
+                  }
+                },
+                "filled": {}
+              }
+            }
+          }
+        },
+        "events": [
+          "FILL2"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "r1": "empty",
+              "r2": "filled"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.r1",
+              "m.r1.empty",
+              "m.r2",
+              "m.r2.empty"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "r1": "empty",
+              "r2": "empty"
+            },
+            "valueText": "{\"r1\":\"empty\",\"r2\":\"empty\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.r1",
+              "m.r1.empty",
+              "m.r2",
+              "m.r2.filled"
+            ],
+            "status": "active",
+            "step": "FILL2",
+            "value": {
+              "r1": "empty",
+              "r2": "filled"
+            },
+            "valueText": "{\"r1\":\"empty\",\"r2\":\"filled\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

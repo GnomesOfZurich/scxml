@@ -1,0 +1,288 @@
+{
+  "id": "wildcard-takes-internal-events",
+  "claim": "'*' also matches XState's internal events: a '*' key in a proper descendant of a state with an after key takes the delayed event, so the delayed transition never fires; on the same node the exact after key wins; '*' takes the done event of a compound state.",
+  "verdict": "CONFIRMED",
+  "observed": "A '*' key on child c takes xstate.after.100.m.P (action star) and P's delayed transition never fires, even 1000 ms later. On the same node the exact after key wins (late, no star). A '*' key on Q takes Q's done event (starQ) when its final child is entered.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "initial": "c",
+              "after": {
+                "100": "late"
+              },
+              "states": {
+                "c": {
+                  "on": {
+                    "*": {
+                      "actions": "star"
+                    }
+                  }
+                }
+              }
+            },
+            "Q": {
+              "on": {
+                "*": {
+                  "actions": "starQ"
+                }
+              },
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "FIN": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            },
+            "late": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          },
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "star"
+            ],
+            "value": {
+              "P": "c"
+            }
+          },
+          "2": {
+            "value": {
+              "P": "c"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.c"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": "c"
+            },
+            "valueText": "{\"P\":\"c\"}"
+          },
+          {
+            "actions": [
+              "star"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.c"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "P": "c"
+            },
+            "valueText": "{\"P\":\"c\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.c"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "P": "c"
+            },
+            "valueText": "{\"P\":\"c\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c",
+          "states": {
+            "c": {
+              "after": {
+                "100": "late"
+              },
+              "on": {
+                "*": {
+                  "actions": "star"
+                }
+              }
+            },
+            "late": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "late",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.c"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "c",
+            "valueText": "\"c\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.late"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": "late",
+            "valueText": "\"late\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "Q",
+          "states": {
+            "P": {
+              "initial": "c",
+              "after": {
+                "100": "late"
+              },
+              "states": {
+                "c": {
+                  "on": {
+                    "*": {
+                      "actions": "star"
+                    }
+                  }
+                }
+              }
+            },
+            "Q": {
+              "on": {
+                "*": {
+                  "actions": "starQ"
+                }
+              },
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "FIN": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            },
+            "late": {}
+          }
+        },
+        "events": [
+          "FIN"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "starQ"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Q",
+              "m.Q.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "Q": "a"
+            },
+            "valueText": "{\"Q\":\"a\"}"
+          },
+          {
+            "actions": [
+              "starQ"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Q",
+              "m.Q.f"
+            ],
+            "status": "active",
+            "step": "FIN",
+            "value": {
+              "Q": "f"
+            },
+            "valueText": "{\"Q\":\"f\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

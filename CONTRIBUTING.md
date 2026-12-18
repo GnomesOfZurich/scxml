@@ -1,32 +1,180 @@
 # Contributing to scxml
 
-Contributions are welcome. Bug reports, feature requests, documentation
-improvements, and code contributions are all appreciated.
+Bug reports, feature requests, documentation and code are welcome.
 
-## How to contribute
+## Pull requests
 
-1. Fork the repository and create your branch from `main`.
-2. Write clear, idiomatic Rust following the project's conventions.
+1. Fork the repository and branch from `release/next`.
+2. Follow the project's Rust conventions (AGENTS.md states them).
 3. Add tests for new features and bug fixes.
-4. Run the full test suite before submitting:
+4. Run before submitting:
    ```bash
    cargo test --all-features
-   cargo clippy --all-features
+   cargo clippy --all-features --all-targets -- -D warnings
+   cargo fmt --check
+   scripts/gates/matrix.sh /tmp/gates.results @lint   # or @tests, @docs, @msrv; no group runs all four
+   bash scripts/ci/check-docs.sh
    ```
-5. Open a pull request with a clear description of your changes.
+5. Write a line under `## [Unreleased]` at the top of CHANGELOG.md for a
+   change a user sees; the first change after a release adds that heading
+   above the release's own, and its link reference
+   (`[Unreleased]: https://github.com/GnomesOfZurich/scxml/compare/vX.Y.Z...HEAD`,
+   from the last tag) at the end of the file. Write a row in MIGRATION.md
+   for a change that breaks code written against the last release.
+6. Open a pull request against `release/next` that describes the change.
+
+## Testing
+
+The suite holds property tests (proptest) and a W3C conformance subset.
+
+```bash
+cargo test                                   # default features
+cargo test --all-features                    # every feature
+cargo test --test w3c_subset                 # W3C conformance subset
+cargo clippy --all-features --all-targets    # lint
+scripts/gates/matrix.sh --list               # the CI matrix's steps and groups
+```
+
+## Branches
+
+Every change lands on `release/next` by pull request, one at a time. `main`
+holds releases only: one squashed commit per release, from the release pull
+request a maintainer opens from `release/next`. A fix to a released line
+goes to `release/X.Y.x` when that branch exists, and is merged forward into
+`release/next`.
+
+## What runs on a pull request
+
+Every job of `.github/workflows/ci.yml` runs on a pull request into
+`release/next`, `release/X.Y.x` or `main`. Each calls a script you can run:
+
+- `scripts/gates/matrix.sh <results-file>`: format; clippy for the default
+  build, all features, each feature alone and wasm32; the tests and
+  doc-tests of every feature set; rustdoc for every feature set; the docs.rs
+  build on the nightly `scripts/gates/nightly-toolchain` names; and the
+  minimum Rust (`rust-version` in Cargo.toml) for every feature set and
+  target. `scripts/gates/matrix.sh --list` prints its steps and groups.
+  CI runs `@tests` in parts, `@tests/<part>`, each on a runner of its own;
+  the check "Tests (ubuntu-latest)", "Tests (macos-latest)" or "Tests
+  (windows-latest)" passes only when every part of that system passed.
+- `bash scripts/ci/require-tests.sh --logs <matrix logs> --list
+  scripts/ci/required-tests.txt`: fails unless every listed test ran and
+  passed, in the log of its step or in the logs of that step's parts.
+- `scripts/gates/semver.sh` and `scripts/ci/check-breaks.sh`: each break
+  against the last release needs its row in MIGRATION.md and its line in
+  CHANGELOG.md. CI runs the check on the exact release
+  `scripts/gates/semver-toolchain` names, one the pinned cargo-semver-checks
+  reads, since a new stable may write rustdoc JSON it does not read yet.
+- The checks under `scripts/ci/`: `check-workflows.sh`, `check-unsafe.sh`,
+  `check-allows.sh`, `check-test-labels.sh`, `check-docs.sh`,
+  `check-cooldown.sh`, `check-demo.sh` and `coverage.sh`, each with a
+  `--self-test`, and `scripts/gates/check-features.sh`, which has none.
+  `coverage.sh` judges the library's line coverage against 95.6% and prints
+  the bindings' figure (`bindings (wasm/src), not counted`) after it, not
+  judged.
+- `node scripts/ci/check-wasm-multivalue.mjs pkg/*.wasm` (with a
+  `--self-test`), after the npm package is built: no function of its
+  WebAssembly but an export returns more than one value, a return rustc can
+  miscompile at -O on wasm32 (rust-lang/rust#127318). The release runs it
+  on the optimised package before it attests the files.
+- `scripts/gates/matrix.sh <results-file> lean-build lean-oracle` (the job
+  "Lean model", with `SCXML_LEAN_ORACLE_SEED=0` and
+  `SCXML_LEAN_ORACLE_CASES=500`), on the Lean release `lean/lean-toolchain`
+  names: `lake build --wfail` checks the proofs of the model in `lean/` and
+  builds its oracle, then the ignored test `tests/lean_oracle.rs` compares
+  the interpreter and the validator with it. `bash
+  scripts/ci/require-tests.sh --logs <matrix logs> --list
+  scripts/ci/required-tests-lean.txt` fails unless that test ran and
+  passed. Without `lake` on the path, lean-build is skipped.
+- `scripts/gates/matrix.sh <results-file> codegen-floor` (in `@msrv`)
+  compiles the code generator's goldens with the Rust release
+  `GENERATED_CODE_MIN_RUST` names (1.85.0), which must be installed beside
+  the minimum Rust.
+
+CI builds on three Rust releases: the minimum and stable (the channel
+`rust-toolchain.toml` names) must pass; beta, an early warning of new lints,
+may fail. No job restores a build cache. A pull request into `release/next`
+also runs `mutants.yml` (cargo-mutants on the changed lines; a surviving
+mutant fails it) and `hardening.yml` (the fuzz targets and the never-panic
+properties with many cases). Run `scripts/gates/matrix.sh /tmp/gates.results`
+and `scripts/ci/check-workflows.sh` before you open one.
+
+## Golden files
+
+Golden files under `tests/golden/` change only through `SCXML_BLESS=1` and
+the test that writes them, in the commit that changes what they pin. The
+commit message gives the reason.
+
+Every golden is frozen: `fingerprints.v1.txt`, `canonical_bytes.hex`,
+`ir/layout-1.json`, the generated modules under `codegen/` and
+`codegen/shared/`, and the W3C conformance table `tests/w3c/conformance.tsv`.
+A bless refuses to change a frozen golden ("is frozen: a bless does not
+change it"). `SCXML_BLESS=1` still creates a missing golden, unfrozen. To
+change a frozen golden on purpose, put its marker back in a commit of its
+own with the reason: the first line of a text golden, or the file
+`<golden>.unfrozen` beside a generated module (`tests/common/golden.rs`
+gives both). Bless, then remove the marker before the release:
+`check-release-agreement.sh` refuses an unfrozen golden.
+
+## How a release is made
+
+1. On `release/next`, set the version in Cargo.toml and in wasm/Cargo.toml
+   (the npm package takes its version from the second, and the release
+   refuses the two when they differ), and turn the `## [Unreleased]` heading
+   at the top of CHANGELOG.md into the dated `## [X.Y.Z] - YYYY-MM-DD`
+   heading, and its link reference at the end of the file into `[X.Y.Z]`,
+   the comparison of the previous tag with `vX.Y.Z`.
+2. Open the release pull request from `release/next` into `main` and merge
+   it as one squashed commit.
+3. `tag.yml` checks that Cargo.toml, wasm/Cargo.toml and CHANGELOG.md
+   agree (`scripts/ci/check-release-agreement.sh`), creates the tag
+   `vX.Y.Z` at that commit and starts `release.yml`.
+4. `release.yml` checks that the tag is on `main` (or a `release/X.Y.x`
+   branch) and agrees with Cargo.toml, wasm/Cargo.toml and CHANGELOG.md.
+   It runs all of `ci.yml` and the semver check on the tagged commit,
+   packages the crate and the npm package once with two SBOMs (library and
+   bindings), builds the npm package a second time independently and
+   requires the same bytes, attests the files, and waits for a maintainer's
+   approval.
+5. After the approval it publishes the crate to crates.io. After a second
+   approval, once crates.io holds the attested crate, it publishes the npm
+   package. Both use trusted publishing (no stored token) and skip a registry
+   that already has the version, so a re-run completes a release that
+   stopped part-way. It attaches the files to the GitHub release and brings
+   `release/next` level with `main`. To re-run a release:
+   `gh workflow run release.yml --ref vX.Y.Z`.
+
+A dry run is the release run with the approval rejected: the packages, the
+SBOMs and the independent npm build run, nothing is attested or published,
+and the same tag can run again.
+
+## Dependency updates
+
+No dependency version younger than seven days enters a lockfile.
+`.cargo/config.toml` holds the resolver to that age.
+`scripts/ci/check-cooldown.sh` checks every lockfile in CI.
+
+The commit that brings a younger version ends with one of these trailers,
+naming the crate:
+
+| Trailer | When |
+|---------|------|
+| `Cooldown-Exempt: <advisory id> <crate>` | The version fixes a published advisory (RUSTSEC or GHSA id). |
+| `Cooldown-Exempt: yanked <crate>` | Every release of the crate in the same semver-compatible series, from the one the lockfile held up to but not including the young one, is yanked. The check reads this from the local registry index and refuses the entry when it cannot. |
+
+Resolve the update with `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow`, then
+check that no other lockfile entry moved.
 
 ## License
 
-By contributing, you agree that your contributions will be dual-licensed
-under the [MIT](./LICENSE-MIT) and [Apache-2.0](./LICENSE-APACHE) licenses.
+Contributions are dual-licensed under [MIT](./LICENSE-MIT) and
+[Apache-2.0](./LICENSE-APACHE). By contributing, you agree to this.
 
 ## Reporting issues
 
-Use [GitHub Issues](https://github.com/GnomesOfZurich/scxml/issues) for
-bug reports and feature requests. Include steps to reproduce and expected
-behaviour.
+Use [GitHub Issues](https://github.com/GnomesOfZurich/scxml/issues) for bugs
+and feature requests. Include steps to reproduce and the expected behaviour.
 
 ## Security
 
-If you discover a security vulnerability, please email security@gnomes.ch
-rather than opening a public issue.
+Email security@gnomes.ch. Do not open a public issue.

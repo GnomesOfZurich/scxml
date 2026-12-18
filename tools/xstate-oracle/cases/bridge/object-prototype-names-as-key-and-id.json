@@ -1,0 +1,5646 @@
+{
+  "id": "object-prototype-names-as-key-and-id",
+  "claim": "A state written with one text as its key and its id, as the exporter writes a state, runs as any other state when the text is a property name of Object.prototype other than __proto__ and the state is not a history state; a history state written so fails when it is entered, for every name, and a state written so under __proto__ is never entered properly.",
+  "verdict": "CONFIRMED",
+  "observed": "For the eleven names other than __proto__ the compound state with the name as key and id, a history child, a delay and an onDone runs every step as the same machine with plainName. For __proto__ its entry action runs, the state value is {} and its transitions never run. A history state with the name as key and id gives the error status when GO enters it, for all twelve names.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "id": "s",
+              "on": {
+                "GO": "#constructor",
+                "GOH": "#h"
+              }
+            },
+            "constructor": {
+              "initial": "a",
+              "entry": "enN",
+              "exit": "exN",
+              "after": {
+                "100": {
+                  "actions": "late"
+                }
+              },
+              "onDone": {
+                "actions": "done"
+              },
+              "on": {
+                "E": {
+                  "actions": "actN"
+                },
+                "OUT": "#s"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "on": {
+                    "NEXT": "#b",
+                    "fin": "#f"
+                  }
+                },
+                "b": {
+                  "id": "b"
+                },
+                "f": {
+                  "id": "f",
+                  "type": "final"
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history"
+                }
+              },
+              "id": "constructor"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E",
+          "NEXT",
+          "OUT",
+          "GOH",
+          "E",
+          {
+            "advance": 100
+          },
+          "OUT",
+          "GO",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "s",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": {
+              "constructor": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "2": {
+            "status": "active",
+            "value": {
+              "constructor": "a"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "3": {
+            "status": "active",
+            "value": {
+              "constructor": "b"
+            },
+            "actions": []
+          },
+          "4": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "5": {
+            "status": "active",
+            "value": {
+              "constructor": "b"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "6": {
+            "status": "active",
+            "value": {
+              "constructor": "b"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "7": {
+            "status": "active",
+            "value": {
+              "constructor": "b"
+            },
+            "actions": [
+              "late"
+            ]
+          },
+          "8": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "9": {
+            "status": "active",
+            "value": {
+              "constructor": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "10": {
+            "status": "active",
+            "value": {
+              "constructor": "f"
+            },
+            "actions": [
+              "done"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "constructor",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "constructor": "a"
+            },
+            "valueText": "{\"constructor\":\"a\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "constructor",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "constructor": "a"
+            },
+            "valueText": "{\"constructor\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "b",
+              "constructor",
+              "m"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {
+              "constructor": "b"
+            },
+            "valueText": "{\"constructor\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "constructor",
+              "m"
+            ],
+            "status": "active",
+            "step": "GOH",
+            "value": {
+              "constructor": "b"
+            },
+            "valueText": "{\"constructor\":\"b\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "constructor",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "constructor": "b"
+            },
+            "valueText": "{\"constructor\":\"b\"}"
+          },
+          {
+            "actions": [
+              "late"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "constructor",
+              "m"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "constructor": "b"
+            },
+            "valueText": "{\"constructor\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "constructor",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "constructor": "a"
+            },
+            "valueText": "{\"constructor\":\"a\"}"
+          },
+          {
+            "actions": [
+              "done"
+            ],
+            "guards": [],
+            "nodes": [
+              "constructor",
+              "f",
+              "m"
+            ],
+            "status": "active",
+            "step": "fin",
+            "value": {
+              "constructor": "f"
+            },
+            "valueText": "{\"constructor\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "id": "p",
+              "initial": "a",
+              "on": {
+                "OUT": "#x"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "entry": "enA"
+                },
+                "b": {
+                  "id": "b",
+                  "entry": "enB"
+                },
+                "constructor": {
+                  "id": "constructor",
+                  "type": "history"
+                }
+              }
+            },
+            "x": {
+              "id": "x",
+              "on": {
+                "GO": "#constructor",
+                "IN": "#b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "OUT",
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "IN",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "id": "s",
+              "on": {
+                "GO": "#hasOwnProperty",
+                "GOH": "#h"
+              }
+            },
+            "hasOwnProperty": {
+              "initial": "a",
+              "entry": "enN",
+              "exit": "exN",
+              "after": {
+                "100": {
+                  "actions": "late"
+                }
+              },
+              "onDone": {
+                "actions": "done"
+              },
+              "on": {
+                "E": {
+                  "actions": "actN"
+                },
+                "OUT": "#s"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "on": {
+                    "NEXT": "#b",
+                    "fin": "#f"
+                  }
+                },
+                "b": {
+                  "id": "b"
+                },
+                "f": {
+                  "id": "f",
+                  "type": "final"
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history"
+                }
+              },
+              "id": "hasOwnProperty"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E",
+          "NEXT",
+          "OUT",
+          "GOH",
+          "E",
+          {
+            "advance": 100
+          },
+          "OUT",
+          "GO",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "s",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": {
+              "hasOwnProperty": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "2": {
+            "status": "active",
+            "value": {
+              "hasOwnProperty": "a"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "3": {
+            "status": "active",
+            "value": {
+              "hasOwnProperty": "b"
+            },
+            "actions": []
+          },
+          "4": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "5": {
+            "status": "active",
+            "value": {
+              "hasOwnProperty": "b"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "6": {
+            "status": "active",
+            "value": {
+              "hasOwnProperty": "b"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "7": {
+            "status": "active",
+            "value": {
+              "hasOwnProperty": "b"
+            },
+            "actions": [
+              "late"
+            ]
+          },
+          "8": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "9": {
+            "status": "active",
+            "value": {
+              "hasOwnProperty": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "10": {
+            "status": "active",
+            "value": {
+              "hasOwnProperty": "f"
+            },
+            "actions": [
+              "done"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "hasOwnProperty",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "hasOwnProperty": "a"
+            },
+            "valueText": "{\"hasOwnProperty\":\"a\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "hasOwnProperty",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "hasOwnProperty": "a"
+            },
+            "valueText": "{\"hasOwnProperty\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "b",
+              "hasOwnProperty",
+              "m"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {
+              "hasOwnProperty": "b"
+            },
+            "valueText": "{\"hasOwnProperty\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "hasOwnProperty",
+              "m"
+            ],
+            "status": "active",
+            "step": "GOH",
+            "value": {
+              "hasOwnProperty": "b"
+            },
+            "valueText": "{\"hasOwnProperty\":\"b\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "hasOwnProperty",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "hasOwnProperty": "b"
+            },
+            "valueText": "{\"hasOwnProperty\":\"b\"}"
+          },
+          {
+            "actions": [
+              "late"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "hasOwnProperty",
+              "m"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "hasOwnProperty": "b"
+            },
+            "valueText": "{\"hasOwnProperty\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "hasOwnProperty",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "hasOwnProperty": "a"
+            },
+            "valueText": "{\"hasOwnProperty\":\"a\"}"
+          },
+          {
+            "actions": [
+              "done"
+            ],
+            "guards": [],
+            "nodes": [
+              "f",
+              "hasOwnProperty",
+              "m"
+            ],
+            "status": "active",
+            "step": "fin",
+            "value": {
+              "hasOwnProperty": "f"
+            },
+            "valueText": "{\"hasOwnProperty\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "id": "p",
+              "initial": "a",
+              "on": {
+                "OUT": "#x"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "entry": "enA"
+                },
+                "b": {
+                  "id": "b",
+                  "entry": "enB"
+                },
+                "hasOwnProperty": {
+                  "id": "hasOwnProperty",
+                  "type": "history"
+                }
+              }
+            },
+            "x": {
+              "id": "x",
+              "on": {
+                "GO": "#hasOwnProperty",
+                "IN": "#b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "OUT",
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "IN",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "id": "s",
+              "on": {
+                "GO": "#isPrototypeOf",
+                "GOH": "#h"
+              }
+            },
+            "isPrototypeOf": {
+              "initial": "a",
+              "entry": "enN",
+              "exit": "exN",
+              "after": {
+                "100": {
+                  "actions": "late"
+                }
+              },
+              "onDone": {
+                "actions": "done"
+              },
+              "on": {
+                "E": {
+                  "actions": "actN"
+                },
+                "OUT": "#s"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "on": {
+                    "NEXT": "#b",
+                    "fin": "#f"
+                  }
+                },
+                "b": {
+                  "id": "b"
+                },
+                "f": {
+                  "id": "f",
+                  "type": "final"
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history"
+                }
+              },
+              "id": "isPrototypeOf"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E",
+          "NEXT",
+          "OUT",
+          "GOH",
+          "E",
+          {
+            "advance": 100
+          },
+          "OUT",
+          "GO",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "s",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": {
+              "isPrototypeOf": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "2": {
+            "status": "active",
+            "value": {
+              "isPrototypeOf": "a"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "3": {
+            "status": "active",
+            "value": {
+              "isPrototypeOf": "b"
+            },
+            "actions": []
+          },
+          "4": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "5": {
+            "status": "active",
+            "value": {
+              "isPrototypeOf": "b"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "6": {
+            "status": "active",
+            "value": {
+              "isPrototypeOf": "b"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "7": {
+            "status": "active",
+            "value": {
+              "isPrototypeOf": "b"
+            },
+            "actions": [
+              "late"
+            ]
+          },
+          "8": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "9": {
+            "status": "active",
+            "value": {
+              "isPrototypeOf": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "10": {
+            "status": "active",
+            "value": {
+              "isPrototypeOf": "f"
+            },
+            "actions": [
+              "done"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "isPrototypeOf",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "isPrototypeOf": "a"
+            },
+            "valueText": "{\"isPrototypeOf\":\"a\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "isPrototypeOf",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "isPrototypeOf": "a"
+            },
+            "valueText": "{\"isPrototypeOf\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "b",
+              "isPrototypeOf",
+              "m"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {
+              "isPrototypeOf": "b"
+            },
+            "valueText": "{\"isPrototypeOf\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "isPrototypeOf",
+              "m"
+            ],
+            "status": "active",
+            "step": "GOH",
+            "value": {
+              "isPrototypeOf": "b"
+            },
+            "valueText": "{\"isPrototypeOf\":\"b\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "isPrototypeOf",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "isPrototypeOf": "b"
+            },
+            "valueText": "{\"isPrototypeOf\":\"b\"}"
+          },
+          {
+            "actions": [
+              "late"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "isPrototypeOf",
+              "m"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "isPrototypeOf": "b"
+            },
+            "valueText": "{\"isPrototypeOf\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "isPrototypeOf",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "isPrototypeOf": "a"
+            },
+            "valueText": "{\"isPrototypeOf\":\"a\"}"
+          },
+          {
+            "actions": [
+              "done"
+            ],
+            "guards": [],
+            "nodes": [
+              "f",
+              "isPrototypeOf",
+              "m"
+            ],
+            "status": "active",
+            "step": "fin",
+            "value": {
+              "isPrototypeOf": "f"
+            },
+            "valueText": "{\"isPrototypeOf\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "id": "p",
+              "initial": "a",
+              "on": {
+                "OUT": "#x"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "entry": "enA"
+                },
+                "b": {
+                  "id": "b",
+                  "entry": "enB"
+                },
+                "isPrototypeOf": {
+                  "id": "isPrototypeOf",
+                  "type": "history"
+                }
+              }
+            },
+            "x": {
+              "id": "x",
+              "on": {
+                "GO": "#isPrototypeOf",
+                "IN": "#b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "OUT",
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "IN",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "id": "s",
+              "on": {
+                "GO": "#propertyIsEnumerable",
+                "GOH": "#h"
+              }
+            },
+            "propertyIsEnumerable": {
+              "initial": "a",
+              "entry": "enN",
+              "exit": "exN",
+              "after": {
+                "100": {
+                  "actions": "late"
+                }
+              },
+              "onDone": {
+                "actions": "done"
+              },
+              "on": {
+                "E": {
+                  "actions": "actN"
+                },
+                "OUT": "#s"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "on": {
+                    "NEXT": "#b",
+                    "fin": "#f"
+                  }
+                },
+                "b": {
+                  "id": "b"
+                },
+                "f": {
+                  "id": "f",
+                  "type": "final"
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history"
+                }
+              },
+              "id": "propertyIsEnumerable"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E",
+          "NEXT",
+          "OUT",
+          "GOH",
+          "E",
+          {
+            "advance": 100
+          },
+          "OUT",
+          "GO",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "s",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": {
+              "propertyIsEnumerable": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "2": {
+            "status": "active",
+            "value": {
+              "propertyIsEnumerable": "a"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "3": {
+            "status": "active",
+            "value": {
+              "propertyIsEnumerable": "b"
+            },
+            "actions": []
+          },
+          "4": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "5": {
+            "status": "active",
+            "value": {
+              "propertyIsEnumerable": "b"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "6": {
+            "status": "active",
+            "value": {
+              "propertyIsEnumerable": "b"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "7": {
+            "status": "active",
+            "value": {
+              "propertyIsEnumerable": "b"
+            },
+            "actions": [
+              "late"
+            ]
+          },
+          "8": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "9": {
+            "status": "active",
+            "value": {
+              "propertyIsEnumerable": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "10": {
+            "status": "active",
+            "value": {
+              "propertyIsEnumerable": "f"
+            },
+            "actions": [
+              "done"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "propertyIsEnumerable"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "propertyIsEnumerable": "a"
+            },
+            "valueText": "{\"propertyIsEnumerable\":\"a\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "propertyIsEnumerable"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "propertyIsEnumerable": "a"
+            },
+            "valueText": "{\"propertyIsEnumerable\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "propertyIsEnumerable"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {
+              "propertyIsEnumerable": "b"
+            },
+            "valueText": "{\"propertyIsEnumerable\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "propertyIsEnumerable"
+            ],
+            "status": "active",
+            "step": "GOH",
+            "value": {
+              "propertyIsEnumerable": "b"
+            },
+            "valueText": "{\"propertyIsEnumerable\":\"b\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "propertyIsEnumerable"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "propertyIsEnumerable": "b"
+            },
+            "valueText": "{\"propertyIsEnumerable\":\"b\"}"
+          },
+          {
+            "actions": [
+              "late"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "propertyIsEnumerable"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "propertyIsEnumerable": "b"
+            },
+            "valueText": "{\"propertyIsEnumerable\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "propertyIsEnumerable"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "propertyIsEnumerable": "a"
+            },
+            "valueText": "{\"propertyIsEnumerable\":\"a\"}"
+          },
+          {
+            "actions": [
+              "done"
+            ],
+            "guards": [],
+            "nodes": [
+              "f",
+              "m",
+              "propertyIsEnumerable"
+            ],
+            "status": "active",
+            "step": "fin",
+            "value": {
+              "propertyIsEnumerable": "f"
+            },
+            "valueText": "{\"propertyIsEnumerable\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "id": "p",
+              "initial": "a",
+              "on": {
+                "OUT": "#x"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "entry": "enA"
+                },
+                "b": {
+                  "id": "b",
+                  "entry": "enB"
+                },
+                "propertyIsEnumerable": {
+                  "id": "propertyIsEnumerable",
+                  "type": "history"
+                }
+              }
+            },
+            "x": {
+              "id": "x",
+              "on": {
+                "GO": "#propertyIsEnumerable",
+                "IN": "#b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "OUT",
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "IN",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "id": "s",
+              "on": {
+                "GO": "#toLocaleString",
+                "GOH": "#h"
+              }
+            },
+            "toLocaleString": {
+              "initial": "a",
+              "entry": "enN",
+              "exit": "exN",
+              "after": {
+                "100": {
+                  "actions": "late"
+                }
+              },
+              "onDone": {
+                "actions": "done"
+              },
+              "on": {
+                "E": {
+                  "actions": "actN"
+                },
+                "OUT": "#s"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "on": {
+                    "NEXT": "#b",
+                    "fin": "#f"
+                  }
+                },
+                "b": {
+                  "id": "b"
+                },
+                "f": {
+                  "id": "f",
+                  "type": "final"
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history"
+                }
+              },
+              "id": "toLocaleString"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E",
+          "NEXT",
+          "OUT",
+          "GOH",
+          "E",
+          {
+            "advance": 100
+          },
+          "OUT",
+          "GO",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "s",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": {
+              "toLocaleString": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "2": {
+            "status": "active",
+            "value": {
+              "toLocaleString": "a"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "3": {
+            "status": "active",
+            "value": {
+              "toLocaleString": "b"
+            },
+            "actions": []
+          },
+          "4": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "5": {
+            "status": "active",
+            "value": {
+              "toLocaleString": "b"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "6": {
+            "status": "active",
+            "value": {
+              "toLocaleString": "b"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "7": {
+            "status": "active",
+            "value": {
+              "toLocaleString": "b"
+            },
+            "actions": [
+              "late"
+            ]
+          },
+          "8": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "9": {
+            "status": "active",
+            "value": {
+              "toLocaleString": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "10": {
+            "status": "active",
+            "value": {
+              "toLocaleString": "f"
+            },
+            "actions": [
+              "done"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "toLocaleString"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "toLocaleString": "a"
+            },
+            "valueText": "{\"toLocaleString\":\"a\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "toLocaleString"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "toLocaleString": "a"
+            },
+            "valueText": "{\"toLocaleString\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "toLocaleString"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {
+              "toLocaleString": "b"
+            },
+            "valueText": "{\"toLocaleString\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "toLocaleString"
+            ],
+            "status": "active",
+            "step": "GOH",
+            "value": {
+              "toLocaleString": "b"
+            },
+            "valueText": "{\"toLocaleString\":\"b\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "toLocaleString"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "toLocaleString": "b"
+            },
+            "valueText": "{\"toLocaleString\":\"b\"}"
+          },
+          {
+            "actions": [
+              "late"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "toLocaleString"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "toLocaleString": "b"
+            },
+            "valueText": "{\"toLocaleString\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "toLocaleString"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "toLocaleString": "a"
+            },
+            "valueText": "{\"toLocaleString\":\"a\"}"
+          },
+          {
+            "actions": [
+              "done"
+            ],
+            "guards": [],
+            "nodes": [
+              "f",
+              "m",
+              "toLocaleString"
+            ],
+            "status": "active",
+            "step": "fin",
+            "value": {
+              "toLocaleString": "f"
+            },
+            "valueText": "{\"toLocaleString\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "id": "p",
+              "initial": "a",
+              "on": {
+                "OUT": "#x"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "entry": "enA"
+                },
+                "b": {
+                  "id": "b",
+                  "entry": "enB"
+                },
+                "toLocaleString": {
+                  "id": "toLocaleString",
+                  "type": "history"
+                }
+              }
+            },
+            "x": {
+              "id": "x",
+              "on": {
+                "GO": "#toLocaleString",
+                "IN": "#b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "OUT",
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "IN",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "id": "s",
+              "on": {
+                "GO": "#toString",
+                "GOH": "#h"
+              }
+            },
+            "toString": {
+              "initial": "a",
+              "entry": "enN",
+              "exit": "exN",
+              "after": {
+                "100": {
+                  "actions": "late"
+                }
+              },
+              "onDone": {
+                "actions": "done"
+              },
+              "on": {
+                "E": {
+                  "actions": "actN"
+                },
+                "OUT": "#s"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "on": {
+                    "NEXT": "#b",
+                    "fin": "#f"
+                  }
+                },
+                "b": {
+                  "id": "b"
+                },
+                "f": {
+                  "id": "f",
+                  "type": "final"
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history"
+                }
+              },
+              "id": "toString"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E",
+          "NEXT",
+          "OUT",
+          "GOH",
+          "E",
+          {
+            "advance": 100
+          },
+          "OUT",
+          "GO",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "s",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": {
+              "toString": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "2": {
+            "status": "active",
+            "value": {
+              "toString": "a"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "3": {
+            "status": "active",
+            "value": {
+              "toString": "b"
+            },
+            "actions": []
+          },
+          "4": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "5": {
+            "status": "active",
+            "value": {
+              "toString": "b"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "6": {
+            "status": "active",
+            "value": {
+              "toString": "b"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "7": {
+            "status": "active",
+            "value": {
+              "toString": "b"
+            },
+            "actions": [
+              "late"
+            ]
+          },
+          "8": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "9": {
+            "status": "active",
+            "value": {
+              "toString": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "10": {
+            "status": "active",
+            "value": {
+              "toString": "f"
+            },
+            "actions": [
+              "done"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "toString"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "toString": "a"
+            },
+            "valueText": "{\"toString\":\"a\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "toString"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "toString": "a"
+            },
+            "valueText": "{\"toString\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "toString"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {
+              "toString": "b"
+            },
+            "valueText": "{\"toString\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "toString"
+            ],
+            "status": "active",
+            "step": "GOH",
+            "value": {
+              "toString": "b"
+            },
+            "valueText": "{\"toString\":\"b\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "toString"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "toString": "b"
+            },
+            "valueText": "{\"toString\":\"b\"}"
+          },
+          {
+            "actions": [
+              "late"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "toString"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "toString": "b"
+            },
+            "valueText": "{\"toString\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "toString"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "toString": "a"
+            },
+            "valueText": "{\"toString\":\"a\"}"
+          },
+          {
+            "actions": [
+              "done"
+            ],
+            "guards": [],
+            "nodes": [
+              "f",
+              "m",
+              "toString"
+            ],
+            "status": "active",
+            "step": "fin",
+            "value": {
+              "toString": "f"
+            },
+            "valueText": "{\"toString\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "id": "p",
+              "initial": "a",
+              "on": {
+                "OUT": "#x"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "entry": "enA"
+                },
+                "b": {
+                  "id": "b",
+                  "entry": "enB"
+                },
+                "toString": {
+                  "id": "toString",
+                  "type": "history"
+                }
+              }
+            },
+            "x": {
+              "id": "x",
+              "on": {
+                "GO": "#toString",
+                "IN": "#b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "OUT",
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "IN",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "id": "s",
+              "on": {
+                "GO": "#valueOf",
+                "GOH": "#h"
+              }
+            },
+            "valueOf": {
+              "initial": "a",
+              "entry": "enN",
+              "exit": "exN",
+              "after": {
+                "100": {
+                  "actions": "late"
+                }
+              },
+              "onDone": {
+                "actions": "done"
+              },
+              "on": {
+                "E": {
+                  "actions": "actN"
+                },
+                "OUT": "#s"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "on": {
+                    "NEXT": "#b",
+                    "fin": "#f"
+                  }
+                },
+                "b": {
+                  "id": "b"
+                },
+                "f": {
+                  "id": "f",
+                  "type": "final"
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history"
+                }
+              },
+              "id": "valueOf"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E",
+          "NEXT",
+          "OUT",
+          "GOH",
+          "E",
+          {
+            "advance": 100
+          },
+          "OUT",
+          "GO",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "s",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": {
+              "valueOf": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "2": {
+            "status": "active",
+            "value": {
+              "valueOf": "a"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "3": {
+            "status": "active",
+            "value": {
+              "valueOf": "b"
+            },
+            "actions": []
+          },
+          "4": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "5": {
+            "status": "active",
+            "value": {
+              "valueOf": "b"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "6": {
+            "status": "active",
+            "value": {
+              "valueOf": "b"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "7": {
+            "status": "active",
+            "value": {
+              "valueOf": "b"
+            },
+            "actions": [
+              "late"
+            ]
+          },
+          "8": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "9": {
+            "status": "active",
+            "value": {
+              "valueOf": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "10": {
+            "status": "active",
+            "value": {
+              "valueOf": "f"
+            },
+            "actions": [
+              "done"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "valueOf"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "valueOf": "a"
+            },
+            "valueText": "{\"valueOf\":\"a\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "valueOf"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "valueOf": "a"
+            },
+            "valueText": "{\"valueOf\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "valueOf"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {
+              "valueOf": "b"
+            },
+            "valueText": "{\"valueOf\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "valueOf"
+            ],
+            "status": "active",
+            "step": "GOH",
+            "value": {
+              "valueOf": "b"
+            },
+            "valueText": "{\"valueOf\":\"b\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "valueOf"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "valueOf": "b"
+            },
+            "valueText": "{\"valueOf\":\"b\"}"
+          },
+          {
+            "actions": [
+              "late"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "valueOf"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "valueOf": "b"
+            },
+            "valueText": "{\"valueOf\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "m",
+              "valueOf"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "valueOf": "a"
+            },
+            "valueText": "{\"valueOf\":\"a\"}"
+          },
+          {
+            "actions": [
+              "done"
+            ],
+            "guards": [],
+            "nodes": [
+              "f",
+              "m",
+              "valueOf"
+            ],
+            "status": "active",
+            "step": "fin",
+            "value": {
+              "valueOf": "f"
+            },
+            "valueText": "{\"valueOf\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "id": "p",
+              "initial": "a",
+              "on": {
+                "OUT": "#x"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "entry": "enA"
+                },
+                "b": {
+                  "id": "b",
+                  "entry": "enB"
+                },
+                "valueOf": {
+                  "id": "valueOf",
+                  "type": "history"
+                }
+              }
+            },
+            "x": {
+              "id": "x",
+              "on": {
+                "GO": "#valueOf",
+                "IN": "#b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "OUT",
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "IN",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "id": "s",
+              "on": {
+                "GO": "#__proto__",
+                "GOH": "#h"
+              }
+            },
+            "__proto__": {
+              "initial": "a",
+              "entry": "enN",
+              "exit": "exN",
+              "after": {
+                "100": {
+                  "actions": "late"
+                }
+              },
+              "onDone": {
+                "actions": "done"
+              },
+              "on": {
+                "E": {
+                  "actions": "actN"
+                },
+                "OUT": "#s"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "on": {
+                    "NEXT": "#b",
+                    "fin": "#f"
+                  }
+                },
+                "b": {
+                  "id": "b"
+                },
+                "f": {
+                  "id": "f",
+                  "type": "final"
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history"
+                }
+              },
+              "id": "__proto__"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E",
+          "NEXT",
+          "OUT",
+          "GOH",
+          "E",
+          {
+            "advance": 100
+          },
+          "OUT",
+          "GO",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {},
+            "actions": [
+              "enN"
+            ]
+          },
+          "2": {
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__proto__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {},
+            "valueText": "{}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "__proto__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {},
+            "valueText": "{}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "__proto__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {},
+            "valueText": "{}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "__proto__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": {},
+            "valueText": "{}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "__proto__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "GOH",
+            "value": {},
+            "valueText": "{}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "__proto__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {},
+            "valueText": "{}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "__proto__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {},
+            "valueText": "{}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "__proto__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": {},
+            "valueText": "{}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "__proto__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {},
+            "valueText": "{}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "__proto__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "fin",
+            "value": {},
+            "valueText": "{}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "id": "p",
+              "initial": "a",
+              "on": {
+                "OUT": "#x"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "entry": "enA"
+                },
+                "b": {
+                  "id": "b",
+                  "entry": "enB"
+                },
+                "__proto__": {
+                  "id": "__proto__",
+                  "type": "history"
+                }
+              }
+            },
+            "x": {
+              "id": "x",
+              "on": {
+                "GO": "#__proto__",
+                "IN": "#b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "OUT",
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "IN",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "id": "s",
+              "on": {
+                "GO": "#__defineGetter__",
+                "GOH": "#h"
+              }
+            },
+            "__defineGetter__": {
+              "initial": "a",
+              "entry": "enN",
+              "exit": "exN",
+              "after": {
+                "100": {
+                  "actions": "late"
+                }
+              },
+              "onDone": {
+                "actions": "done"
+              },
+              "on": {
+                "E": {
+                  "actions": "actN"
+                },
+                "OUT": "#s"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "on": {
+                    "NEXT": "#b",
+                    "fin": "#f"
+                  }
+                },
+                "b": {
+                  "id": "b"
+                },
+                "f": {
+                  "id": "f",
+                  "type": "final"
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history"
+                }
+              },
+              "id": "__defineGetter__"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E",
+          "NEXT",
+          "OUT",
+          "GOH",
+          "E",
+          {
+            "advance": 100
+          },
+          "OUT",
+          "GO",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "s",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": {
+              "__defineGetter__": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "2": {
+            "status": "active",
+            "value": {
+              "__defineGetter__": "a"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "3": {
+            "status": "active",
+            "value": {
+              "__defineGetter__": "b"
+            },
+            "actions": []
+          },
+          "4": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "5": {
+            "status": "active",
+            "value": {
+              "__defineGetter__": "b"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "6": {
+            "status": "active",
+            "value": {
+              "__defineGetter__": "b"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "7": {
+            "status": "active",
+            "value": {
+              "__defineGetter__": "b"
+            },
+            "actions": [
+              "late"
+            ]
+          },
+          "8": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "9": {
+            "status": "active",
+            "value": {
+              "__defineGetter__": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "10": {
+            "status": "active",
+            "value": {
+              "__defineGetter__": "f"
+            },
+            "actions": [
+              "done"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__defineGetter__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "__defineGetter__": "a"
+            },
+            "valueText": "{\"__defineGetter__\":\"a\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__defineGetter__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "__defineGetter__": "a"
+            },
+            "valueText": "{\"__defineGetter__\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "__defineGetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {
+              "__defineGetter__": "b"
+            },
+            "valueText": "{\"__defineGetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__defineGetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": "GOH",
+            "value": {
+              "__defineGetter__": "b"
+            },
+            "valueText": "{\"__defineGetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__defineGetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "__defineGetter__": "b"
+            },
+            "valueText": "{\"__defineGetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "late"
+            ],
+            "guards": [],
+            "nodes": [
+              "__defineGetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "__defineGetter__": "b"
+            },
+            "valueText": "{\"__defineGetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__defineGetter__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "__defineGetter__": "a"
+            },
+            "valueText": "{\"__defineGetter__\":\"a\"}"
+          },
+          {
+            "actions": [
+              "done"
+            ],
+            "guards": [],
+            "nodes": [
+              "__defineGetter__",
+              "f",
+              "m"
+            ],
+            "status": "active",
+            "step": "fin",
+            "value": {
+              "__defineGetter__": "f"
+            },
+            "valueText": "{\"__defineGetter__\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "id": "p",
+              "initial": "a",
+              "on": {
+                "OUT": "#x"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "entry": "enA"
+                },
+                "b": {
+                  "id": "b",
+                  "entry": "enB"
+                },
+                "__defineGetter__": {
+                  "id": "__defineGetter__",
+                  "type": "history"
+                }
+              }
+            },
+            "x": {
+              "id": "x",
+              "on": {
+                "GO": "#__defineGetter__",
+                "IN": "#b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "OUT",
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "IN",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "id": "s",
+              "on": {
+                "GO": "#__defineSetter__",
+                "GOH": "#h"
+              }
+            },
+            "__defineSetter__": {
+              "initial": "a",
+              "entry": "enN",
+              "exit": "exN",
+              "after": {
+                "100": {
+                  "actions": "late"
+                }
+              },
+              "onDone": {
+                "actions": "done"
+              },
+              "on": {
+                "E": {
+                  "actions": "actN"
+                },
+                "OUT": "#s"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "on": {
+                    "NEXT": "#b",
+                    "fin": "#f"
+                  }
+                },
+                "b": {
+                  "id": "b"
+                },
+                "f": {
+                  "id": "f",
+                  "type": "final"
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history"
+                }
+              },
+              "id": "__defineSetter__"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E",
+          "NEXT",
+          "OUT",
+          "GOH",
+          "E",
+          {
+            "advance": 100
+          },
+          "OUT",
+          "GO",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "s",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": {
+              "__defineSetter__": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "2": {
+            "status": "active",
+            "value": {
+              "__defineSetter__": "a"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "3": {
+            "status": "active",
+            "value": {
+              "__defineSetter__": "b"
+            },
+            "actions": []
+          },
+          "4": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "5": {
+            "status": "active",
+            "value": {
+              "__defineSetter__": "b"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "6": {
+            "status": "active",
+            "value": {
+              "__defineSetter__": "b"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "7": {
+            "status": "active",
+            "value": {
+              "__defineSetter__": "b"
+            },
+            "actions": [
+              "late"
+            ]
+          },
+          "8": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "9": {
+            "status": "active",
+            "value": {
+              "__defineSetter__": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "10": {
+            "status": "active",
+            "value": {
+              "__defineSetter__": "f"
+            },
+            "actions": [
+              "done"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__defineSetter__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "__defineSetter__": "a"
+            },
+            "valueText": "{\"__defineSetter__\":\"a\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__defineSetter__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "__defineSetter__": "a"
+            },
+            "valueText": "{\"__defineSetter__\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "__defineSetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {
+              "__defineSetter__": "b"
+            },
+            "valueText": "{\"__defineSetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__defineSetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": "GOH",
+            "value": {
+              "__defineSetter__": "b"
+            },
+            "valueText": "{\"__defineSetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__defineSetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "__defineSetter__": "b"
+            },
+            "valueText": "{\"__defineSetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "late"
+            ],
+            "guards": [],
+            "nodes": [
+              "__defineSetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "__defineSetter__": "b"
+            },
+            "valueText": "{\"__defineSetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__defineSetter__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "__defineSetter__": "a"
+            },
+            "valueText": "{\"__defineSetter__\":\"a\"}"
+          },
+          {
+            "actions": [
+              "done"
+            ],
+            "guards": [],
+            "nodes": [
+              "__defineSetter__",
+              "f",
+              "m"
+            ],
+            "status": "active",
+            "step": "fin",
+            "value": {
+              "__defineSetter__": "f"
+            },
+            "valueText": "{\"__defineSetter__\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "id": "p",
+              "initial": "a",
+              "on": {
+                "OUT": "#x"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "entry": "enA"
+                },
+                "b": {
+                  "id": "b",
+                  "entry": "enB"
+                },
+                "__defineSetter__": {
+                  "id": "__defineSetter__",
+                  "type": "history"
+                }
+              }
+            },
+            "x": {
+              "id": "x",
+              "on": {
+                "GO": "#__defineSetter__",
+                "IN": "#b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "OUT",
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "IN",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "id": "s",
+              "on": {
+                "GO": "#__lookupGetter__",
+                "GOH": "#h"
+              }
+            },
+            "__lookupGetter__": {
+              "initial": "a",
+              "entry": "enN",
+              "exit": "exN",
+              "after": {
+                "100": {
+                  "actions": "late"
+                }
+              },
+              "onDone": {
+                "actions": "done"
+              },
+              "on": {
+                "E": {
+                  "actions": "actN"
+                },
+                "OUT": "#s"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "on": {
+                    "NEXT": "#b",
+                    "fin": "#f"
+                  }
+                },
+                "b": {
+                  "id": "b"
+                },
+                "f": {
+                  "id": "f",
+                  "type": "final"
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history"
+                }
+              },
+              "id": "__lookupGetter__"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E",
+          "NEXT",
+          "OUT",
+          "GOH",
+          "E",
+          {
+            "advance": 100
+          },
+          "OUT",
+          "GO",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "s",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": {
+              "__lookupGetter__": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "2": {
+            "status": "active",
+            "value": {
+              "__lookupGetter__": "a"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "3": {
+            "status": "active",
+            "value": {
+              "__lookupGetter__": "b"
+            },
+            "actions": []
+          },
+          "4": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "5": {
+            "status": "active",
+            "value": {
+              "__lookupGetter__": "b"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "6": {
+            "status": "active",
+            "value": {
+              "__lookupGetter__": "b"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "7": {
+            "status": "active",
+            "value": {
+              "__lookupGetter__": "b"
+            },
+            "actions": [
+              "late"
+            ]
+          },
+          "8": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "9": {
+            "status": "active",
+            "value": {
+              "__lookupGetter__": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "10": {
+            "status": "active",
+            "value": {
+              "__lookupGetter__": "f"
+            },
+            "actions": [
+              "done"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__lookupGetter__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "__lookupGetter__": "a"
+            },
+            "valueText": "{\"__lookupGetter__\":\"a\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__lookupGetter__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "__lookupGetter__": "a"
+            },
+            "valueText": "{\"__lookupGetter__\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "__lookupGetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {
+              "__lookupGetter__": "b"
+            },
+            "valueText": "{\"__lookupGetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__lookupGetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": "GOH",
+            "value": {
+              "__lookupGetter__": "b"
+            },
+            "valueText": "{\"__lookupGetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__lookupGetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "__lookupGetter__": "b"
+            },
+            "valueText": "{\"__lookupGetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "late"
+            ],
+            "guards": [],
+            "nodes": [
+              "__lookupGetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "__lookupGetter__": "b"
+            },
+            "valueText": "{\"__lookupGetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__lookupGetter__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "__lookupGetter__": "a"
+            },
+            "valueText": "{\"__lookupGetter__\":\"a\"}"
+          },
+          {
+            "actions": [
+              "done"
+            ],
+            "guards": [],
+            "nodes": [
+              "__lookupGetter__",
+              "f",
+              "m"
+            ],
+            "status": "active",
+            "step": "fin",
+            "value": {
+              "__lookupGetter__": "f"
+            },
+            "valueText": "{\"__lookupGetter__\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "id": "p",
+              "initial": "a",
+              "on": {
+                "OUT": "#x"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "entry": "enA"
+                },
+                "b": {
+                  "id": "b",
+                  "entry": "enB"
+                },
+                "__lookupGetter__": {
+                  "id": "__lookupGetter__",
+                  "type": "history"
+                }
+              }
+            },
+            "x": {
+              "id": "x",
+              "on": {
+                "GO": "#__lookupGetter__",
+                "IN": "#b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "OUT",
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "IN",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "id": "s",
+              "on": {
+                "GO": "#__lookupSetter__",
+                "GOH": "#h"
+              }
+            },
+            "__lookupSetter__": {
+              "initial": "a",
+              "entry": "enN",
+              "exit": "exN",
+              "after": {
+                "100": {
+                  "actions": "late"
+                }
+              },
+              "onDone": {
+                "actions": "done"
+              },
+              "on": {
+                "E": {
+                  "actions": "actN"
+                },
+                "OUT": "#s"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "on": {
+                    "NEXT": "#b",
+                    "fin": "#f"
+                  }
+                },
+                "b": {
+                  "id": "b"
+                },
+                "f": {
+                  "id": "f",
+                  "type": "final"
+                },
+                "h": {
+                  "id": "h",
+                  "type": "history"
+                }
+              },
+              "id": "__lookupSetter__"
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E",
+          "NEXT",
+          "OUT",
+          "GOH",
+          "E",
+          {
+            "advance": 100
+          },
+          "OUT",
+          "GO",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "s",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": {
+              "__lookupSetter__": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "2": {
+            "status": "active",
+            "value": {
+              "__lookupSetter__": "a"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "3": {
+            "status": "active",
+            "value": {
+              "__lookupSetter__": "b"
+            },
+            "actions": []
+          },
+          "4": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "5": {
+            "status": "active",
+            "value": {
+              "__lookupSetter__": "b"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "6": {
+            "status": "active",
+            "value": {
+              "__lookupSetter__": "b"
+            },
+            "actions": [
+              "actN"
+            ]
+          },
+          "7": {
+            "status": "active",
+            "value": {
+              "__lookupSetter__": "b"
+            },
+            "actions": [
+              "late"
+            ]
+          },
+          "8": {
+            "status": "active",
+            "value": "s",
+            "actions": [
+              "exN"
+            ]
+          },
+          "9": {
+            "status": "active",
+            "value": {
+              "__lookupSetter__": "a"
+            },
+            "actions": [
+              "enN"
+            ]
+          },
+          "10": {
+            "status": "active",
+            "value": {
+              "__lookupSetter__": "f"
+            },
+            "actions": [
+              "done"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__lookupSetter__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "__lookupSetter__": "a"
+            },
+            "valueText": "{\"__lookupSetter__\":\"a\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__lookupSetter__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "__lookupSetter__": "a"
+            },
+            "valueText": "{\"__lookupSetter__\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "__lookupSetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": "NEXT",
+            "value": {
+              "__lookupSetter__": "b"
+            },
+            "valueText": "{\"__lookupSetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__lookupSetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": "GOH",
+            "value": {
+              "__lookupSetter__": "b"
+            },
+            "valueText": "{\"__lookupSetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "actN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__lookupSetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": {
+              "__lookupSetter__": "b"
+            },
+            "valueText": "{\"__lookupSetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "late"
+            ],
+            "guards": [],
+            "nodes": [
+              "__lookupSetter__",
+              "b",
+              "m"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "__lookupSetter__": "b"
+            },
+            "valueText": "{\"__lookupSetter__\":\"b\"}"
+          },
+          {
+            "actions": [
+              "exN"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "s"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "enN"
+            ],
+            "guards": [],
+            "nodes": [
+              "__lookupSetter__",
+              "a",
+              "m"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "__lookupSetter__": "a"
+            },
+            "valueText": "{\"__lookupSetter__\":\"a\"}"
+          },
+          {
+            "actions": [
+              "done"
+            ],
+            "guards": [],
+            "nodes": [
+              "__lookupSetter__",
+              "f",
+              "m"
+            ],
+            "status": "active",
+            "step": "fin",
+            "value": {
+              "__lookupSetter__": "f"
+            },
+            "valueText": "{\"__lookupSetter__\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "id": "p",
+              "initial": "a",
+              "on": {
+                "OUT": "#x"
+              },
+              "states": {
+                "a": {
+                  "id": "a",
+                  "entry": "enA"
+                },
+                "b": {
+                  "id": "b",
+                  "entry": "enB"
+                },
+                "__lookupSetter__": {
+                  "id": "__lookupSetter__",
+                  "type": "history"
+                }
+              }
+            },
+            "x": {
+              "id": "x",
+              "on": {
+                "GO": "#__lookupSetter__",
+                "IN": "#b"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "OUT",
+          "IN",
+          "OUT",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "x",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "IN",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "OUT",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: historyValue[targetNode.id] is not iterable",
+            "guards": [],
+            "nodes": [
+              "m",
+              "x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    }
+  ]
+}

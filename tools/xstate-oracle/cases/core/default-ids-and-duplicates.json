@@ -1,0 +1,289 @@
+{
+  "id": "default-ids-and-duplicates",
+  "claim": "The default id is the machine id and the keys joined with '.', unescaped; the machine id is config.id or '(machine)'; with duplicate ids the later node in pre-order wins '#id'; a machine id equal to a state id makes '#id' find the state; the overwrite gives two nodes the same order number, so entry and exit sorting ties.",
+  "verdict": "CONFIRMED",
+  "observed": "Without an id the ids are '(machine)', '(machine).a' and '(machine).a.b.c' (keys unescaped). With two nodes of id 'dup', '#dup' enters the later one. With machine id 's' and a state of id 's', '#s' enters the state, and the node list then shows 's' twice. With state a given the machine's id m, entering a runs enA, enA1, but leaving it runs exA before exA1: the parent is exited before its child.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "initial": "a",
+          "states": {
+            "a": {
+              "initial": "b.c",
+              "states": {
+                "b.c": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "nodes": [
+              "(machine)",
+              "(machine).a",
+              "(machine).a.b.c"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "(machine)",
+              "(machine).a",
+              "(machine).a.b.c"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "a": "b.c"
+            },
+            "valueText": "{\"a\":\"b.c\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "#dup"
+              },
+              "initial": "x",
+              "states": {
+                "x": {
+                  "id": "dup"
+                }
+              }
+            },
+            "b": {
+              "initial": "y",
+              "states": {
+                "y": {
+                  "id": "dup"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "b": "y"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "dup",
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "a": "x"
+            },
+            "valueText": "{\"a\":\"x\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "dup",
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "b": "y"
+            },
+            "valueText": "{\"b\":\"y\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "s",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "#s"
+              }
+            },
+            "k": {
+              "id": "s",
+              "entry": "enK"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "k",
+            "actions": [
+              "enK"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "s",
+              "s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "enK"
+            ],
+            "guards": [],
+            "nodes": [
+              "s",
+              "s"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "k",
+            "valueText": "\"k\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "entry": "enM",
+          "initial": "z",
+          "states": {
+            "z": {
+              "on": {
+                "GO": "a"
+              }
+            },
+            "a": {
+              "id": "m",
+              "entry": "enA",
+              "exit": "exA",
+              "initial": "a1",
+              "states": {
+                "a1": {
+                  "entry": "enA1",
+                  "exit": "exA1"
+                }
+              },
+              "on": {
+                "OUT": "z"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "OUT"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "actions": {
+              "$not": [
+                "exA1",
+                "exA"
+              ]
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enM"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.z"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "z",
+            "valueText": "\"z\""
+          },
+          {
+            "actions": [
+              "enA",
+              "enA1"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m",
+              "m.a.a1"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "a": "a1"
+            },
+            "valueText": "{\"a\":\"a1\"}"
+          },
+          {
+            "actions": [
+              "exA",
+              "exA1"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.z"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "z",
+            "valueText": "\"z\""
+          }
+        ]
+      }
+    }
+  ]
+}

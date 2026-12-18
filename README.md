@@ -1,36 +1,29 @@
-# scxml — W3C SCXML statechart library for Rust
+# scxml: W3C SCXML statechart library for Rust
 
 [![CI](https://github.com/GnomesOfZurich/scxml/actions/workflows/ci.yml/badge.svg)](https://github.com/GnomesOfZurich/scxml/actions/workflows/ci.yml)
-![Coverage](.github/badges/coverage.svg)
+![Coverage](https://raw.githubusercontent.com/GnomesOfZurich/scxml/badges/coverage.svg)
 ![Version](.github/badges/version.svg)
 ![Status](.github/badges/status.svg)
 ![License](.github/badges/license.svg)
-[![Maintenance](https://img.shields.io/badge/maintenance-passively--maintained-yellowgreen.svg)](https://doc.rust-lang.org/cargo/reference/manifest.html#the-badges-section)
+[![Maintenance](https://img.shields.io/badge/maintenance-actively--developed-brightgreen.svg)](https://doc.rust-lang.org/cargo/reference/manifest.html#the-badges-section)
 
 [crates.io](https://crates.io/crates/scxml) · [docs.rs](https://docs.rs/scxml) · [GitHub](https://github.com/GnomesOfZurich/scxml) · [Live Demo](https://gnomesofzurich.github.io/scxml/)
 
-Every non-trivial system has state machines. Approval workflows, settlement protocols, document lifecycles, game AI, embedded controllers; they are all state machines, whether their authors admit it or not. Most teams reinvent them from scratch using ad-hoc enums and match statements, then discover the hard way that they need hierarchy, parallel regions, history states, and formal validation. David Harel solved this in 1987 with [statecharts](https://doi.org/10.1016/0167-6423(87)90035-9). The W3C standardised the serialization format as [SCXML](https://www.w3.org/TR/scxml/) in 2015.
+`scxml` is for state machines that are documents: workflows, approvals, protocols and UI state, written as [W3C SCXML](https://www.w3.org/TR/scxml/) statecharts ([Harel, 1987](https://doi.org/10.1016/0167-6423(87)90035-9)) that people and tools read, review, diff and approve. It parses, validates, resolves, exports and diffs a chart, then runs it or generates Rust from it.
 
-The Rust ecosystem has several state-machine crates aimed at code-defined FSMs (`statig`, `rust-fsm`, `finny`, `sm`), but support for **SCXML as an interchange format** for round-tripping XML, validating it, exporting to DOT/Mermaid, and simulating before deployment has been thin. This crate is for the use case where the state machine is a **document** that humans, tools, and other systems edit, review, and approve, not just a `match` block compiled into your binary.
+- **Read and check a chart without running it.** The default build parses, validates, diffs and draws charts. It never evaluates a guard or runs an action: actions stay data, so loading a chart from an editor or an outside source runs none of its content. For outside input, `parse_untrusted()` also limits size, counts and depth, and refuses DOCTYPE.
+- **Catch authoring errors.** `validate` refuses duplicate ids, targets that name no state, unreachable states and deadlocked states. The unreachable-state rule is proved sound in Lean 4 for a model of the core of the interpretation algorithm: it never reports a state that some run enters.
+- **Name the exact behaviour you approved.** `resolve` lowers a chart to an executable IR, `ResolvedChart`, with a stable SHA-256 fingerprint; two charts that resolve to the same IR share it. A generated module carries it, and a stored snapshot is refused by a chart with another fingerprint.
+- **Change a workflow without a rebuild.** The `interpret` feature (off by default) runs the IR, so a chart loaded at run time is the workflow. Your code answers each guard and gets back the actions to run, in order. The interpreter is also the reference semantics for the supported subset and the oracle that generated code is tested against.
+- **Compile a fixed chart to native Rust.** The `codegen` feature (off by default) generates a Rust module: enums of the chart's states and events, a `Guards` trait you implement, and `Config::step`. A differential test requires it to give the interpreter's configurations and actions on every example chart.
+- **Use it wherever your code runs.** There is no async runtime and no web framework: the same `Statechart` works in a CLI, a web server, a desktop GUI or WebAssembly, and the crate builds for `wasm32-unknown-unknown`. The npm package `@gnomes/scxml` gives TypeScript code the same validation, export, resolve, diff and simulation. `#![forbid(unsafe_code)]` holds in every feature set.
 
-**`scxml`** parses, validates, visualizes, and simulates W3C SCXML statecharts. It is not a runtime executor. Your compiled native types handle that. This crate is the document model: the layer that sits between human-readable definitions and machine-optimized execution, the same way a compiler frontend sits between source code and object code.
-
-It is **framework-agnostic**: no Axum, Actix, Tokio, or async runtime in the dependency graph. Use it from a CLI, a web server, a desktop GUI, or a WebAssembly frontend. The same `Statechart` value flows through all of them.
-
-**Organization:** Gnomes (GitHub: `GnomesOfZurich`)
-**License:** MIT OR Apache-2.0
-**Rust edition:** 2024, MSRV 1.87 (bumped only as a semver-breaking change)
-**Specification:** [W3C SCXML](https://www.w3.org/TR/scxml/) (September 2015)
-
-At a glance:
-
-- `#![forbid(unsafe_code)]`: no `unsafe` anywhere in the crate
-- Zero async runtime, zero web framework, zero platform syscalls in the default build
-- Inert data model: guards are string names, never executed; `<script>` and `<invoke>` are stored verbatim, never evaluated
-- `ResolvedChart`: pre-computed effective transitions (including inherited from ancestors), event catalog, resolved hierarchy — the canonical input for code generators, runtimes, and AI tooling
-- 174 tests + 12 doc-tests, property-based tests via proptest, W3C conformance subset, security model documented
-- WASM-compatible (entire crate compiles to `wasm32-unknown-unknown`)
-- Optional rkyv zero-copy serialization for hot-path workflow lookups
+| | |
+|---|---|
+| Organization | Gnomes (GitHub: `GnomesOfZurich`) |
+| License | MIT OR Apache-2.0 |
+| Rust | Edition 2024, MSRV 1.88 (raised only in a semver-breaking release) |
+| Specification | [W3C SCXML](https://www.w3.org/TR/scxml/) (September 2015) |
 
 ---
 
@@ -40,7 +33,9 @@ At a glance:
 cargo add scxml
 ```
 
-For browser/WebAssembly consumers, the default package on npm-compatible registries is `@gnomes/scxml`:
+The default features are `xml`, `validate` and `export`: they parse SCXML, validate it and export DOT, Mermaid and XML. JSON needs the `json` feature: `cargo add scxml --features json`. See [Feature flags](#feature-flags) for the rest.
+
+For the browser, install the npm package `@gnomes/scxml`, an ESM build of the bindings crate in `wasm/`, made with `wasm-pack`. It holds one class, `Chart`: read a chart once, under limits you may pass, then validate, export, resolve, diff, draw and simulate it. Its TypeScript declarations ship in the package.
 
 ```bash
 bun add @gnomes/scxml
@@ -48,193 +43,9 @@ yarn add @gnomes/scxml
 npm install @gnomes/scxml
 ```
 
-For the optional features:
+### Upgrading from 0.2
 
-```bash
-cargo add scxml --features rkyv,xstate    # zero-copy + XState v5 round-trip
-cargo add scxml --features wasm           # WebAssembly bindings
-cargo add scxml --features wasm,xstate    # WebAssembly bindings plus XState interop
-```
-
-The default features (`xml`, `json`, `validate`, `export`) cover the common case of parsing SCXML, validating it, and exporting to DOT/Mermaid/XML/JSON. See the [full feature flag table](#feature-flags) below.
-
-The published JavaScript package is a browser-first ESM build generated from the same Rust source tree with `wasm-pack`.
-
-- `@gnomes/scxml` ships the core SCXML WebAssembly API: parse, validate, export, diff, flatten, and simulate.
-
----
-
-## Why SCXML, and why now
-
-XML is not the point. The statechart semantics are.
-
-David Harel's [statecharts](https://doi.org/10.1016/0167-6423(87)90035-9) have been the formal foundation for complex state management since 1987. The W3C standardised the serialization as [SCXML](https://www.w3.org/TR/scxml/) in 2015 The same semantics underpin tools across every major language: hierarchical states, parallel regions, history, guards, event-driven transitions. What has been missing in Rust is strong support for SCXML as an interchange format rather than only as code compiled into a binary.
-
-That is the use case this crate targets. It is for systems where the state machine is a document that needs to be parsed, validated, diffed, visualised,stored, reviewed, and approved outside the compiler. If your state machine needs to leave the binary and become part of an authoring or audit workflow, the XML and the in-memory `Statechart` model matter as first-class artifacts.
-
-The intended architecture is deliberately two-speed. The cold path is authoring and administration: parse, validate, simulate, export, review, and diff. The hot path is your runtime: compile the validated statechart into native types and run those native types directly. The SCXML is for humans and tools; the compiled representation is for machines.
-
-For systems that load thousands of workflow definitions on demand, such as admin dashboards, multi-tenant SaaS, and batch tooling, re-parsing XML on every read is wasteful. The optional `rkyv` feature serializes the validated `Statechart` model into a flat byte buffer that can be loaded from Valkey, Redis, or a memory-mapped file in **~0.09 microseconds** on the checked-in 5-state document lifecycle example, with zero allocations and zero parsing. The XML is the source of truth in version control; the rkyv buffer is the runtime cache. The two-speed model extends from "compile once, run many" to "validate once, fetch instantly."
-
----
-
-## What you get
-
-```
-                    ┌──────────────┐
-                    │  SCXML XML   │  ← interchange / editing
-                    └──────┬───────┘
-                           │ parse
-                    ┌──────▼───────┐
-                    │  Statechart  │  ← validated in-memory model
-                    └──────┬───────┘
-          ┌────────────┬───┴───┬────────────┐
-          │            │       │            │
-   ┌──────▼────────┐ ┌─▼──┐ ┌──▼──────┐ ┌───▼───────┐
-   │  DOT / Mermaid│ │diff│ │simulate │ │  resolve  │
-   │  JSON export  │ │    │ │         │ │           │
-   └───────────────┘ └────┘ └─────────┘ └───┬───────┘
-                                    ┌───────▼───────┐
-                                    │ ResolvedChart │ ← effective transitions
-                                    └───────┬───────┘
-                                    ┌───────▼───────┐
-                                    │  Your native  │
-                                    │  types        │
-                                    └───────────────┘
-```
-
-**Parse** W3C SCXML XML and JSON into a typed Rust model. Full support for the elements that matter: `<state>`, `<parallel>`, `<final>`, `<history>`, `<transition>`, `<onentry>`, `<onexit>`, `<datamodel>`, and all W3C executable content (`<if>`, `<foreach>`, `<script>`, `<invoke>`, `<cancel>`). Executable content is stored as action descriptors for roundtrip fidelity; nothing is ever evaluated.
-
-**Validate** structural well-formedness (duplicate IDs, orphan targets, initial state existence, final state constraints, compound and parallel region rules) and liveness (BFS reachability from the initial state; deadlock detection with inherited transition awareness). These are the checks that catch the bugs a visual editor hides from you.
-
-**Resolve** a validated statechart into a `ResolvedChart` where all implicit semantics are explicit. Every state gets the full list of effective transitions it can respond to — its own transitions first, then inherited transitions from ancestor states, tagged with `defined_in` so you know where each one came from. Compound states get their initial child resolved. The chart gets a sorted event catalog listing every event name. This is the canonical consumption layer for code generators, runtimes, and tooling:
-
-```rust
-use scxml::{parse_xml, resolve};
-
-let chart = parse_xml(xml).unwrap();
-let resolved = resolve(&chart);
-
-// "review" inherits "cancel" from its parent "workflow"
-let review = resolved.states.iter().find(|s| s.id == "review").unwrap();
-for t in &review.transitions {
-    println!("{:?} → {:?} (from {})", t.event, t.targets, t.defined_in);
-}
-// Some("approve") → ["done"] (from review)
-// Some("reject")  → ["idle"] (from review)
-// Some("cancel")  → ["cancelled"] (from workflow)  ← inherited
-```
-
-The `ResolvedChart` serializes to JSON via serde — use it as the stable input for code generators, AI agents, or any tool that needs to consume the statechart without re-deriving W3C transition semantics. See `examples/compile_to_dispatcher.rs` for a complete example that generates a Rust `match`-based event dispatcher from the resolved form.
-
-**Export** to five formats: SCXML XML (roundtrip), DOT (Graphviz), Mermaid stateDiagram-v2 (renders natively on GitHub), JSON (APIs), and flat state/transition lists (frontend rendering). DOT annotates delays, quorums, and entry/exit actions; Mermaid handles parallel regions with separators. All diagram exporters offer both `to_*()` (returns `String`) and `write_*()` (streams to any `impl fmt::Write`).
-
-**Simulate** with a lightweight test executor. Not a production runtime; a way to verify that a statechart reaches the right states given a sequence of events:
-
-```rust
-use scxml::simulate::Simulator;
-
-let mut sim = Simulator::new(&chart);
-sim.send("submit").unwrap();
-assert_eq!(sim.state(), "review");
-sim.send("approve").unwrap();
-assert!(sim.is_final());
-```
-
-The simulator supports guard evaluation, transition history, and reset. Run expected event sequences against a modified definition and confirm it behaves correctly before the compiled version replaces the production one.
-
-The simulator intentionally covers sequential workflows only: single active state, no parallel configurations, no history restoration, no eventless stabilisation. If you need full W3C execution semantics, that belongs in your compiled runtime.
-
-**Build** statecharts programmatically with an ergonomic builder API:
-
-```rust
-use scxml::builder::StatechartBuilder;
-
-let chart = StatechartBuilder::new("draft")
-    .state("draft", |s| {
-        s.on_event("submit", "review").set_guard("has_documents");
-    })
-    .state("review", |s| {
-        s.on_event("approve", "done").set_guard("manager_ok");
-        s.on_event("reject", "draft");
-    })
-    .final_state("done")
-    .build();
-```
-
-**Diff** two statecharts structurally. **Compute stats** (state counts by kind transition density, max nesting depth). **Serialize** with rkyv for zero-copy access from Valkey or memory-mapped files: about 0.09 microseconds to access the archived 5-state document example, which is still far faster than re-parsing XML.
-
-**Sanitize untrusted input** with `parse_untrusted()`, which enforces size limits, rejects DOCTYPE/ENTITY declarations, validates all identifiers against injection characters, and checks state count, transition count, and nesting depth. Use this instead of raw `parse_xml()` when accepting SCXML from external sources:
-
-```rust
-use scxml::sanitize::{parse_untrusted, InputLimits};
-
-let chart = parse_untrusted(&xml_from_user, &InputLimits::default())?;
-```
-
-**Run in the browser** via WebAssembly. The entire crate compiles to wasm32 with zero platform dependencies. The included demo is a single HTML page with live SCXML editing, a normalized JSON view, Graphviz and Mermaid output, semantic diff against the loaded baseline, and event simulation, all running client-side.
-
-![Live demo: settlement workflow with event simulation](demo/SCXML_Demo_01.png)
-
----
-
-## Integration pattern
-
-In most systems, [SCXML](https://en.wikipedia.org/wiki/SCXML) is not the runtime. It is the document boundary
-between authoring tools and native application types.
-
-```text
-SCXML/XML -> parse -> Statechart -> compile -> your native runtime types
-                                 -> resolve -> ResolvedChart (optional, for codegen/tooling)
-your native runtime types -> decompile -> Statechart -> export XML -> SCXML/XML
-```
-
-That gives you a clean cold-path workflow:
-
-- Admin tools and version control store SCXML as the source of truth.
-- Your application compiles validated `Statechart` values into runtime-specific types.
-- For code generators and tooling, `resolve()` pre-computes effective transitions (including inherited from ancestors) into a `ResolvedChart` — the canonical machine-consumable projection.
-- Existing runtime definitions can be decompiled back into `Statechart` for editing, diffing, and export.
-
-The `scxml` crate owns the neutral middle layer: parse, validate, resolve, diff, simulate, and export. The compile and decompile steps are left to your application or adapter crate; those rules are domain-specific.
-
-```rust
-use scxml::{State, Statechart, export, parse_xml, validate};
-
-#[derive(Debug)]
-struct WorkflowGraph {
-    initial: String,
-    states: Vec<String>,
-}
-
-fn compile_to_workflow(chart: &Statechart) -> WorkflowGraph {
-    WorkflowGraph {
-        initial: chart.initial.to_string(),
-        states: chart.iter_all_states().map(|state| state.id.to_string()).collect(),
-    }
-}
-
-fn decompile_from_workflow(graph: &WorkflowGraph) -> Statechart {
-    let states = graph
-        .states
-        .iter()
-        .map(|id| State::atomic(id.as_str()))
-        .collect();
-
-    Statechart::new(graph.initial.as_str(), states)
-}
-
-let chart = parse_xml(xml).unwrap();
-validate(&chart).unwrap();
-
-let compiled = compile_to_workflow(&chart);
-let roundtripped = decompile_from_workflow(&compiled);
-let xml_out = export::xml::to_xml(&roundtripped);
-
-assert!(xml_out.contains("<scxml"));
-```
-
-This is the intended boundary: SCXML stays portable and reviewable, while your runtime remains free to use optimized domain types.
+0.3.0 breaks the 0.2.3 API: the error type, the model's initial lists and actions, the resolved IR, the writers' results, the simulator and the npm package. [MIGRATION.md](MIGRATION.md) gives each change by area with what to do; [CHANGELOG.md](CHANGELOG.md) lists every change by kind.
 
 ---
 
@@ -260,8 +71,27 @@ validate(&chart).unwrap();
 
 let dot = export::dot::to_dot(&chart);         // Graphviz
 let mmd = export::mermaid::to_mermaid(&chart);  // GitHub-native
-let json = export::json::to_json_string(&chart).unwrap();
 ```
+
+---
+
+## Capabilities
+
+[docs/capabilities.md](docs/capabilities.md) has the detail and examples. [docs/architecture.md](docs/architecture.md) has the pipeline and the integration pattern.
+
+- **Parse** SCXML XML and JSON (feature `json`) into a typed model. Executable content is kept as descriptors, never evaluated. ([parse](https://docs.rs/scxml/latest/scxml/parse/index.html))
+- **Validate** structure and liveness, an authoring lint on top of conformance: duplicate ids, orphan targets, reachability, deadlocks. The reachability rule is proved sound in Lean 4 for a model of the core of the algorithm; see departure 3 and [lean/README.md](lean/README.md). ([validate](https://docs.rs/scxml/latest/scxml/validate/index.html))
+- **Resolve** to `ResolvedChart`: each transition stored once with its domain and entry set, transitions in priority order, a JSON form with a schema (feature `json`) that `ResolvedChart::from_json` reads back with every check, a SHA-256 `fingerprint()`. ([resolve](https://docs.rs/scxml/latest/scxml/resolve/index.html))
+- **Interpret** (feature `interpret`): one W3C macrostep per call, as a pure step function. ([interpret](https://docs.rs/scxml/latest/scxml/interpret/index.html))
+- **Simulate** (feature `interpret`): a test executor that runs event sequences on the interpreter. ([simulate](https://docs.rs/scxml/latest/scxml/simulate/index.html))
+- **Generate** (feature `codegen`): a deterministic, `rustfmt`-clean Rust module whose `Config::step` returns the same configuration and actions as the interpreter. It serves charts of up to 18,002 states, events and guard texts (9,002 with serde derives) and refuses larger ones as `CodegenError::TooLargeToCompile`; the interpreter, which has no such limit, runs them. ([codegen](https://docs.rs/scxml/latest/scxml/codegen/index.html))
+- **Export** SCXML XML, DOT, Mermaid `stateDiagram-v2`, JSON (feature `json`), and flat state and transition lists. ([export](https://docs.rs/scxml/latest/scxml/export/index.html))
+- **Build, diff, stats**: a fluent builder, a structural diff that matches states by id, counts and nesting depth. ([builder](https://docs.rs/scxml/latest/scxml/builder/index.html), [diff](https://docs.rs/scxml/latest/scxml/diff/index.html), [stats](https://docs.rs/scxml/latest/scxml/stats/index.html))
+- **Sanitize** untrusted input with `parse_untrusted()`: size, count and depth limits, safe identifiers, no DOCTYPE. ([sanitize](https://docs.rs/scxml/latest/scxml/sanitize/index.html))
+- **Cache** a validated chart as an `rkyv` buffer (feature `rkyv`), read back without parsing. ([docs/performance.md](docs/performance.md))
+- **Run in the browser** from the npm package. The [live demo](https://gnomesofzurich.github.io/scxml/) edits, exports, diffs and simulates client-side.
+
+![Live demo: settlement workflow with event simulation](demo/SCXML_Demo_01.png)
 
 ---
 
@@ -270,20 +100,42 @@ let json = export::json::to_json_string(&chart).unwrap();
 | Feature | Support | Notes |
 |---------|---------|-------|
 | `<state>` (atomic + compound) | Yes | Nested hierarchies with initial child |
-| `<parallel>` | Yes | Orthogonal regions, all children simultaneously active |
+| `<parallel>` | Yes | Orthogonal regions, all children active together |
 | `<final>` | Yes | Terminal state enforcement |
 | `<history>` (shallow + deep) | Yes | Resume where left off |
 | `<transition>` | Yes | Event, guard, multiple targets, internal/external type |
 | `<onentry>` / `<onexit>` | Yes | Action descriptors stored, not executed |
 | `<datamodel>` / `<data>` | Partial | Declarations only, no ECMAScript |
-| `<raise>` / `<send>` / `<assign>` / `<log>` | Descriptors | Stored as data, execution deferred to caller |
-| `<cancel>` | Descriptors | Stored with sendid reference |
-| `<if>` / `<elseif>` / `<else>` | Descriptors | Branch structure preserved, conditions stored as strings |
-| `<foreach>` | Descriptors | Array/item/index stored, body actions preserved |
+| `<raise>` / `<send>` / `<assign>` / `<log>` | Descriptors | Stored as data; the caller executes them |
+| `<cancel>` | Descriptors | Stored with its sendid reference |
+| `<if>` / `<elseif>` / `<else>` | Descriptors | Branch structure kept, conditions stored as strings |
+| `<foreach>` | Descriptors | Array, item and index stored, body actions kept |
 | `<script>` | Descriptors | Source text stored verbatim, never evaluated |
-| `<invoke>` | Descriptors | Type, src, id stored; no child session spawning |
+| `<invoke>` | Descriptors | Every attribute, params, content and `<finalize>` stored; no child session is spawned |
 
-Guards are **named predicate references**, not executable expressions. This is the same pattern **XState v5** uses. The calling code provides a closure that maps guard names to boolean results, which keeps statechart definitions pure data, free of language-specific evaluation logic.
+Guards are named predicate references. The caller maps each name to a boolean, so a chart stays pure data with no language-specific evaluation.
+
+`tests/w3c/conformance.tsv` gives a verdict for each of the 202 documents of the W3C SCXML 1.0 implementation report suite, run through the interpreter and through a generated module. 21 pass in both, none fails, and 181 are not applicable: a delayed send or cancel (44), system variables or event fields (38), invoke (35), ECMAScript or XPath data (28), a send to another target or I/O processor (15), judged by hand (9), event data or content (5), the data model (4) and executable content (3). The last 7 reach `pass` in both engines through a data model written in the test: the crate leaves the data model and executable content to its caller, so those requirements are the caller's.
+
+### Departures from the Recommendation
+
+The crate departs from the [Recommendation](https://www.w3.org/TR/scxml/) by design in these places. The scope limits in the table above are not departures.
+
+1. **A step is bounded.** The interpreter and the generated engine refuse a call past `max_microsteps` (default 1,000) as `StepError::Livelock`, past `max_actions` (default 100,000) as `TooManyActions` and past `max_queued_events` (default 10,000) as `TooManyQueuedEvents`. The Recommendation sets no bound and allows a macrostep that never ends. Why: every call returns. A refusal from `step`, `initial` or `fire` leaves the caller's configuration as it was. Under `begin` and `resume` the microstep and queue bounds cover the macrostep and `max_actions` one call's microstep, and a refusal comes after the caller ran the earlier microsteps' actions. A refusal is an error to the caller, never an event the chart can catch. To lift a bound, set it to `usize::MAX` in `Limits`; a call may then never return.
+2. **A guard error refuses the step by default.** An error from the caller's `holds` or `quorum_met` refuses the call as `StepError::Guard`. Section 5.9.1 treats the guard as false and queues `error.execution`. Why: a failing host predicate stops the run instead of taking another branch. `Limits::with_guard_errors_as_false(true)`, on the interpreter's and the generated engine's `Limits`, gives the standard behaviour: the error counts as false (`Blocked::Guard`, or `Blocked::Quorum` for a quorum), `error.execution` is queued at selection, and a guard that keeps failing ends at `max_microsteps`.
+3. **`validate` is an authoring lint on top of conformance.** `validate`, `validate_all`, `validate_report`, `StatechartBuilder::try_build`, `sanitize::check` and the untrusted readers refuse four things the Recommendation gives a meaning: an unreachable state (`Unreachable`), a non-final atomic state no transition can leave (`Deadlock`), two guardless transitions of one state with the same descriptor and delay (`ConflictingTransitions`), and an internal transition whose target is not a descendant of its source (`InternalTargetNotDescendant`). `parse_xml`, `parse_json`, `resolve`, the interpreter and the code generator accept such charts with the standard's meaning. Both liveness rules are sound: a state some run enters is never reported unreachable, and a state some run leaves, through its own, an ancestor's or another region's transition, is never reported deadlocked. Why: each is an authoring error in a reviewed chart. The Unreachable rule is proved sound in Lean 4 for a model of the core of the algorithm ([lean/README.md](lean/README.md)): the theorem `Chart.not_mem_unreachable` states that, on a well-formed chart (`Chart.WF`), the states the model's copy of the validator's closure leaves out (`Chart.unreachable`) include no state that some run of the model enters (`Chart.Enters`), for every sequence of events and every outcome of every guard. The model leaves out, among others, the data model, executable content other than `<raise>`, invocations, done data, delayed transitions and quorums. That the crate's interpreter and `validate_all` agree with the model is tested, not proved: an oracle test in CI compares them with it on 500 generated charts and on the stored cases that `resolve` accepts. No proof covers the Deadlock rule.
+4. **Depth is bounded from the first read.** `parse_xml`, `parse_json` and the XState readers refuse a state deeper than depth 64 (65 levels, a top-level state at depth 0) while they read, and so do `validate`, `resolve`, the checks of a resolved chart, the code generator, `to_xml` and `to_xstate`. Actions nest at most 32 levels below a top-level action. The untrusted entries default to depth 20 (`InputLimits::max_depth`). The one way deeper: pass the same `Depth`, at most `Depth::CEILING` (128, 129 levels), to the `_with` form of every step the chart takes: `parse_xml_with` (`XmlOptions::with_max_depth`) or `parse_json_with` (`InputLimits::with_max_depth`), `validate_with`, `resolve_with` (`ResolveLimits::with_max_depth`), `check_with`, `Machine::try_new_with`, `state_graph_with`, `generate_with` and the writers' `_with` forms. A default form at a later step refuses the deeper chart. `resolve` also bounds states, transitions and entry sets (`ResolveLimits`). The Recommendation sets no limit. Why: work, memory and stack stay bounded on any input.
+5. **A history state may write no transition.** `parse_xml`, `validate`, `resolve`, the untrusted readers, the interpreter and the code generator accept a `<history>` with no `<transition>` child, and take the parent's default entry as its default: when nothing is recorded, the history state enters the states the parent enters by default. `validate_report` and `warnings` list it as `Warning::HistoryWithoutDefault`. Section 3.10.2 requires the child: the `<transition>` of `<history>` "Occurs once". A `<transition>` that names no target is refused (`HistoryTransitionWithoutTarget`). Why: leaving the default out is a common authoring form, and the parent's default entry is the natural default, as other statechart libraries read it.
+
+### Where the crate differs from Appendix D's pseudocode
+
+[Appendix D](https://www.w3.org/TR/2015/REC-scxml-20150901/#AlgorithmforSCXMLInterpretation) of the Recommendation, "Algorithm for SCXML Interpretation", gives the interpreter as pseudocode and is informative. Where its pseudocode and the normative text disagree, the crate follows the normative text. [docs/appendix-d.md](docs/appendix-d.md) gives the chart, the lines and the tests for each point.
+
+- **History entry stays below the domain.** A transition into a history state from inside its parent enters only states below its domain (sections 3.10.2 and 3.13, and `computeEntrySet`'s prose). The pseudocode also enters the restored states' ancestors up to the parent, which runs their `onentry` without an `onexit` or gives a region a second active child.
+- **Each history state's default content runs.** When two history states of one parent take their defaults in one microstep, the crate runs both contents, in document order of the history states (sections 3.10.2 and 3.13). The pseudocode keeps one per parent, the last written.
+- **Completion walks up through parallel states.** After a final state's parent raises `done.state`, each parallel ancestor whose regions are all final raises `done.state.<id>`, innermost first, once (section 3.1.3). The pseudocode checks only the grandparent, so a parallel state whose last region to finish is itself parallel never completes.
+- **The domain is taken before the exits.** A transition exits and enters below one domain, taken from the recorded values as they stand before its exits (section 3.13, and `getTransitionDomain`'s prose). The pseudocode takes it again after `exitStates` has recorded them, so a row from inside the one region of a parallel state into its deep history state, with nothing recorded yet, would exit the parallel state and not enter it again.
+- **History states are replaced before the entry set is built.** A transition or initial list enters the states its history states restore or default to, all at once (sections 3.10.2 and 3.13). The pseudocode completes the parent's parallel states after each history state, so a region completed by default for one gets a second child from the next.
 
 ### Extensions
 
@@ -291,31 +143,7 @@ Guards are **named predicate references**, not executable expressions. This is t
 |-----------|---------|
 | `delay="PT30M"` on `<transition>` | ISO 8601 duration for deadline-triggered transitions |
 | `gnomes:quorum="3"` on `<transition>` | Approval quorum for governance workflows |
-
----
-
-## Performance
-
-Measured on Apple M-series, `cargo bench` (criterion, optimised build). The small realistic fixture is the checked-in document lifecycle example (5 states); the remaining columns are generated linear chains:
-
-| Operation | Document example (5 states) | 10 states | 50 states | 500 states |
-|-----------|-----------|-----------|-----------|------------|
-| Parse XML | 3.79 µs | 5.50 µs | 27.6 µs | 273 µs |
-| Validate | 1.06 µs | 1.90 µs | 8.86 µs | 87.8 µs |
-| Export DOT | 972 ns | 1.05 µs | 3.12 µs | 27.9 µs |
-| Export XML | 1.23 µs | 1.55 µs | 5.42 µs | 49.2 µs |
-| Export JSON | 1.81 µs | 2.87 µs | 14.2 µs | 136 µs |
-| Flatten | 209 ns | 366 ns | 1.65 µs | 17.0 µs |
-| rkyv serialize | 457 ns | 613 ns | 2.25 µs | 20.5 µs |
-| rkyv access (zero-copy) | 92 ns | 135 ns | 630 ns | 6.45 µs |
-| rkyv deserialize | 544 ns | 853 ns | 4.18 µs | 43.0 µs |
-
-A 50-state workflow parses, validates, and exports to DOT in about 39 microseconds. The rkyv path skips parsing entirely: about 0.09 microseconds from bytes to a usable archived model for the 5-state document example, about 0.14 microseconds for a 10-state chain, about 0.63 microseconds for a 50-state chain, and about 6.5 microseconds for a 500-state chain. All of this is cold-path. The crate never runs at transition time.
-
-```bash
-cargo bench --bench statechart
-cargo bench --bench rkyv_bench --features rkyv
-```
+| Any other `gnomes:*` attribute on `<scxml>`, a state or a transition | Kept as extension data (`extensions`) and written back, never interpreted |
 
 ---
 
@@ -324,157 +152,48 @@ cargo bench --bench rkyv_bench --features rkyv
 | Feature | Default | Purpose |
 |---------|---------|---------|
 | `xml` | Yes | SCXML XML parsing and export |
-| `json` | Yes | JSON parsing and export |
+| `json` | No | JSON parsing and export, the IR's JSON form and its schema |
 | `validate` | Yes | Structural + liveness validation |
-| `export` | Yes | DOT, Mermaid, XML, JSON export |
+| `export` | Yes | DOT, Mermaid and the state graph; XML and JSON with `xml` and `json` |
+| `interpret` | No | Reference interpreter over `ResolvedChart` (`scxml::interpret`) and its client `scxml::simulate` |
+| `codegen` | No | Rust source generation from `ResolvedChart` (`scxml::codegen`) |
 | `rkyv` | No | Zero-copy serialization for all model types |
 | `xstate` | No | XState v5 JSON import and export |
-| `wasm` | No | WebAssembly bindings via wasm-bindgen |
 
-Zero platform-specific dependencies. Every feature works standalone.
-
-The `xstate` feature adds `parse_xstate()` and `to_xstate()` for round-tripping
-__XState v5__ machine definitions through the crate's validation and export pipeline.
-
----
-
-## Live demo
-
-**[Try it →](https://gnomesofzurich.github.io/scxml/)** — deployed automatically on push to `main`.
-
-For local development, see [`demo/README.md`](demo/README.md).
-
----
-
-## Crate structure
-
-```
-src/
-  lib.rs              - public API, feature-gated re-exports
-  builder.rs          - StatechartBuilder
-  simulate.rs         - lightweight test executor with pre-built indexes
-  sanitize.rs         - parse_untrusted() for external input
-  stats.rs            - StatechartStats metrics
-  diff.rs             - semantic comparison (matches states by ID)
-  resolve.rs          - ResolvedChart: effective transitions, event catalog
-  model/              - Statechart, State, Transition, Action, DataModel
-  parse/              - XML (quick-xml) and JSON (serde) parsers
-  validate/           - structural, liveness, semantic checks + ValidationReport
-  export/             - DOT, Mermaid, XML, JSON exporters (with output escaping)
-  flatten.rs          - flat state/transition lists for frontends
-  xstate/             - XState v5 JSON import/export
-  wasm.rs             - wasm-bindgen entry points (uses parse_untrusted)
-tests/                - roundtrip, W3C subset, proptest, rkyv, XState, edge cases, examples
-examples/             - SCXML examples + compile_to_dispatcher.rs (ResolvedChart → Rust dispatcher)
-benches/              - criterion benchmarks for parse/validate/export/rkyv
-demo/                 - single-page HTML live editor + simulator
+```bash
+cargo add scxml --features rkyv,xstate         # zero-copy + XState v5 import and export
+cargo add scxml --features interpret,codegen   # reference interpreter + Rust code generation
 ```
 
----
+`xml`, `json` and `xstate` turn on `validate`. The crate builds and tests with each feature alone, with none and with all. The WebAssembly bindings are a separate crate in `wasm/` (`scxml-wasm`, not published to crates.io). `scripts/build-wasm-package.sh` builds the npm package from it.
 
-## Prior art
-
-| Library | Language | What we took | What we avoided |
-|---------|----------|-------------|-----------------|
-| **Qt SCXML** | C++ | Compiled (AOT) mode is ~100x faster than interpreted | SCXML interpretation as the production execution path |
-| **XState v5** | TypeScript | Guards as named string references | Coupling definitions to a specific language runtime |
-| **Apache Commons SCXML** | Java | None | Embedding ECMAScript inside the statechart library |
-| **statig** | Rust | Ergonomic builder API patterns | No serialization or interchange format |
+`xstate` is a bridge for moving charts between formats. It adds `parse_xstate()` and `to_xstate()`, which read and write XState v5 machine JSON. A round trip does not return the text it read: an exact event key `a` comes back as `a.*`, which also matches `a.b`, and every target as `#id`. The rustdoc of `to_xstate` lists the rest.
 
 ---
 
 ## Security model
 
-When accepting SCXML from untrusted sources (API endpoints, file uploads, admin
-editors), use `parse_untrusted()` instead of `parse_xml()`. This applies a
-defence-in-depth approach:
-
-| Threat | Mitigation |
-|--------|------------|
-| XML bombs (billion laughs, entity expansion) | `quick-xml` does not expand entities. `parse_untrusted` rejects `<!DOCTYPE` and `<!ENTITY` before parsing begins. |
-| Oversized input (OOM) | Configurable limits: `max_input_bytes` (1 MB), `max_states` (10K), `max_transitions` (100K). |
-| Deep nesting (stack overflow) | Configurable `max_depth` (default 20). |
-| Injection via identifiers | All state IDs, event names, guard names, targets, action names, and data item IDs validated to `[a-zA-Z0-9_\-\.:]` only. Freeform fields (expressions, URIs, labels) reject control characters. |
-| Export injection | XML export escapes all attribute values. DOT export escapes quoted strings. Mermaid export sanitizes structural characters. |
-| Code execution | The `Statechart` model is inert data. Guards are string names, never evaluated. `<script>` and `<invoke>` are stored as descriptors, never executed. |
-
-The `Statechart` type contains no executable code, no closures, no function pointers.
-It is pure data. The calling code decides what guard names mean and what actions do.
-This separation is both a design choice and a security boundary.
-
-WASM entry points (`parseXml`, `xmlToDot`) use `parse_untrusted()` with default
-limits, so browser-facing input is always sanitized.
-
----
-
-## Testing
-
-```bash
-cargo test                       # default features
-cargo test --all-features        # all features (166 tests + 12 doc-tests)
-cargo test --test w3c_subset     # W3C conformance subset
-cargo clippy --all-features      # lint
-```
+Use `parse_untrusted()` for SCXML and `parse_json_untrusted()` for JSON from outside sources.
+[SECURITY.md](SECURITY.md) gives the threat model, the limits and their defaults, and how to report a vulnerability.
 
 ---
 
 ## FAQ
 
-**Do I need an async runtime?**
-No. Fully synchronous; no Tokio, async-std, or smol in the dependency graph.
-Works from both sync and async applications.
-
-**Can I use this with axum / actix-web / rocket / poem?**
-Yes. Zero web framework dependencies. Parse SCXML at startup, validate, and
-pass the `Statechart` to your handlers as application state.
-
 **How is this different from XState?**
-[XState](https://stately.ai/) is a TypeScript runtime executor with its own
-JSON dialect. This crate is a Rust **document model** for the W3C SCXML
-standard, with optional XState v5 import/export. If your team uses XState in
-the frontend and Rust on the backend, you can round-trip definitions between
-the two via the `xstate` feature. The crate is not a runtime executor; it
-parses, validates, and exports.
+[XState](https://stately.ai/) is a TypeScript runtime with its own JSON dialect. This crate is a Rust document model for W3C SCXML, and its default build executes nothing. The `xstate` feature carries definitions between the two, within the limits its rustdoc states.
 
-**Why not just use enums and `match` blocks?**
-For small, fixed state machines, enums are perfect. The moment you need
-hierarchy, parallel regions, history, dynamic loading from a database,
-visualization for non-engineers, or formal validation, enums fall over.
-The breaking point is usually around 10 states or when a non-engineer needs
-to read the definition.
+More answers: [docs/faq.md](docs/faq.md).
 
-**Is the Statechart model safe to deserialize from untrusted sources?**
-Yes, via `parse_untrusted()`. It enforces size and depth limits, rejects
-DOCTYPE/ENTITY declarations (XXE prevention), and validates all identifiers
-against an injection-safe character set. The `Statechart` type itself contains
-no executable code; guards are string names, not closures, so even a
-maliciously-crafted but valid SCXML cannot run code. See the
-[Security model](#security-model) section.
+---
 
-**Does this work in WebAssembly?**
-Yes. Compiles to `wasm32-unknown-unknown` with zero changes. Enable the `wasm`
-feature for `wasm-bindgen` JS bindings, or use it directly from a Rust WASM
-application. The included demo runs entirely client-side.
+## Links
 
-**Why ship rkyv support?**
-Multi-tenant systems often store dozens or hundreds of workflow definitions
-that need to be loaded on demand from a cache. Re-parsing XML on every read
-is wasteful. The `rkyv` feature lets you serialize a validated `Statechart`
-to a flat byte buffer (typically a few hundred bytes per workflow) that can
-be archived to Valkey/Redis/disk and accessed in about 0.09 microseconds on
-the 5-state document lifecycle example with zero allocations. The XML stays in version
-control as the source of truth.
-
-**Why not full W3C SCXML compliance?**
-The W3C spec includes ECMAScript evaluation, `<invoke>` for spawning child
-sessions, and a runtime interpreter model. These imply embedding a JavaScript
-engine and acting as an execution environment; we want neither. SCXML is an
-interchange format here: parse it, validate the structure, let the calling code
-decide what guards mean and what actions do. Same philosophy XState v5 took.
-
-**Can I run this in production?**
-Yes. The library is well-tested, but `0.x` semver means we may still adjust
-the public API. Breaking changes bump the minor version (`0.1` → `0.2`).
+- [API reference](https://docs.rs/scxml) on docs.rs
+- [Live demo](https://gnomesofzurich.github.io/scxml/), deployed on every push to `main`; local development in [demo/README.md](demo/README.md)
+- [examples/README.md](examples/README.md): the example charts, and code generation from a `build.rs`
+- [docs/capabilities.md](docs/capabilities.md), [docs/architecture.md](docs/architecture.md), [docs/performance.md](docs/performance.md), [docs/faq.md](docs/faq.md), [docs/appendix-d.md](docs/appendix-d.md)
+- [CHANGELOG.md](CHANGELOG.md), [ROADMAP.md](ROADMAP.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md)
 
 ---
 
@@ -486,3 +205,8 @@ Licensed under either of
 - MIT License ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
 
 at your option.
+
+The W3C test documents under `tests/w3c/`, which the published crate ships, are
+copies of the W3C SCXML 1.0 Implementation Report test suite and are
+distributed under the W3C 3-clause BSD License
+([tests/w3c/LICENSE](tests/w3c/LICENSE)).

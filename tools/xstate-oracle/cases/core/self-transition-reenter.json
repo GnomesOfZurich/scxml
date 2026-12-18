@@ -1,0 +1,414 @@
+{
+  "id": "self-transition-reenter",
+  "claim": "A self transition with reenter true has the nearest proper ancestor P as its domain: S and its descendants are exited, S is entered at its defaults and its initial actions run; if P is parallel every region of P is exited and entered again at its defaults and P is neither exited nor entered; on the root everything, the root included, is exited and entered again.",
+  "verdict": "CONFIRMED",
+  "observed": "Compound: ex2, exS, t, enS, initS, en1, initC1, enG. Region s of parallel P with reenter: exY, exR, exS, enS, enR, enX, so region r leaves y for its default x and P is neither exited nor entered. Root with target #m and reenter: exB, exM, enM, enA.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "S",
+          "states": {
+            "S": {
+              "entry": "enS",
+              "exit": "exS",
+              "initial": {
+                "target": "c1",
+                "actions": "initS"
+              },
+              "on": {
+                "GO": {
+                  "target": "S",
+                  "reenter": true,
+                  "actions": "t"
+                },
+                "TO2": ".c2"
+              },
+              "states": {
+                "c1": {
+                  "entry": "en1",
+                  "exit": "ex1",
+                  "initial": {
+                    "target": "g",
+                    "actions": "initC1"
+                  },
+                  "states": {
+                    "g": {
+                      "entry": "enG",
+                      "exit": "exG"
+                    },
+                    "g2": {}
+                  }
+                },
+                "c2": {
+                  "entry": "en2",
+                  "exit": "ex2"
+                }
+              }
+            },
+            "T": {}
+          }
+        },
+        "events": [
+          "TO2",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "actions": [
+              "ex2",
+              "exS",
+              "t",
+              "enS",
+              "initS",
+              "en1",
+              "initC1",
+              "enG"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enS",
+              "initS",
+              "en1",
+              "initC1",
+              "enG"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.c1",
+              "m.S.c1.g"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "S": {
+                "c1": "g"
+              }
+            },
+            "valueText": "{\"S\":{\"c1\":\"g\"}}"
+          },
+          {
+            "actions": [
+              "exG",
+              "ex1",
+              "en2"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.c2"
+            ],
+            "status": "active",
+            "step": "TO2",
+            "value": {
+              "S": "c2"
+            },
+            "valueText": "{\"S\":\"c2\"}"
+          },
+          {
+            "actions": [
+              "ex2",
+              "exS",
+              "t",
+              "enS",
+              "initS",
+              "en1",
+              "initC1",
+              "enG"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.S",
+              "m.S.c1",
+              "m.S.c1.g"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "S": {
+                "c1": "g"
+              }
+            },
+            "valueText": "{\"S\":{\"c1\":\"g\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "entry": "enP",
+              "exit": "exP",
+              "states": {
+                "s": {
+                  "entry": "enS",
+                  "exit": "exS",
+                  "initial": "a",
+                  "on": {
+                    "GO": {
+                      "target": "s",
+                      "reenter": true
+                    }
+                  },
+                  "states": {
+                    "a": {}
+                  }
+                },
+                "r": {
+                  "entry": "enR",
+                  "exit": "exR",
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "entry": "enX",
+                      "on": {
+                        "MOVE": "y"
+                      }
+                    },
+                    "y": {
+                      "exit": "exY"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "MOVE",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r",
+              "m.P.r.x",
+              "m.P.s",
+              "m.P.s.a"
+            ],
+            "actions": {
+              "$all": [
+                {
+                  "$has": "exR"
+                },
+                {
+                  "$has": "enR"
+                },
+                {
+                  "$has": "exS"
+                },
+                {
+                  "$has": "enS"
+                },
+                {
+                  "$not": {
+                    "$has": "exP"
+                  }
+                },
+                {
+                  "$not": {
+                    "$has": "enP"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enP",
+              "enS",
+              "enR",
+              "enX"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r",
+              "m.P.r.x",
+              "m.P.s",
+              "m.P.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r": "x",
+                "s": "a"
+              }
+            },
+            "valueText": "{\"P\":{\"s\":\"a\",\"r\":\"x\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r",
+              "m.P.r.y",
+              "m.P.s",
+              "m.P.s.a"
+            ],
+            "status": "active",
+            "step": "MOVE",
+            "value": {
+              "P": {
+                "r": "y",
+                "s": "a"
+              }
+            },
+            "valueText": "{\"P\":{\"s\":\"a\",\"r\":\"y\"}}"
+          },
+          {
+            "actions": [
+              "exY",
+              "exR",
+              "exS",
+              "enS",
+              "enR",
+              "enX"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r",
+              "m.P.r.x",
+              "m.P.s",
+              "m.P.s.a"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "P": {
+                "r": "x",
+                "s": "a"
+              }
+            },
+            "valueText": "{\"P\":{\"s\":\"a\",\"r\":\"x\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "entry": "enM",
+          "exit": "exM",
+          "initial": "a",
+          "on": {
+            "GO": {
+              "target": "#m",
+              "reenter": true
+            }
+          },
+          "states": {
+            "a": {
+              "entry": "enA",
+              "exit": "exA",
+              "on": {
+                "B": "b"
+              }
+            },
+            "b": {
+              "exit": "exB"
+            }
+          }
+        },
+        "events": [
+          "B",
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "actions": [
+              "exB",
+              "exM",
+              "enM",
+              "enA"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enM",
+              "enA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "exA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "B",
+            "value": "b",
+            "valueText": "\"b\""
+          },
+          {
+            "actions": [
+              "exB",
+              "exM",
+              "enM",
+              "enA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

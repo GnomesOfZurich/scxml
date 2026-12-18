@@ -1,0 +1,216 @@
+{
+  "id": "history-and-source-targets-without-reenter",
+  "claim": "A transition of a compound state S whose targets are a deep history state H (default below S) and S itself, without reenter, has S as its domain in XState, so S is neither exited nor entered; with reenter: true the domain is S's parent and S is exited and entered.",
+  "verdict": "CONTRADICTED",
+  "observed": "Without reenter, 'back' runs ex:a, en:S, en:a: S is not exited (leaveS does not run), as claimed, but S's entry runs again, so the part 'nor entered' is false. With reenter: true it runs ex:a, leaveS, en:S, en:a: S is exited and entered and Par is neither, so the domain is Par.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "Par",
+          "states": {
+            "Par": {
+              "initial": "S",
+              "entry": "en:Par",
+              "exit": "ex:Par",
+              "states": {
+                "H": {
+                  "type": "history",
+                  "history": "deep",
+                  "target": "#m.Par.S.a"
+                },
+                "S": {
+                  "initial": "a",
+                  "entry": "en:S",
+                  "exit": "leaveS",
+                  "on": {
+                    "back.*": {
+                      "target": [
+                        "#m.Par.H",
+                        "#m.Par.S"
+                      ]
+                    }
+                  },
+                  "states": {
+                    "a": {
+                      "entry": "en:a",
+                      "exit": "ex:a"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "back"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "ex:a",
+              "en:a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en:Par",
+              "en:S",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Par",
+              "m.Par.S",
+              "m.Par.S.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "Par": {
+                "S": "a"
+              }
+            },
+            "valueText": "{\"Par\":{\"S\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex:a",
+              "en:S",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Par",
+              "m.Par.S",
+              "m.Par.S.a"
+            ],
+            "status": "active",
+            "step": "back",
+            "value": {
+              "Par": {
+                "S": "a"
+              }
+            },
+            "valueText": "{\"Par\":{\"S\":\"a\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "Par",
+          "states": {
+            "Par": {
+              "initial": "S",
+              "entry": "en:Par",
+              "exit": "ex:Par",
+              "states": {
+                "H": {
+                  "type": "history",
+                  "history": "deep",
+                  "target": "#m.Par.S.a"
+                },
+                "S": {
+                  "initial": "a",
+                  "entry": "en:S",
+                  "exit": "leaveS",
+                  "on": {
+                    "back.*": {
+                      "target": [
+                        "#m.Par.H",
+                        "#m.Par.S"
+                      ],
+                      "reenter": true
+                    }
+                  },
+                  "states": {
+                    "a": {
+                      "entry": "en:a",
+                      "exit": "ex:a"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "back"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "ex:a",
+              "leaveS",
+              "en:S",
+              "en:a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en:Par",
+              "en:S",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Par",
+              "m.Par.S",
+              "m.Par.S.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "Par": {
+                "S": "a"
+              }
+            },
+            "valueText": "{\"Par\":{\"S\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex:a",
+              "leaveS",
+              "en:S",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Par",
+              "m.Par.S",
+              "m.Par.S.a"
+            ],
+            "status": "active",
+            "step": "back",
+            "value": {
+              "Par": {
+                "S": "a"
+              }
+            },
+            "valueText": "{\"Par\":{\"S\":\"a\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

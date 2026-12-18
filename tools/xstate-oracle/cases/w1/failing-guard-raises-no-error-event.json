@@ -1,0 +1,78 @@
+{
+  "id": "failing-guard-raises-no-error-event",
+  "claim": "XState raises no error.execution event: a guard that fails to evaluate stops the actor with status error, and an error.* or * key is never taken.",
+  "verdict": "CONFIRMED",
+  "observed": "go stops the actor with status error and the message: Unable to evaluate guard 'nope' in transition for event 'go' in state node 'm.a': Guard 'nope' is not implemented; the machine stays in a and the error.* key is not taken.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "on": {
+            "error.*": ".caught",
+            "error.execution.*": ".caught"
+          },
+          "states": {
+            "a": {
+              "on": {
+                "go": {
+                  "target": "b",
+                  "guard": "nope"
+                }
+              }
+            },
+            "b": {},
+            "caught": {}
+          }
+        },
+        "events": [
+          "go"
+        ],
+        "missingGuards": [
+          "nope"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "nodes": [
+              "m",
+              "m.a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Unable to evaluate guard 'nope' in transition for event 'go' in state node 'm.a':\nGuard 'nope' is not implemented.'.",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "go",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

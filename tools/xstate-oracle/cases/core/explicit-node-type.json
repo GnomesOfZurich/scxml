@@ -1,0 +1,185 @@
+{
+  "id": "explicit-node-type",
+  "claim": "An explicit type always wins over the shape: 'atomic' with states builds the children but never default-enters them and needs no initial; 'compound' without states requires initial and fails on entry with 'not found'; explicit types that agree with the shape behave as the inferred ones.",
+  "verdict": "CONFIRMED",
+  "observed": "type atomic with states enters only the node. type compound without states and without initial throws at createMachine; with initial 'x' it passes and fails on entry (\"Initial state node \\\"x\\\" not found on parent state node #m.c\"). Explicit compound and atomic that agree with the shape run as inferred.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "type": "atomic",
+              "states": {
+                "x": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "nodes": [
+              "m",
+              "m.a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {},
+            "c": {
+              "type": "compound"
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine"
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: No initial state specified for compound state node \"#m.c\". Try adding { initial: \"undefined\" } to the state config."
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": "c"
+              }
+            },
+            "c": {
+              "type": "compound",
+              "initial": "x"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "not found"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Initial state node \"x\" not found on parent state node #m.c",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "compound",
+          "initial": "a",
+          "states": {
+            "a": {
+              "type": "compound",
+              "initial": "x",
+              "states": {
+                "x": {
+                  "type": "atomic"
+                }
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "nodes": [
+              "m",
+              "m.a",
+              "m.a.x"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a",
+              "m.a.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "a": "x"
+            },
+            "valueText": "{\"a\":\"x\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

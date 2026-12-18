@@ -1,0 +1,13 @@
+stateDiagram-v2
+  draft
+  submitted
+  review
+  approved
+  archived
+  [*] --> draft
+  draft --> submitted : submit
+  submitted --> review : start_review
+  review --> approved : approve #91;all_reviewers_complete#93;
+  review --> draft : request_changes
+  approved --> archived : archive
+  archived --> [*]

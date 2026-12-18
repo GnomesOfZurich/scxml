@@ -1,0 +1,32 @@
+{
+  "id": "empty-event-key-refused-at-create",
+  "claim": "An on key that is the empty string gives a machine XState refuses at createMachine.",
+  "verdict": "CONFIRMED",
+  "observed": "createMachine throws: Null events (\"\") cannot be specified as a transition key. Use `always: { ... }` instead.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "": "b"
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine"
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Null events (\"\") cannot be specified as a transition key. Use `always: { ... }` instead."
+      }
+    }
+  ]
+}

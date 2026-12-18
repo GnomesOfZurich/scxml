@@ -1,0 +1,996 @@
+{
+  "id": "history-transition-domain",
+  "claim": "For a transition into a history state without reenter, XState keeps the source (no exit) when every effective target is the source or below it, yet runs the entry of the states between the restored state and the history's parent, the source among them; with reenter: true the source is exited and entered again. This holds for a deep history with its default below the source, with a record below the source, with a default that names the source, and for a shallow history whose record is the source.",
+  "verdict": "CONFIRMED",
+  "observed": "Deep history, default s.a, BACK from s.b: ex:b, en:s, en:a (s entered again, never exited); with reenter: ex:b, ex:s, en:s, en:a. With a record s.b, BACK from s.a: ex:a, en:s, en:b. Default naming s itself: ex:b, en:s, en:a; with reenter ex:s is added. Shallow history whose record is t, BACK from t: en:t only; with reenter: ex:t, en:t.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "s",
+              "entry": "en:p",
+              "exit": "ex:p",
+              "states": {
+                "h": {
+                  "history": "deep",
+                  "target": "s.a"
+                },
+                "s": {
+                  "initial": "a",
+                  "entry": "en:s",
+                  "exit": "ex:s",
+                  "on": {
+                    "BACK": "#m.p.h"
+                  },
+                  "states": {
+                    "a": {
+                      "entry": "en:a",
+                      "exit": "ex:a",
+                      "on": {
+                        "N": "b"
+                      }
+                    },
+                    "b": {
+                      "entry": "en:b",
+                      "exit": "ex:b"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "N",
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "actions": [
+              "ex:b",
+              "en:s",
+              "en:a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en:p",
+              "en:s",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex:a",
+              "en:b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.b"
+            ],
+            "status": "active",
+            "step": "N",
+            "value": {
+              "p": {
+                "s": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"b\"}}"
+          },
+          {
+            "actions": [
+              "ex:b",
+              "en:s",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "s",
+              "entry": "en:p",
+              "exit": "ex:p",
+              "states": {
+                "h": {
+                  "history": "deep",
+                  "target": "s.a"
+                },
+                "s": {
+                  "initial": "a",
+                  "entry": "en:s",
+                  "exit": "ex:s",
+                  "on": {
+                    "BACK": {
+                      "target": "#m.p.h",
+                      "reenter": true
+                    }
+                  },
+                  "states": {
+                    "a": {
+                      "entry": "en:a",
+                      "exit": "ex:a",
+                      "on": {
+                        "N": "b"
+                      }
+                    },
+                    "b": {
+                      "entry": "en:b",
+                      "exit": "ex:b"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "N",
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "actions": [
+              "ex:b",
+              "ex:s",
+              "en:s",
+              "en:a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en:p",
+              "en:s",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex:a",
+              "en:b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.b"
+            ],
+            "status": "active",
+            "step": "N",
+            "value": {
+              "p": {
+                "s": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"b\"}}"
+          },
+          {
+            "actions": [
+              "ex:b",
+              "ex:s",
+              "en:s",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "s",
+              "entry": "en:p",
+              "exit": "ex:p",
+              "states": {
+                "h": {
+                  "history": "deep",
+                  "target": "s.a"
+                },
+                "s": {
+                  "initial": "a",
+                  "entry": "en:s",
+                  "exit": "ex:s",
+                  "on": {
+                    "BACK": "#m.p.h"
+                  },
+                  "states": {
+                    "a": {
+                      "entry": "en:a",
+                      "exit": "ex:a",
+                      "on": {
+                        "N": "b"
+                      }
+                    },
+                    "b": {
+                      "entry": "en:b",
+                      "exit": "ex:b"
+                    }
+                  }
+                }
+              },
+              "on": {
+                "OUT": "q"
+              }
+            },
+            "q": {
+              "on": {
+                "IN": "p"
+              }
+            }
+          }
+        },
+        "events": [
+          "N",
+          "OUT",
+          "IN",
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "4": {
+            "actions": [
+              "ex:a",
+              "en:s",
+              "en:b"
+            ],
+            "value": {
+              "p": {
+                "s": "b"
+              }
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en:p",
+              "en:s",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex:a",
+              "en:b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.b"
+            ],
+            "status": "active",
+            "step": "N",
+            "value": {
+              "p": {
+                "s": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"b\"}}"
+          },
+          {
+            "actions": [
+              "ex:b",
+              "ex:s",
+              "ex:p"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [
+              "en:p",
+              "en:s",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex:a",
+              "en:s",
+              "en:b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.b"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": {
+                "s": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"b\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "s",
+              "entry": "en:p",
+              "exit": "ex:p",
+              "states": {
+                "h": {
+                  "history": "deep",
+                  "target": "s"
+                },
+                "s": {
+                  "initial": "a",
+                  "entry": "en:s",
+                  "exit": "ex:s",
+                  "on": {
+                    "BACK": "#m.p.h"
+                  },
+                  "states": {
+                    "a": {
+                      "entry": "en:a",
+                      "exit": "ex:a",
+                      "on": {
+                        "N": "b"
+                      }
+                    },
+                    "b": {
+                      "entry": "en:b",
+                      "exit": "ex:b"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "N",
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "actions": [
+              "ex:b",
+              "en:s",
+              "en:a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en:p",
+              "en:s",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex:a",
+              "en:b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.b"
+            ],
+            "status": "active",
+            "step": "N",
+            "value": {
+              "p": {
+                "s": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"b\"}}"
+          },
+          {
+            "actions": [
+              "ex:b",
+              "en:s",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "s",
+              "entry": "en:p",
+              "exit": "ex:p",
+              "states": {
+                "h": {
+                  "history": "deep",
+                  "target": "s"
+                },
+                "s": {
+                  "initial": "a",
+                  "entry": "en:s",
+                  "exit": "ex:s",
+                  "on": {
+                    "BACK": {
+                      "target": "#m.p.h",
+                      "reenter": true
+                    }
+                  },
+                  "states": {
+                    "a": {
+                      "entry": "en:a",
+                      "exit": "ex:a",
+                      "on": {
+                        "N": "b"
+                      }
+                    },
+                    "b": {
+                      "entry": "en:b",
+                      "exit": "ex:b"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "N",
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "2": {
+            "actions": [
+              "ex:b",
+              "ex:s",
+              "en:s",
+              "en:a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en:p",
+              "en:s",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          },
+          {
+            "actions": [
+              "ex:a",
+              "en:b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.b"
+            ],
+            "status": "active",
+            "step": "N",
+            "value": {
+              "p": {
+                "s": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"b\"}}"
+          },
+          {
+            "actions": [
+              "ex:b",
+              "ex:s",
+              "en:s",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s",
+              "m.p.s.a"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": {
+                "s": "a"
+              }
+            },
+            "valueText": "{\"p\":{\"s\":\"a\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "s",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "h": {
+                  "history": "shallow"
+                },
+                "s": {
+                  "entry": "en:s",
+                  "exit": "ex:s",
+                  "on": {
+                    "T": "t"
+                  }
+                },
+                "t": {
+                  "entry": "en:t",
+                  "exit": "ex:t",
+                  "on": {
+                    "BACK": "h"
+                  }
+                }
+              }
+            },
+            "q": {
+              "on": {
+                "IN": "#m.p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "T",
+          "OUT",
+          "IN",
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "4": {
+            "actions": [
+              "en:t"
+            ],
+            "value": {
+              "p": "t"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en:s"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "s"
+            },
+            "valueText": "{\"p\":\"s\"}"
+          },
+          {
+            "actions": [
+              "ex:s",
+              "en:t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.t"
+            ],
+            "status": "active",
+            "step": "T",
+            "value": {
+              "p": "t"
+            },
+            "valueText": "{\"p\":\"t\"}"
+          },
+          {
+            "actions": [
+              "ex:t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [
+              "en:t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.t"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "t"
+            },
+            "valueText": "{\"p\":\"t\"}"
+          },
+          {
+            "actions": [
+              "en:t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.t"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": "t"
+            },
+            "valueText": "{\"p\":\"t\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "s",
+              "on": {
+                "OUT": "q"
+              },
+              "states": {
+                "h": {
+                  "history": "shallow"
+                },
+                "s": {
+                  "entry": "en:s",
+                  "exit": "ex:s",
+                  "on": {
+                    "T": "t"
+                  }
+                },
+                "t": {
+                  "entry": "en:t",
+                  "exit": "ex:t",
+                  "on": {
+                    "BACK": {
+                      "target": "h",
+                      "reenter": true
+                    }
+                  }
+                }
+              }
+            },
+            "q": {
+              "on": {
+                "IN": "#m.p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "T",
+          "OUT",
+          "IN",
+          "BACK"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "4": {
+            "actions": [
+              "ex:t",
+              "en:t"
+            ],
+            "value": {
+              "p": "t"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en:s"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "s"
+            },
+            "valueText": "{\"p\":\"s\"}"
+          },
+          {
+            "actions": [
+              "ex:s",
+              "en:t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.t"
+            ],
+            "status": "active",
+            "step": "T",
+            "value": {
+              "p": "t"
+            },
+            "valueText": "{\"p\":\"t\"}"
+          },
+          {
+            "actions": [
+              "ex:t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [
+              "en:t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.t"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "t"
+            },
+            "valueText": "{\"p\":\"t\"}"
+          },
+          {
+            "actions": [
+              "ex:t",
+              "en:t"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.t"
+            ],
+            "status": "active",
+            "step": "BACK",
+            "value": {
+              "p": "t"
+            },
+            "valueText": "{\"p\":\"t\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

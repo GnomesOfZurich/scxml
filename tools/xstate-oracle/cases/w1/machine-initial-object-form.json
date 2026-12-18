@@ -1,0 +1,47 @@
+{
+  "id": "machine-initial-object-form",
+  "claim": "The machine's own initial may be the object form {target: key}, as on any node.",
+  "verdict": "CONFIRMED",
+  "observed": "The machine starts in a.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": {
+            "target": "a"
+          },
+          "states": {
+            "a": {},
+            "b": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

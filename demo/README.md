@@ -1,14 +1,18 @@
-# scxml — Live Statechart Editor Demo
+# scxml statechart editor demo
 
-**[Live version →](https://gnomesofzurich.github.io/scxml/)** — deployed automatically on push to `main`.
+**[Live version](https://gnomesofzurich.github.io/scxml/)**, deployed on every push to `main`.
 
 ![Settlement workflow with event simulation](SCXML_Demo_01.png)
 
-## Local development
+## Local setup
 
 ```bash
-# One-time setup
-cargo install wasm-pack
+# One-time setup, from the repository root. wasm-pack is the version the
+# workflows install. The build script refuses any wasm-bindgen CLI other
+# than the version Cargo.lock locks; the second command installs that
+# version.
+cargo install --locked wasm-pack@0.15.1
+cargo install --locked wasm-bindgen-cli@"$(awk '$0 == "name = \"wasm-bindgen\"" { getline; gsub(/^version = "|"$/, ""); print; exit }' Cargo.lock)"
 rustup target add wasm32-unknown-unknown
 
 # Build and serve
@@ -16,45 +20,43 @@ rustup target add wasm32-unknown-unknown
 cd demo && python3 -m http.server 8080
 ```
 
-## Rebuild after changes
+## Rebuild
 
-After editing Rust source, re-run from the repo root:
+After a Rust change, run this from the repository root and reload the page. The server keeps running.
 
 ```bash
 ./scripts/build-wasm-package.sh --scope gnomes --sync-demo
 ```
 
-Reload the browser page. No server restart needed.
+`--sync-demo` also copies the charts of [`../examples/`](../examples/) into `demo/examples/`, so the demo loads the checked-in examples.
 
 ## Features
 
-- Live SCXML XML editing with 300ms debounced re-rendering
-- Six output views: Graph (DOT to SVG via viz.js), normalized JSON, DOT source, Mermaid source, semantic diff against the loaded baseline, and Resolved (the `ResolvedChart` projection with inherited transitions made explicit — what code generators consume)
-- Five built-in examples loaded from the checked-in example set: document lifecycle, NPA, settlement, parallel checks, onboarding approval
-- Review-mode diff: edit an example and inspect the semantic change set against the originally loaded SCXML
-- Restore Baseline button: restore the editor back to the loaded baseline SCXML in one click
-- Reset Simulation button: reset only the current state and transition history without changing the SCXML source
-- Status bar shows state/transition count and validation errors
-- **Event simulation**: send events, see the current state highlighted in the graph
-- **Guard toggle**: switch between "pass all" and "block all" to test guard behavior
-- **Transition history**: full log of every transition fired
-- All processing runs in-browser, no server needed after initial file serving
+- **Editor**: re-renders 300 ms after the last edit. A chart need not be valid to render.
+- **Status bar**: state and transition counts, or the problem count and the first validation problem. When the simulation refuses the chart or a step, the refusal follows them.
+- **Views**: Graph (DOT rendered to SVG by viz.js), JSON, DOT, Mermaid, Diff (semantic changes against the loaded baseline) and Resolved (the `ResolvedChart` envelope that code generators read).
+- **Examples**: six, from the checked-in set: document lifecycle, NPA, settlement, parallel checks, onboarding approval, history modes.
+- **Restore Baseline**: puts the loaded chart back in the editor.
+- **Simulation**: send events, fire a delayed transition when its timer is listed, and see the active states highlighted in the graph. A blocked event shows its guard.
+- **Guards**: toggle between "pass all" and "block all".
+- **Transition history**: every transition taken.
+- **Reset Simulation**: restarts the simulation; the source is unchanged.
 
-The source examples live in [`../examples/`](../examples/). The demo uses synced copies under `demo/examples/`, populated by `./scripts/build-wasm-package.sh --sync-demo`, so the browser UI stays aligned with the checked-in fixtures instead of carrying its own hand-maintained snippets.
+Everything runs in the browser. The server only serves files.
 
 ## How it works
 
-```
-baseline SCXML + edited SCXML --> xmlDiff() [WASM] --> semantic change list
+On each render, `Chart.fromXml` (WASM) reads the editor text. It applies the untrusted reader's limits and refuses a DOCTYPE, but does not require a valid chart. The page then calls:
 
-SCXML text --> parseXml() [WASM] --> JSON model
-                                       |
-            +--------------------------+---------------------------+
-            |                          |                           |
-       validate()                 toDot() / toMermaid()      flatten()
-       [WASM]                     [WASM]                     [WASM]
-            |                          |                           |
-       status bar      graph + DOT + Mermaid + JSON + Diff   simulation data
-```
+| Call | Feeds |
+|------|-------|
+| `validate()` | status bar |
+| `toDot()` | Graph and DOT |
+| `toMermaid()` | Mermaid |
+| `toJson()` | JSON |
+| `resolve()` | Resolved |
+| `diff()` from the baseline chart | Diff |
+| `flatten()` | status-bar counts, graph highlighting |
+| `start()`, `events()`, `step()`, `fire()` | simulation |
 
-Event simulation reads the flat transitions from `flatten()` and walks the graph client-side in JavaScript. The yellow highlight on the active state is applied by modifying the SVG stroke after viz.js renders it.
+The simulation runs on the crate's interpreter in WASM. The page holds the configuration each call returns. After viz.js renders the SVG, the page sets the stroke of each active state's shape.

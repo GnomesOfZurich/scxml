@@ -1,0 +1,184 @@
+{
+  "id": "history-without-target",
+  "claim": "A history without a target under a compound parent enters the parent's initial child and runs the parent's initial actions; under a parallel parent every region enters its default.",
+  "verdict": "CONFIRMED",
+  "observed": "Under a compound parent the history without target enters a and runs enP, initP. Under a parallel parent it enters both regions at their defaults.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "Z",
+          "states": {
+            "P": {
+              "entry": "enP",
+              "initial": {
+                "target": "a",
+                "actions": "initP"
+              },
+              "states": {
+                "a": {},
+                "b": {
+                  "initial": "b1",
+                  "states": {
+                    "b1": {},
+                    "b2": {
+                      "id": "deepb2"
+                    }
+                  }
+                },
+                "h": {
+                  "type": "history"
+                }
+              }
+            },
+            "Z": {
+              "on": {
+                "GO": "#m.P.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "P": "a"
+            },
+            "actions": [
+              "enP",
+              "initP"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Z"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "Z",
+            "valueText": "\"Z\""
+          },
+          {
+            "actions": [
+              "enP",
+              "initP"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.a"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "P": "a"
+            },
+            "valueText": "{\"P\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "Z",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "x",
+                  "states": {
+                    "x": {}
+                  }
+                },
+                "r2": {
+                  "initial": "y",
+                  "states": {
+                    "y": {}
+                  }
+                },
+                "h": {
+                  "type": "history"
+                }
+              }
+            },
+            "Z": {
+              "on": {
+                "GO": "#m.P.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.x",
+              "m.P.r2",
+              "m.P.r2.y"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Z"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "Z",
+            "valueText": "\"Z\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.x",
+              "m.P.r2",
+              "m.P.r2.y"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "P": {
+                "r1": "x",
+                "r2": "y"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"x\",\"r2\":\"y\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

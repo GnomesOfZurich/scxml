@@ -1,0 +1,105 @@
+{
+  "id": "completion-raised-for-compound-parent-only",
+  "claim": "Entering a final child of a compound state whose parent is compound raises exactly one completion, that of the compound parent: none for the final state itself and none for the grandparent; a transition on an ancestor that is not the completing state takes it by its exact key.",
+  "verdict": "CONFIRMED",
+  "observed": "After 'go' enters qf, only the root's exact key for q's completion runs (dq); no action for qf's or o's completion and the star takes nothing.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "o",
+          "on": {
+            "xstate.done.state.m.o.q": {
+              "actions": "dq"
+            },
+            "xstate.done.state.m.o.q.qf": {
+              "actions": "dqf"
+            },
+            "xstate.done.state.m.o": {
+              "actions": "do"
+            },
+            "*": {
+              "actions": "star"
+            }
+          },
+          "states": {
+            "o": {
+              "initial": "q",
+              "states": {
+                "q": {
+                  "initial": "q1",
+                  "states": {
+                    "q1": {
+                      "on": {
+                        "go": "qf"
+                      }
+                    },
+                    "qf": {
+                      "type": "final"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "actions": [
+              "dq"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.o",
+              "m.o.q",
+              "m.o.q.q1"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "o": {
+                "q": "q1"
+              }
+            },
+            "valueText": "{\"o\":{\"q\":\"q1\"}}"
+          },
+          {
+            "actions": [
+              "dq"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.o",
+              "m.o.q",
+              "m.o.q.qf"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": {
+              "o": {
+                "q": "qf"
+              }
+            },
+            "valueText": "{\"o\":{\"q\":\"qf\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

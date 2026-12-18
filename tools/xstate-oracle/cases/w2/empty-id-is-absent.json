@@ -1,0 +1,166 @@
+{
+  "id": "empty-id-is-absent",
+  "claim": "XState reads an empty id as absent (config.id || default): a node with id \"\" gets the derived id, so a target # names no node and createMachine throws \"Child state node '#' does not exist\"; an initial \"\" throws \"No initial state specified\"; a machine id \"\" becomes (machine), the same id as a state called (machine); a node with id \"\" under machine m is m.a.",
+  "verdict": "CONFIRMED",
+  "observed": "createMachine throws Child state node '#' does not exist on machine '(machine)' for the target #; it throws No initial state specified for compound state node \"#(machine)\" for initial \"\"; the machine id \"\" gives the root the id (machine), so the active ids are (machine) twice; nodes with id \"\" under m get m.a and m.b.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "initial": "a",
+          "states": {
+            "a": {
+              "id": "a",
+              "on": {
+                "go.*": "#"
+              }
+            },
+            "": {
+              "id": ""
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "Child state node '#' does not exist"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#' does not exist on machine '(machine)'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "initial": "",
+          "states": {
+            "": {
+              "id": ""
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "error": {
+          "$contains": "No initial state specified"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: No initial state specified for compound state node \"#(machine)\". Try adding { initial: \"\" } to the state config."
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "",
+          "initial": "(machine)",
+          "states": {
+            "(machine)": {
+              "id": "(machine)"
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "nodes": [
+              "(machine)",
+              "(machine)"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "(machine)",
+              "(machine)"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "(machine)",
+            "valueText": "\"(machine)\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "id": "",
+              "on": {
+                "GO": "b"
+              }
+            },
+            "b": {
+              "id": "",
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "nodes": [
+              "m",
+              "m.a"
+            ]
+          },
+          "1": {
+            "nodes": [
+              "m",
+              "m.b"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "done",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    }
+  ]
+}

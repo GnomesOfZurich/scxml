@@ -1,0 +1,104 @@
+[
+ {
+  "name": "eventless transitions in two regions that leave and stay, selected in another order once a region has moved",
+  "expect": "Refused: XStateMismatch::EventlessOrder",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"type\":\"parallel\",\"states\":{\"r1\":{\"initial\":\"a\",\"states\":{\"a\":{\"always\":\"b\"},\"b\":{\"always\":\"c\"},\"c\":{\"entry\":\"seen\",\"on\":{\"reset\":\"a\"}}}},\"r2\":{\"initial\":\"d\",\"states\":{\"d\":{\"always\":\"#m.out\"}}}}},\"out\":{\"type\":\"final\"}}}",
+  "sequences": [
+   [],
+   [
+    "reset"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "eventless transitions with actions in two regions, run in another order once a region has moved",
+  "expect": "Refused: XStateMismatch::EventlessOrder",
+  "machine": "{\"id\":\"m\",\"initial\":\"p\",\"states\":{\"p\":{\"type\":\"parallel\",\"states\":{\"r1\":{\"initial\":\"a\",\"states\":{\"a\":{\"on\":{\"go\":\"b\"}},\"b\":{\"always\":{\"target\":\"c\",\"actions\":[\"fromB\"]}},\"c\":{}}},\"r2\":{\"initial\":\"d\",\"states\":{\"d\":{\"always\":{\"target\":\"e\",\"guard\":\"onGo\",\"actions\":[\"fromD\"]}},\"e\":{}}}}}}}",
+  "sequences": [
+   [
+    "go"
+   ]
+  ],
+  "guards": {
+   "onGo": {
+    "eventTypes": [
+     "go"
+    ]
+   }
+  }
+ },
+ {
+  "name": "eventless transitions in two regions that stay in their regions and run no action",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"o\",\"states\":{\"o\":{\"on\":{\"go\":\"p\"}},\"p\":{\"type\":\"parallel\",\"on\":{\"out\":\"o\"},\"states\":{\"r1\":{\"initial\":\"a\",\"states\":{\"a\":{\"always\":\"b\"},\"b\":{\"on\":{\"back\":\"a\"}}}},\"r2\":{\"initial\":\"d\",\"states\":{\"d\":{\"always\":{\"target\":\"e\",\"guard\":\"onGo\"}},\"e\":{\"on\":{\"again\":\"d\"}}}}}}}}",
+  "sequences": [
+   [
+    "go",
+    "back",
+    "again",
+    "out",
+    "go"
+   ]
+  ],
+  "guards": {
+   "onGo": {
+    "eventTypes": [
+     "go"
+    ]
+   }
+  }
+ },
+ {
+  "name": "a region whose initial holds actions entered beside a target in another region",
+  "expect": "Refused: XStateMismatch::RegionInitial",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"on\":{\"go\":\"#m.p.r1.y\"}},\"p\":{\"type\":\"parallel\",\"states\":{\"r1\":{\"initial\":\"x\",\"states\":{\"x\":{},\"y\":{\"entry\":[\"enY\"]}}},\"r2\":{\"initial\":{\"target\":\"u\",\"actions\":[\"initR2\"]},\"entry\":[\"enR2\"],\"states\":{\"u\":{\"entry\":[\"enU\"]}}}}}}}",
+  "sequences": [
+   [
+    "go"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "a region whose initial holds actions entered by the parallel state's default and through a target in it",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"a\",\"states\":{\"a\":{\"on\":{\"go\":\"p\",\"in\":\"#m.p.r2.v\"}},\"p\":{\"type\":\"parallel\",\"on\":{\"out\":\"a\"},\"states\":{\"r1\":{\"initial\":\"x\",\"states\":{\"x\":{\"on\":{\"n\":\"y\"}},\"y\":{\"on\":{\"n\":\"x\"}}}},\"r2\":{\"initial\":{\"target\":\"u\",\"actions\":[\"initR2\"]},\"entry\":[\"enR2\"],\"states\":{\"u\":{\"on\":{\"k\":\"v\"}},\"v\":{\"on\":{\"k\":\"u\"}}}}}}}}",
+  "sequences": [
+   [
+    "go",
+    "n",
+    "k",
+    "out",
+    "in"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "a shallow history state that restores a state whose initial holds actions",
+  "expect": "Refused: XStateMismatch::RestoredInitial",
+  "machine": "{\"id\":\"m\",\"initial\":\"q\",\"states\":{\"q\":{\"initial\":\"c\",\"entry\":[\"enQ\"],\"states\":{\"h\":{\"type\":\"history\",\"target\":\"d\"},\"c\":{\"initial\":{\"target\":\"c1\",\"actions\":[\"initC\"]},\"entry\":[\"enC\"],\"states\":{\"c1\":{\"entry\":[\"enC1\"],\"on\":{\"next\":\"c2\"}},\"c2\":{\"entry\":[\"enC2\"]}}},\"d\":{}},\"on\":{\"out\":\"o\"}},\"o\":{\"on\":{\"back\":\"#m.q.h\"}}}}",
+  "sequences": [
+   [
+    "next",
+    "out",
+    "back"
+   ]
+  ],
+  "guards": {}
+ },
+ {
+  "name": "a deep history state that restores the states below a state whose initial holds actions",
+  "expect": "Carried",
+  "machine": "{\"id\":\"m\",\"initial\":\"q\",\"states\":{\"q\":{\"initial\":\"c\",\"entry\":[\"enQ\"],\"on\":{\"out\":\"o\"},\"states\":{\"h\":{\"type\":\"history\",\"history\":\"deep\",\"target\":\"d\"},\"c\":{\"initial\":{\"target\":\"c1\",\"actions\":[\"initC\"]},\"entry\":[\"enC\"],\"states\":{\"c1\":{\"entry\":[\"enC1\"],\"on\":{\"next\":\"c2\"}},\"c2\":{\"entry\":[\"enC2\"],\"on\":{\"next\":\"c1\"}}}},\"d\":{\"on\":{\"next\":\"c\"}}}},\"o\":{\"on\":{\"back\":\"#m.q.h\"}}}}",
+  "sequences": [
+   [
+    "next",
+    "out",
+    "back"
+   ]
+  ],
+  "guards": {}
+ }
+]

@@ -1,0 +1,93 @@
+# Fuzz targets for the parsers, the archive reader, the IR reader, the
+# interpreter, the code generator and the native bodies of the WebAssembly
+# bindings, run with cargo-fuzz on
+# a nightly toolchain:
+#
+#   cargo +nightly fuzz run xml_untrusted
+#
+# The crate has its own workspace and lockfile and is not part of the
+# published package. The seed corpus is under corpus/; the fuzz workflow adds
+# the example files of the repository to it before a run.
+
+[package]
+name = "scxml-fuzz"
+version = "0.0.0"
+publish = false
+license = "MIT OR Apache-2.0"
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+rkyv = { version = "0.8.18", default-features = false, features = ["alloc", "bytecheck"] }
+scxml = { path = "..", features = ["xml", "json", "validate", "export", "xstate", "rkyv", "interpret", "codegen"] }
+scxml-wasm = { path = "../wasm", features = ["xstate"] }
+serde_json = "1.0.157"
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "xml_untrusted"
+path = "fuzz_targets/xml_untrusted.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "json_chart"
+path = "fuzz_targets/json_chart.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "xstate"
+path = "fuzz_targets/xstate.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "archive"
+path = "fuzz_targets/archive.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "xml_trusted"
+path = "fuzz_targets/xml_trusted.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "simulator"
+path = "fuzz_targets/simulator.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ir_json"
+path = "fuzz_targets/ir_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "iso_duration"
+path = "fuzz_targets/iso_duration.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wasm_bodies"
+path = "fuzz_targets/wasm_bodies.rs"
+test = false
+doc = false
+bench = false

@@ -1,0 +1,73 @@
+{
+  "id": "top-level-final-completion-not-selected",
+  "claim": "Entering a final child of the machine ends the machine in the same step, so no transition takes the machine's completion event, neither an exact key on the root nor '*'.",
+  "verdict": "CONFIRMED",
+  "observed": "After 'go' enters the top-level final f the status is done and no action runs: neither rootdone nor star.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "on": {
+            "xstate.done.state.m": {
+              "actions": "rootdone"
+            },
+            "*": {
+              "actions": "star"
+            }
+          },
+          "states": {
+            "a": {
+              "on": {
+                "go": "f"
+              }
+            },
+            "f": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "done",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.f"
+            ],
+            "status": "done",
+            "step": "go",
+            "value": "f",
+            "valueText": "\"f\""
+          }
+        ]
+      }
+    }
+  ]
+}

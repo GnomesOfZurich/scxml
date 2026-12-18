@@ -1,0 +1,199 @@
+{
+  "id": "null-target-and-machine-target",
+  "claim": "A null target is not read as no target: taking a transition whose target is null, or entering a history state whose target is null without a record, puts the actor in error with a TypeError; a target that names the machine ('#m') runs.",
+  "verdict": "CONFIRMED",
+  "observed": "Entering a history state with target null (no record) and taking a transition with target null both end the actor in error: \"TypeError: Cannot read properties of null (reading 'type')\". A transition to '#m' from the only child a runs: ex:a, en:a, status active in a.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            },
+            "p": {
+              "initial": "a",
+              "on": {
+                "OUT": "x"
+              },
+              "states": {
+                "a": {},
+                "h": {
+                  "type": "history",
+                  "target": null
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "TypeError"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: Cannot read properties of null (reading 'type')",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "E": {
+                  "target": null
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "E"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "TypeError"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: Cannot read properties of null (reading 'type')",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "E",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": "en:a",
+              "exit": "ex:a",
+              "on": {
+                "E": "#m"
+              }
+            }
+          }
+        },
+        "events": [
+          "E"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "a"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "ex:a",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

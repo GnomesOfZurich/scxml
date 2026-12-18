@@ -1,0 +1,139 @@
+{
+  "id": "completion-key-of-key-ending-in-dot",
+  "claim": "XState files the onDone of the region a. under the exact key xstate.done.state.m.p.a., which only the completion of a. raises: GO completes region a and does not run aDotDone; STOP completes a. and runs it.",
+  "verdict": "CONFIRMED",
+  "observed": "GO puts region a in f and runs nothing; STOP puts region a. in g and runs aDotDone.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "type": "parallel",
+              "states": {
+                "a": {
+                  "initial": "x",
+                  "states": {
+                    "x": {
+                      "on": {
+                        "GO": "f"
+                      }
+                    },
+                    "f": {
+                      "type": "final"
+                    }
+                  }
+                },
+                "a.": {
+                  "initial": "y",
+                  "onDone": {
+                    "actions": [
+                      "aDotDone"
+                    ]
+                  },
+                  "states": {
+                    "y": {
+                      "on": {
+                        "STOP": "g"
+                      }
+                    },
+                    "g": {
+                      "type": "final"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "STOP"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": []
+          },
+          "2": {
+            "actions": [
+              "aDotDone"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a",
+              "m.p.a.",
+              "m.p.a..y",
+              "m.p.a.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "a": "x",
+                "a.": "y"
+              }
+            },
+            "valueText": "{\"p\":{\"a\":\"x\",\"a.\":\"y\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a",
+              "m.p.a.",
+              "m.p.a..y",
+              "m.p.a.f"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "p": {
+                "a": "f",
+                "a.": "y"
+              }
+            },
+            "valueText": "{\"p\":{\"a\":\"f\",\"a.\":\"y\"}}"
+          },
+          {
+            "actions": [
+              "aDotDone"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a",
+              "m.p.a.",
+              "m.p.a..g",
+              "m.p.a.f"
+            ],
+            "status": "active",
+            "step": "STOP",
+            "value": {
+              "p": {
+                "a": "f",
+                "a.": "g"
+              }
+            },
+            "valueText": "{\"p\":{\"a\":\"f\",\"a.\":\"g\"}}"
+          }
+        ]
+      }
+    }
+  ]
+}

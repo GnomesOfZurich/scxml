@@ -1,0 +1,2120 @@
+{
+  "id": "object-prototype-names-without-an-implementation",
+  "claim": "A machine given no implementation of a guard or an action looks the name up in the object of implementations, so a name that is a property of Object.prototype finds the member every plain object inherits: a guard named constructor or toString passes without a word where a guard of another name puts the machine in the error status, and an action named __proto__, __defineGetter__ or __defineSetter__ fails where an action of another name is passed over.",
+  "verdict": "CONFIRMED",
+  "observed": "Guards: plainName and ten of the twelve names end in the error status with 'Unable to evaluate guard'; constructor and toString are taken as true and no guard is recorded. Actions: plainName and nine names run nothing and the machine goes on; __proto__ fails at the start with 'action.exec is not a function', __defineGetter__ and __defineSetter__ with 'Expecting function'. The machine and its export hold the same names, so both run alike with and without implementations.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "plainName",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "plainName"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "a",
+            "error": {
+              "$contains": "Unable to evaluate guard 'plainName'"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Unable to evaluate guard 'plainName' in transition for event 'GO' in state node 'm.a':\nGuard 'plainName' is not implemented.'.",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "plainName"
+              ],
+              "exit": [
+                {
+                  "type": "plainName",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "plainName",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingActions": [
+          "plainName"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "before",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "before",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "constructor",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "constructor"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "constructor"
+              ],
+              "exit": [
+                {
+                  "type": "constructor",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "constructor",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingActions": [
+          "constructor"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "before",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "before",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "hasOwnProperty",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "hasOwnProperty"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "a",
+            "error": {
+              "$contains": "Unable to evaluate guard 'hasOwnProperty'"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Unable to evaluate guard 'hasOwnProperty' in transition for event 'GO' in state node 'm.a':\nCannot convert undefined or null to object",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "hasOwnProperty"
+              ],
+              "exit": [
+                {
+                  "type": "hasOwnProperty",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "hasOwnProperty",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingActions": [
+          "hasOwnProperty"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "before",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "before",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "isPrototypeOf",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "isPrototypeOf"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "a",
+            "error": {
+              "$contains": "Unable to evaluate guard 'isPrototypeOf'"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Unable to evaluate guard 'isPrototypeOf' in transition for event 'GO' in state node 'm.a':\nCannot convert undefined or null to object",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "isPrototypeOf"
+              ],
+              "exit": [
+                {
+                  "type": "isPrototypeOf",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "isPrototypeOf",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingActions": [
+          "isPrototypeOf"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "before",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "before",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "propertyIsEnumerable",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "propertyIsEnumerable"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "a",
+            "error": {
+              "$contains": "Unable to evaluate guard 'propertyIsEnumerable'"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Unable to evaluate guard 'propertyIsEnumerable' in transition for event 'GO' in state node 'm.a':\nCannot convert undefined or null to object",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "propertyIsEnumerable"
+              ],
+              "exit": [
+                {
+                  "type": "propertyIsEnumerable",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "propertyIsEnumerable",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingActions": [
+          "propertyIsEnumerable"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "before",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "before",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "toLocaleString",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "toLocaleString"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "a",
+            "error": {
+              "$contains": "Unable to evaluate guard 'toLocaleString'"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Unable to evaluate guard 'toLocaleString' in transition for event 'GO' in state node 'm.a':\nObject.prototype.toLocaleString called on null or undefined",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "toLocaleString"
+              ],
+              "exit": [
+                {
+                  "type": "toLocaleString",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "toLocaleString",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingActions": [
+          "toLocaleString"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "before",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "before",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "toString",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "toString"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "took"
+            ],
+            "guards": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "took"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "toString"
+              ],
+              "exit": [
+                {
+                  "type": "toString",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "toString",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingActions": [
+          "toString"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "before",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "before",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "valueOf",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "valueOf"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "a",
+            "error": {
+              "$contains": "Unable to evaluate guard 'valueOf'"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Unable to evaluate guard 'valueOf' in transition for event 'GO' in state node 'm.a':\nCannot convert undefined or null to object",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "valueOf"
+              ],
+              "exit": [
+                {
+                  "type": "valueOf",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "valueOf",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingActions": [
+          "valueOf"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "before",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "before",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__proto__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "__proto__"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "a",
+            "error": {
+              "$contains": "Unable to evaluate guard '__proto__'"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Unable to evaluate guard '__proto__' in transition for event 'GO' in state node 'm.a':\nGuard 'undefined' is not implemented.'.",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "__proto__"
+              ],
+              "exit": [
+                {
+                  "type": "__proto__",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "__proto__",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingActions": [
+          "__proto__"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "error": {
+              "$contains": "action.exec is not a function"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: action.exec is not a function",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: action.exec is not a function",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__defineGetter__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "__defineGetter__"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "a",
+            "error": {
+              "$contains": "Unable to evaluate guard '__defineGetter__'"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Unable to evaluate guard '__defineGetter__' in transition for event 'GO' in state node 'm.a':\nCannot convert undefined or null to object",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "__defineGetter__"
+              ],
+              "exit": [
+                {
+                  "type": "__defineGetter__",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "__defineGetter__",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingActions": [
+          "__defineGetter__"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "error": {
+              "$kind": "TypeError"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: Object.prototype.__defineGetter__: Expecting function",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: Object.prototype.__defineGetter__: Expecting function",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__defineSetter__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "__defineSetter__"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "a",
+            "error": {
+              "$contains": "Unable to evaluate guard '__defineSetter__'"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Unable to evaluate guard '__defineSetter__' in transition for event 'GO' in state node 'm.a':\nCannot convert undefined or null to object",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "__defineSetter__"
+              ],
+              "exit": [
+                {
+                  "type": "__defineSetter__",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "__defineSetter__",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingActions": [
+          "__defineSetter__"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "error": {
+              "$kind": "TypeError"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: Object.prototype.__defineSetter__: Expecting function",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: Object.prototype.__defineSetter__: Expecting function",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__lookupGetter__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "__lookupGetter__"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "a",
+            "error": {
+              "$contains": "Unable to evaluate guard '__lookupGetter__'"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Unable to evaluate guard '__lookupGetter__' in transition for event 'GO' in state node 'm.a':\nCannot convert undefined or null to object",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "__lookupGetter__"
+              ],
+              "exit": [
+                {
+                  "type": "__lookupGetter__",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "__lookupGetter__",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingActions": [
+          "__lookupGetter__"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "before",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "before",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "GO": [
+                  {
+                    "guard": "__lookupSetter__",
+                    "target": "b",
+                    "actions": [
+                      "took"
+                    ]
+                  },
+                  {
+                    "target": "c"
+                  }
+                ]
+              }
+            },
+            "b": {},
+            "c": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingGuards": [
+          "__lookupSetter__"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "error",
+            "value": "a",
+            "error": {
+              "$contains": "Unable to evaluate guard '__lookupSetter__'"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "Error: Unable to evaluate guard '__lookupSetter__' in transition for event 'GO' in state node 'm.a':\nCannot convert undefined or null to object",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "entry": [
+                "__lookupSetter__"
+              ],
+              "exit": [
+                {
+                  "type": "__lookupSetter__",
+                  "params": {
+                    "k": "v"
+                  }
+                }
+              ],
+              "on": {
+                "GO": {
+                  "target": "b",
+                  "actions": [
+                    "before",
+                    "__lookupSetter__",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "GO"
+        ],
+        "missingActions": [
+          "__lookupSetter__"
+        ],
+        "implementations": "plain"
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": []
+          },
+          "1": {
+            "status": "active",
+            "value": "b",
+            "actions": [
+              "before",
+              "after"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "before",
+              "after"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    }
+  ]
+}

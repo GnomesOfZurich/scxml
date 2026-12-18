@@ -1,0 +1,212 @@
+{
+  "id": "star-above-a-parallel-state-in-a-parallel-state",
+  "claim": "XState raises the completion of a parallel state through a completed parallel child, and a star transition above takes every completion event raised: with regions c, and g holding a and b, the star's action runs once for each of c, a, b, g and the outer parallel state.",
+  "verdict": "CONFIRMED",
+  "observed": "At the start the star's action runs five times.",
+  "for_the_interpreter": {
+    "chart": "<scxml xmlns=\"http://www.w3.org/2005/07/scxml\" version=\"1.0\" initial=\"top\" name=\"m\"><state id=\"top\" initial=\"gg\"><transition event=\"*\"><log label=\"log\"/></transition><parallel id=\"gg\"><state id=\"c\" initial=\"c1\"><state id=\"c1\"><transition target=\"cf\"/></state><final id=\"cf\"/></state><parallel id=\"g\"><state id=\"a\" initial=\"a1\"><state id=\"a1\"><transition target=\"af\"/></state><final id=\"af\"/></state><state id=\"b\" initial=\"b1\"><state id=\"b1\"><transition target=\"bf\"/></state><final id=\"bf\"/></state></parallel></parallel></state></scxml>",
+    "chart_is": "the chart the exporter was given; the machine is its export",
+    "question": "Does the chart, run under SCXML, raise a completion for the outer parallel state as well, or only for c, a, b and the inner one (four runs of the action)?"
+  },
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "top",
+          "states": {
+            "top": {
+              "id": "top",
+              "initial": "gg",
+              "on": {
+                "*": {
+                  "actions": [
+                    {
+                      "params": {
+                        "label": "log"
+                      },
+                      "type": "scxml.log"
+                    }
+                  ]
+                }
+              },
+              "states": {
+                "gg": {
+                  "id": "gg",
+                  "states": {
+                    "c": {
+                      "id": "c",
+                      "initial": "c1",
+                      "states": {
+                        "c1": {
+                          "always": "#cf",
+                          "id": "c1"
+                        },
+                        "cf": {
+                          "id": "cf",
+                          "type": "final"
+                        }
+                      }
+                    },
+                    "g": {
+                      "id": "g",
+                      "states": {
+                        "a": {
+                          "id": "a",
+                          "initial": "a1",
+                          "states": {
+                            "a1": {
+                              "always": "#af",
+                              "id": "a1"
+                            },
+                            "af": {
+                              "id": "af",
+                              "type": "final"
+                            }
+                          }
+                        },
+                        "b": {
+                          "id": "b",
+                          "initial": "b1",
+                          "states": {
+                            "b1": {
+                              "always": "#bf",
+                              "id": "b1"
+                            },
+                            "bf": {
+                              "id": "bf",
+                              "type": "final"
+                            }
+                          }
+                        }
+                      },
+                      "type": "parallel"
+                    }
+                  },
+                  "type": "parallel"
+                }
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "nodes": [
+              "a",
+              "af",
+              "b",
+              "bf",
+              "c",
+              "cf",
+              "g",
+              "gg",
+              "m",
+              "top"
+            ],
+            "actions": [
+              {
+                "params": {
+                  "label": "log"
+                },
+                "type": "scxml.log"
+              },
+              {
+                "params": {
+                  "label": "log"
+                },
+                "type": "scxml.log"
+              },
+              {
+                "params": {
+                  "label": "log"
+                },
+                "type": "scxml.log"
+              },
+              {
+                "params": {
+                  "label": "log"
+                },
+                "type": "scxml.log"
+              },
+              {
+                "params": {
+                  "label": "log"
+                },
+                "type": "scxml.log"
+              }
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              {
+                "params": {
+                  "label": "log"
+                },
+                "type": "scxml.log"
+              },
+              {
+                "params": {
+                  "label": "log"
+                },
+                "type": "scxml.log"
+              },
+              {
+                "params": {
+                  "label": "log"
+                },
+                "type": "scxml.log"
+              },
+              {
+                "params": {
+                  "label": "log"
+                },
+                "type": "scxml.log"
+              },
+              {
+                "params": {
+                  "label": "log"
+                },
+                "type": "scxml.log"
+              }
+            ],
+            "guards": [],
+            "nodes": [
+              "a",
+              "af",
+              "b",
+              "bf",
+              "c",
+              "cf",
+              "g",
+              "gg",
+              "m",
+              "top"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "top": {
+                "gg": {
+                  "c": "cf",
+                  "g": {
+                    "a": "af",
+                    "b": "bf"
+                  }
+                }
+              }
+            },
+            "valueText": "{\"top\":{\"gg\":{\"c\":\"cf\",\"g\":{\"a\":\"af\",\"b\":\"bf\"}}}}"
+          }
+        ]
+      }
+    }
+  ]
+}

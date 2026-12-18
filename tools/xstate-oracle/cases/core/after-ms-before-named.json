@@ -1,0 +1,221 @@
+{
+  "id": "after-ms-before-named",
+  "claim": "Of a node's after keys, the millisecond keys always come before named delays, so of two delays ending at the same time the millisecond one fires first.",
+  "verdict": "CONTRADICTED",
+  "observed": "With keys 'nm' then '5' (both 5 ms) ms fires before named, because '5' is an integer-like key and Object.keys lists it first. With 'nm' then '1.5', and 'nm' then '01000', the named delay fires first: a millisecond key that is not integer-like keeps its text position. The order is the key order, not 'milliseconds first'.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "5": {
+                  "actions": "ms"
+                },
+                "nm": {
+                  "actions": "named"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 5
+          }
+        ],
+        "delays": {
+          "nm": 5
+        }
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "ms",
+              "named"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "ms",
+              "named"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 5
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "nm": {
+                  "actions": "named"
+                },
+                "1.5": {
+                  "actions": "ms"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1.5
+          }
+        ],
+        "delays": {
+          "nm": 1.5
+        }
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "ms",
+              "named"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "named",
+              "ms"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1.5
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "after": {
+                "nm": {
+                  "actions": "named"
+                },
+                "01000": {
+                  "actions": "ms"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ],
+        "delays": {
+          "nm": 1000
+        }
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "ms",
+              "named"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "named",
+              "ms"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

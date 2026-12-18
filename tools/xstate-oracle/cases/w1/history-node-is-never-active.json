@@ -1,0 +1,139 @@
+{
+  "id": "history-node-is-never-active",
+  "claim": "A history node is never active: its on transitions never fire and its entry and exit actions never run; entering it without a target enters the parent's initial.",
+  "verdict": "CONFIRMED",
+  "observed": "H enters p.a with no action; NEVER and 20 ms later leave the machine in p.a with no action; enH, exH and ghost never occur.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "H": "hist"
+                  }
+                },
+                "hist": {
+                  "type": "history",
+                  "entry": "enH",
+                  "exit": "exH",
+                  "on": {
+                    "NEVER": "ghost"
+                  },
+                  "after": {
+                    "10": "ghost"
+                  }
+                },
+                "ghost": {
+                  "on": {
+                    "X": "a"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "H",
+          "NEVER",
+          {
+            "advance": 20
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [],
+            "value": {
+              "p": "a"
+            }
+          },
+          "2": {
+            "actions": [],
+            "value": {
+              "p": "a"
+            }
+          },
+          "3": {
+            "actions": [],
+            "value": {
+              "p": "a"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "H",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": "NEVER",
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 20
+            },
+            "value": {
+              "p": "a"
+            },
+            "valueText": "{\"p\":\"a\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

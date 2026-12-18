@@ -1,0 +1,176 @@
+{
+  "id": "proto-key-region-is-never-entered",
+  "claim": "A states key __proto__ (parsed from JSON as an own property) is assigned through the prototype setter, so a parallel region of that name is never entered and p's completion ignores it.",
+  "verdict": "CONFIRMED",
+  "observed": "At start only r2 and b are entered (enB only, value {p: {r2: b}}); after fin reaches the final c in r2, p is done and onDone takes the machine to end.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "id": "p",
+              "type": "parallel",
+              "states": {
+                "__proto__": {
+                  "id": "__proto__",
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "id": "a",
+                      "entry": "enA"
+                    }
+                  }
+                },
+                "r2": {
+                  "id": "r2",
+                  "initial": "b",
+                  "states": {
+                    "b": {
+                      "id": "b",
+                      "entry": "enB"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "actions": [
+              "enB"
+            ],
+            "nodes": [
+              "b",
+              "m",
+              "p",
+              "r2"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "enB"
+            ],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "p",
+              "r2"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r2": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"r2\":\"b\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "id": "p",
+              "type": "parallel",
+              "onDone": "#end",
+              "states": {
+                "__proto__": {
+                  "id": "__proto__",
+                  "initial": "a",
+                  "states": {
+                    "a": {
+                      "id": "a"
+                    }
+                  }
+                },
+                "r2": {
+                  "id": "r2",
+                  "initial": "b",
+                  "states": {
+                    "b": {
+                      "id": "b",
+                      "on": {
+                        "fin": "#c"
+                      }
+                    },
+                    "c": {
+                      "id": "c",
+                      "type": "final"
+                    }
+                  }
+                }
+              }
+            },
+            "end": {
+              "id": "end"
+            }
+          }
+        },
+        "events": [
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "end",
+              "m"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "b",
+              "m",
+              "p",
+              "r2"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": {
+                "r2": "b"
+              }
+            },
+            "valueText": "{\"p\":{\"r2\":\"b\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "end",
+              "m"
+            ],
+            "status": "active",
+            "step": "fin",
+            "value": "end",
+            "valueText": "\"end\""
+          }
+        ]
+      }
+    }
+  ]
+}

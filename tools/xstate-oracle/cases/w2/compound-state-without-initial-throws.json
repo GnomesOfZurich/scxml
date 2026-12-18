@@ -1,0 +1,61 @@
+{
+  "id": "compound-state-without-initial-throws",
+  "claim": "XState throws at createMachine for a compound state with no initial, and for an initial that is the empty string.",
+  "verdict": "CONFIRMED",
+  "observed": "Both machines throw at createMachine: No initial state specified for compound state node \"#m.p\". Try adding { initial: \"a\" } to the state config.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "states": {
+                "a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "No initial state specified"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: No initial state specified for compound state node \"#m.p\". Try adding { initial: \"a\" } to the state config."
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "",
+              "states": {
+                "a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "No initial state specified"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: No initial state specified for compound state node \"#m.p\". Try adding { initial: \"a\" } to the state config."
+      }
+    }
+  ]
+}

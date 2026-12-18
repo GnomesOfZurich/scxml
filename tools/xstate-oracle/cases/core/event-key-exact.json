@@ -1,0 +1,146 @@
+{
+  "id": "event-key-exact",
+  "claim": "A non-wildcard key matches the event type exactly and case-sensitively: 'a' matches only 'a'; the key '' throws at createMachine.",
+  "verdict": "CONFIRMED",
+  "observed": "The key 'a' ignores 'A', 'a.x' and 'ab' and takes 'a'. The key '' throws at createMachine.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "a": "hit"
+              }
+            },
+            "hit": {},
+            "x": {},
+            "y": {},
+            "w1": {},
+            "w2": {},
+            "w3": {},
+            "ex": {}
+          }
+        },
+        "events": [
+          "A",
+          "a.x",
+          "ab",
+          "a"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "s"
+          },
+          "2": {
+            "value": "s"
+          },
+          "3": {
+            "value": "s"
+          },
+          "4": {
+            "value": "hit"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "A",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "a.x",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "ab",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.hit"
+            ],
+            "status": "active",
+            "step": "a",
+            "value": "hit",
+            "valueText": "\"hit\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "": "hit"
+              }
+            },
+            "hit": {},
+            "x": {},
+            "y": {},
+            "w1": {},
+            "w2": {},
+            "w3": {},
+            "ex": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine"
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Null events (\"\") cannot be specified as a transition key. Use `always: { ... }` instead."
+      }
+    }
+  ]
+}

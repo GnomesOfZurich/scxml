@@ -1,0 +1,35 @@
+{
+  "id": "compound-without-initial-throws",
+  "claim": "createMachine throws for a compound state with states and no initial.",
+  "verdict": "CONFIRMED",
+  "observed": "createMachine throws: No initial state specified for compound state node \"#m.p\". Try adding { initial: \"a\" } to the state config.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "states": {
+                "a": {},
+                "b": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "No initial state specified"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: No initial state specified for compound state node \"#m.p\". Try adding { initial: \"a\" } to the state config."
+      }
+    }
+  ]
+}

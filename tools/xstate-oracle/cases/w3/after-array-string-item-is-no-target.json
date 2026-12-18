@@ -1,0 +1,410 @@
+{
+  "id": "after-array-string-item-is-no-target",
+  "claim": "A string item inside an array under an 'after' delay is not read as a target: the item is a transition without target, so with the guarded item failing the machine stays in its state; the same string as the whole value, as an object's target, or as an item under 'on' is a target.",
+  "verdict": "CONFIRMED",
+  "observed": "With after 1000 holding [{target #x, guard g}, '#y'] (or 'y') and g false, the delay passes and the machine stays in s with no action, also 5 s later. With {target: '#y'} as the second item, or 'y' as the whole value, the machine enters y and is done. Under 'on', ['{target x, guard g}', 'y'] goes to y.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "1000": [
+                  {
+                    "target": "#x",
+                    "guard": "g"
+                  },
+                  "#y"
+                ]
+              }
+            },
+            "x": {
+              "id": "x",
+              "type": "final"
+            },
+            "y": {
+              "id": "y",
+              "type": "final",
+              "entry": "en:y"
+            }
+          }
+        },
+        "guards": {
+          "g": false
+        },
+        "events": [
+          {
+            "advance": 1000
+          },
+          {
+            "advance": 5000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "s",
+            "actions": []
+          },
+          "2": {
+            "value": "s"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "g"
+            ],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 5000
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "1000": [
+                  {
+                    "target": "x",
+                    "guard": "g"
+                  },
+                  "y"
+                ]
+              }
+            },
+            "x": {
+              "type": "final"
+            },
+            "y": {
+              "type": "final",
+              "entry": "en:y"
+            }
+          }
+        },
+        "guards": {
+          "g": false
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "active",
+            "value": "s",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "g"
+            ],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "1000": [
+                  {
+                    "target": "#x",
+                    "guard": "g"
+                  },
+                  {
+                    "target": "#y"
+                  }
+                ]
+              }
+            },
+            "x": {
+              "id": "x",
+              "type": "final"
+            },
+            "y": {
+              "id": "y",
+              "type": "final",
+              "entry": "en:y"
+            }
+          }
+        },
+        "guards": {
+          "g": false
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "done",
+            "value": "y",
+            "actions": [
+              "en:y"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "en:y"
+            ],
+            "guards": [
+              "g"
+            ],
+            "nodes": [
+              "m",
+              "y"
+            ],
+            "status": "done",
+            "step": {
+              "advance": 1000
+            },
+            "value": "y",
+            "valueText": "\"y\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "1000": "y"
+              }
+            },
+            "x": {
+              "type": "final"
+            },
+            "y": {
+              "type": "final",
+              "entry": "en:y"
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "done",
+            "value": "y"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "en:y"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.y"
+            ],
+            "status": "done",
+            "step": {
+              "advance": 1000
+            },
+            "value": "y",
+            "valueText": "\"y\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "e": [
+                  {
+                    "target": "x",
+                    "guard": "g"
+                  },
+                  "y"
+                ]
+              }
+            },
+            "x": {
+              "type": "final"
+            },
+            "y": {
+              "type": "final",
+              "entry": "en:y"
+            }
+          }
+        },
+        "guards": {
+          "g": false
+        },
+        "events": [
+          "e"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "status": "done",
+            "value": "y"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "en:y"
+            ],
+            "guards": [
+              "g"
+            ],
+            "nodes": [
+              "m",
+              "m.y"
+            ],
+            "status": "done",
+            "step": "e",
+            "value": "y",
+            "valueText": "\"y\""
+          }
+        ]
+      }
+    }
+  ]
+}

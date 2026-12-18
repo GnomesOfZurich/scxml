@@ -1,0 +1,113 @@
+name: Coverage badge
+
+# On a push to main, measures the library's line coverage with
+# scripts/ci/coverage.sh and writes the figure to the badges branch as the
+# coverage badge. The job that measures builds and runs the tests and holds
+# no write permission; it fails when a test failed, so a commit whose tests
+# fail writes no badge. The job that writes runs no cargo, reads one number
+# from the measuring job's output, checked to be a number before it is used,
+# and pushes to the badges branch only, with the workflow's own token (no
+# stored token). The badges branch is created once by a maintainer; until it
+# exists, the checkout of it fails the writing job by name.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: coverage-badge
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: Measure the line coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      percent: ${{ steps.figure.outputs.percent }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      - name: Measure, and fail under the threshold
+        run: bash scripts/ci/coverage.sh "$RUNNER_TEMP/coverage"
+      - name: Read the figure, and fail when a test failed
+        id: figure
+        run: |
+          set -eu
+          if [ "$(cat "$RUNNER_TEMP/coverage/tests.txt")" != passed ]; then
+            echo "::error::refused: a test failed during the measurement, so no badge is written"
+            exit 1
+          fi
+          pct=$(cat "$RUNNER_TEMP/coverage/percent.txt")
+          if ! printf '%s' "$pct" | grep -Eq '^[0-9]{1,3}(\.[0-9]+)?$'; then
+            echo "::error::refused: the coverage figure is not a number"
+            exit 1
+          fi
+          echo "percent=$pct" >> "$GITHUB_OUTPUT"
+
+  badge:
+    name: Write the coverage badge to the badges branch
+    needs: measure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # push the badge to the badges branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: main
+
+      # The badges branch holds the badge alone, apart from main's history. The
+      # first run after a release creates it, so no one has to push it by hand.
+      - name: Fetch the badges branch, or start it when it does not exist yet
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          git init -q badges
+          cd badges
+          git remote add origin "https://github.com/$REPO.git"
+          if git ls-remote --exit-code --heads origin badges >/dev/null; then
+            git fetch -q --depth 1 origin badges
+            git checkout -q -b badges FETCH_HEAD
+          else
+            git checkout -q --orphan badges
+            echo "OK: there is no badges branch yet; this run's badge starts it"
+          fi
+
+      - name: Write and push the badge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PCT: ${{ needs.measure.outputs.percent }}
+        run: |
+          set -eu
+          pct=$PCT
+          if ! printf '%s' "$pct" | grep -Eq '^[0-9]{1,3}(\.[0-9]+)?$'; then
+            echo "::error::refused: the coverage figure is not a number"
+            exit 1
+          fi
+          pct=$(printf '%.2f' "$pct")
+          color=red
+          if awk -v p="$pct" 'BEGIN { exit !(p >= 80) }'; then color=brightgreen
+          elif awk -v p="$pct" 'BEGIN { exit !(p >= 60) }'; then color=yellow; fi
+          bash main/scripts/generate-badge.sh coverage "${pct}%" "$color" badges/coverage.svg
+          cd badges
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add coverage.svg
+          if git diff --cached --quiet; then
+            echo "OK: the badge is unchanged (${pct}%)"
+            exit 0
+          fi
+          git commit -q -m "Coverage ${pct}%"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/badges
+          echo "OK: the badge says ${pct}%"

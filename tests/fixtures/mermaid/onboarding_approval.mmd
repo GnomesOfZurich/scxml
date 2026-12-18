@@ -1,0 +1,54 @@
+stateDiagram-v2
+  intake
+  state parallel_checks {
+    state kyc {
+      kyc_pending
+      kyc_ok
+      kyc_rejected
+      [*] --> kyc_pending
+      kyc_pending --> kyc_ok : kyc_pass
+      kyc_pending --> kyc_rejected : kyc_fail
+      kyc_ok --> [*]
+      kyc_rejected --> [*]
+    }
+    --
+    state credit {
+      credit_pending
+      credit_ok
+      credit_rejected
+      [*] --> credit_pending
+      credit_pending --> credit_ok : credit_pass
+      credit_pending --> credit_rejected : credit_fail
+      credit_ok --> [*]
+      credit_rejected --> [*]
+    }
+    --
+    state aml {
+      aml_pending
+      aml_review
+      aml_ok
+      aml_rejected
+      [*] --> aml_pending
+      aml_pending --> aml_ok : aml_clear
+      aml_pending --> aml_review : aml_flag
+      aml_review --> aml_ok : aml_clear
+      aml_review --> aml_rejected : aml_reject
+      aml_ok --> [*]
+      aml_rejected --> [*]
+    }
+  }
+  committee_review
+  approved
+  active
+  rejected
+  [*] --> intake
+  intake --> parallel_checks : submit #91;has_required_documents#93;
+  intake --> rejected : cancel
+  parallel_checks --> committee_review : checks_complete #91;approval#46;all_checks_passed#93;
+  parallel_checks --> rejected : checks_failed
+  parallel_checks --> rejected : timeout ⏱P14D
+  committee_review --> approved : approve #91;approval#46;committee#93;
+  committee_review --> rejected : reject
+  approved --> active : activate
+  active --> [*]
+  rejected --> [*]

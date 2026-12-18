@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Payment release screening — sanctions and fraud review run simultaneously.
+  Payment release screening: sanctions and fraud review run simultaneously.
   Demonstrates orthogonal regions plus an explicit join and rejection path.
 -->
 <scxml xmlns="http://www.w3.org/2005/07/scxml"

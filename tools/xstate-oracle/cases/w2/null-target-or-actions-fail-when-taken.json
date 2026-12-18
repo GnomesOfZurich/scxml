@@ -1,0 +1,132 @@
+{
+  "id": "null-target-or-actions-fail-when-taken",
+  "claim": "XState builds a transition whose target is null with the target [null] and fails when the transition is taken (the actor goes to status error); a transition whose actions are null likewise fails when it runs.",
+  "verdict": "CONFIRMED",
+  "observed": "Both machines build and start. E then puts the actor in status error with TypeError: Cannot read properties of null (reading 'type'), for a null target and for null actions alike.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "E": {
+                  "target": null
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "E"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "error": {
+              "$contains": "null"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: Cannot read properties of null (reading 'type')",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "E",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "E": {
+                  "target": "b",
+                  "actions": null
+                }
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "E"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: Cannot read properties of null (reading 'type')",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "error",
+            "step": "E",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{"id": "m", "initial": "p", "states": {"p": {"initial": "p1", "states": {"hist": {"type": "history", "history": "shallow", "target": "p2"}, "p1": {"on": {"H": "hist"}}, "p2": {"on": {"X": "p1"}}}}}}

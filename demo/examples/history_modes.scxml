@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Case handling with interruptions.
+  A case can be paused at any point while it is being worked, and resumed in two ways:
+  through the shallow history state (back into the investigation, from its start) or
+  through the deep history state (back to the exact step that was interrupted).
+-->
+<scxml xmlns="http://www.w3.org/2005/07/scxml"
+       version="1.0" name="case-handling" initial="working">
+
+    <state id="working" initial="triage">
+        <history id="recent" type="shallow">
+            <transition target="triage"/>
+        </history>
+        <history id="exact" type="deep">
+            <transition target="triage"/>
+        </history>
+
+        <state id="triage">
+            <transition event="assign" target="investigation"/>
+        </state>
+
+        <state id="investigation" initial="gathering">
+            <state id="gathering">
+                <transition event="evidence_complete" target="analysis"/>
+            </state>
+            <state id="analysis">
+                <transition event="conclude" target="resolved"/>
+            </state>
+        </state>
+
+        <state id="resolved">
+            <transition event="archive" target="closed"/>
+        </state>
+
+        <transition event="interrupt" target="paused"/>
+    </state>
+
+    <state id="paused">
+        <transition event="resume_shallow" target="recent"/>
+        <transition event="resume_deep" target="exact"/>
+        <transition event="close" target="closed"/>
+    </state>
+
+    <final id="closed"/>
+</scxml>

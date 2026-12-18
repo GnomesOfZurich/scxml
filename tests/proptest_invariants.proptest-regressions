@@ -1,0 +1,10 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc bdcae4cb41c4f1f04eba27a683f14fcb4892d1d615840c4482931297a266d062 # a chart nested to the deepest action level, most of whose changed copies the unchecked reader refuses, because most of its leaves name variants
+cc 85e07c68e8c655a5b7f92cb791f958d523c520fe784f45c24f3becb3ed8be992 # a param name that ends in a tab once the characters XML cannot hold are removed, which the JSON reader reads trimmed
+cc ca1f14878f2a17e526a8c0e357423a069791ec0ffe8a4fd8272f016264c79349 # a param name that ends in a tab once the characters XML cannot hold are removed, which the XML reader reads trimmed
+cc feeeb8940d155996dfe957a38bdb4190e54946b960df405b21ae0f83f22a5349 # a row naming two deep history states of one compound state, both defaulting to one child, whose entry set holds both history states

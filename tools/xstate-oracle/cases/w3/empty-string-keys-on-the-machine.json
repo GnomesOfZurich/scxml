@@ -1,0 +1,121 @@
+{
+  "id": "empty-string-keys-on-the-machine",
+  "claim": "On the machine (root) node, as on any node, an always, onDone, on or after that is the empty string is read as absent: createMachine accepts it and no transition results; an entry that is the empty string is an action named ''.",
+  "verdict": "CONFIRMED",
+  "observed": "With always, onDone, on and after all '' on the root, createMachine accepts the machine, it starts in a (en:a) and 'go' moves it to b with no other action. With entry '' on the root, an action named '' runs before en:a.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "always": "",
+          "onDone": "",
+          "on": "",
+          "after": "",
+          "states": {
+            "a": {
+              "entry": "en:a",
+              "on": {
+                "go": "b"
+              }
+            },
+            "b": {}
+          }
+        },
+        "events": [
+          "go"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "value": "a",
+            "actions": [
+              "en:a"
+            ]
+          },
+          "1": {
+            "value": "b",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.b"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": "b",
+            "valueText": "\"b\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "entry": "",
+          "states": {
+            "a": {
+              "entry": "en:a"
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "actions": [
+              "",
+              "en:a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [
+              "",
+              "en:a"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

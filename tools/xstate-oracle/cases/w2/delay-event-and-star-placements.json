@@ -1,0 +1,358 @@
+{
+  "id": "delay-event-and-star-placements",
+  "claim": "For the event of a delay on D, a * key on a state S is selected when S is active, its earlier candidates fail and no active state below S selects: an unguarded delay on D wins over * on D; * on a child of D takes the delay event; * in another region of a common parallel state is selected beside the delay; * on D takes the event when the delay's guard fails.",
+  "verdict": "CONFIRMED",
+  "observed": "Unguarded delay and * on D: delay runs, machine in x. * on the child c: star runs, machine in D.z. * in region r2: both regions move (D2 and S2). Guarded delay with g false and * on D: g is evaluated, star runs, machine in y.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "D",
+          "states": {
+            "D": {
+              "after": {
+                "100": {
+                  "target": "x",
+                  "actions": "delay"
+                }
+              },
+              "on": {
+                "*": {
+                  "target": "y",
+                  "actions": "star"
+                }
+              }
+            },
+            "x": {},
+            "y": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "delay"
+            ],
+            "nodes": [
+              "m",
+              "m.x"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.D"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "D",
+            "valueText": "\"D\""
+          },
+          {
+            "actions": [
+              "delay"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "D",
+          "states": {
+            "D": {
+              "initial": "c",
+              "after": {
+                "100": {
+                  "target": "x",
+                  "actions": "delay"
+                }
+              },
+              "states": {
+                "c": {
+                  "on": {
+                    "*": {
+                      "target": "z",
+                      "actions": "star"
+                    }
+                  }
+                },
+                "z": {}
+              }
+            },
+            "x": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "star"
+            ],
+            "nodes": [
+              "m",
+              "m.D",
+              "m.D.z"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.D",
+              "m.D.c"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "D": "c"
+            },
+            "valueText": "{\"D\":\"c\"}"
+          },
+          {
+            "actions": [
+              "star"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.D",
+              "m.D.z"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "D": "z"
+            },
+            "valueText": "{\"D\":\"z\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "P",
+          "states": {
+            "P": {
+              "type": "parallel",
+              "states": {
+                "r1": {
+                  "initial": "D",
+                  "states": {
+                    "D": {
+                      "after": {
+                        "100": "D2"
+                      }
+                    },
+                    "D2": {}
+                  }
+                },
+                "r2": {
+                  "initial": "S",
+                  "states": {
+                    "S": {
+                      "on": {
+                        "*": "S2"
+                      }
+                    },
+                    "S2": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.D2",
+              "m.P.r2",
+              "m.P.r2.S2"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.D",
+              "m.P.r2",
+              "m.P.r2.S"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "P": {
+                "r1": "D",
+                "r2": "S"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"D\",\"r2\":\"S\"}}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.r1",
+              "m.P.r1.D2",
+              "m.P.r2",
+              "m.P.r2.S2"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": {
+              "P": {
+                "r1": "D2",
+                "r2": "S2"
+              }
+            },
+            "valueText": "{\"P\":{\"r1\":\"D2\",\"r2\":\"S2\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "D",
+          "states": {
+            "D": {
+              "after": {
+                "100": {
+                  "target": "x",
+                  "guard": "g",
+                  "actions": "delay"
+                }
+              },
+              "on": {
+                "*": {
+                  "target": "y",
+                  "actions": "star"
+                }
+              }
+            },
+            "x": {},
+            "y": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ],
+        "guards": {
+          "g": false
+        }
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "star"
+            ],
+            "nodes": [
+              "m",
+              "m.y"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.D"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "D",
+            "valueText": "\"D\""
+          },
+          {
+            "actions": [
+              "star"
+            ],
+            "guards": [
+              "g"
+            ],
+            "nodes": [
+              "m",
+              "m.y"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 100
+            },
+            "value": "y",
+            "valueText": "\"y\""
+          }
+        ]
+      }
+    }
+  ]
+}

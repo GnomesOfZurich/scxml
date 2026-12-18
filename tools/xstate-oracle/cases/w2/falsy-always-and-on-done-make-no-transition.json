@@ -1,0 +1,152 @@
+{
+  "id": "falsy-always-and-on-done-make-no-transition",
+  "claim": "XState tests always and onDone for truth before reading them: an always that is the empty string or 0 makes no transition (the parent's always then reaches q), and an onDone that is false leaves the node's own completion key in place.",
+  "verdict": "CONFIRMED",
+  "observed": "always \"\" and always 0 on a make no transition: p's always takes the machine to q at start. onDone false leaves the on key xstate.done.state.m.p, which takes p to q at start. createMachine accepts all three.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "always": "q",
+              "states": {
+                "a": {
+                  "always": ""
+                }
+              }
+            },
+            "q": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "nodes": [
+              "m",
+              "m.q"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "always": "q",
+              "states": {
+                "a": {
+                  "always": 0
+                }
+              }
+            },
+            "q": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "nodes": [
+              "m",
+              "m.q"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "a",
+              "onDone": false,
+              "on": {
+                "xstate.done.state.m.p": "q"
+              },
+              "states": {
+                "a": {
+                  "type": "final"
+                }
+              }
+            },
+            "q": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "nodes": [
+              "m",
+              "m.q"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          }
+        ]
+      }
+    }
+  ]
+}

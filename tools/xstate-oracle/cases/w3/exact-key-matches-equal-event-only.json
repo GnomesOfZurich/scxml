@@ -1,0 +1,126 @@
+{
+  "id": "exact-key-matches-equal-event-only",
+  "claim": "An on key without a wildcard matches only the equal event type, not an event that extends it by a token, while a key 'run.*' matches both 'run' and 'run.x'.",
+  "verdict": "CONFIRMED",
+  "observed": "'go.x' runs nothing on key 'go'; 'go' runs exact; 'run' and 'run.x' each run wild on key 'run.*'.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "a": {
+              "on": {
+                "go": {
+                  "actions": "exact"
+                },
+                "run.*": {
+                  "actions": "wild"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "go.x",
+          "go",
+          "run",
+          "run.x"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": []
+          },
+          "2": {
+            "actions": [
+              "exact"
+            ]
+          },
+          "3": {
+            "actions": [
+              "wild"
+            ]
+          },
+          "4": {
+            "actions": [
+              "wild"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "go.x",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "exact"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "wild"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "run",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "wild"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "run.x",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    }
+  ]
+}

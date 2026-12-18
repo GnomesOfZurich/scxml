@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>scxml — Live Statechart Editor</title>
+  <title>scxml – Live Statechart Editor</title>
   <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html, body { height: 100%; }
@@ -168,7 +168,7 @@
 <body>
   <header>
     <div>
-      <h1><span>scxml</span> — Live Statechart Editor</h1>
+      <h1><span>scxml</span> – Live Statechart Editor</h1>
       <p>Edit W3C SCXML, see the statechart rendered instantly. Send events to simulate transitions. All client-side via WebAssembly.</p>
     </div>
     <div class="header-meta">
@@ -195,6 +195,7 @@
             <button onclick="loadExample('settlement')">Settlement</button>
             <button onclick="loadExample('parallel')">Parallel</button>
             <button onclick="loadExample('onboarding')">Onboarding</button>
+            <button onclick="loadExample('history')">History</button>
           </div>
         </div>
       </div>
@@ -223,7 +224,7 @@
       <pre id="mermaid-output"></pre>
       <div id="diff-output"></div>
       <div id="resolved-output">
-        <div class="resolved-caption">Effective transitions per state — what code generators consume.</div>
+        <div class="resolved-caption">Effective transitions per state: what code generators consume.</div>
         <pre id="resolved-pre"></pre>
       </div>
     </div>
@@ -233,7 +234,7 @@
       <div class="sim-content">
         <div id="sim-current" class="sim-current">
           <div class="state-label">Current State</div>
-          <div class="state-name" id="sim-state-name">—</div>
+          <div class="state-name" id="sim-state-name">–</div>
         </div>
 
         <div>
@@ -257,19 +258,24 @@
   </div>
 
   <!-- viz.js for DOT → SVG rendering -->
-  <script src="https://unpkg.com/@viz-js/viz@3.11.0/lib/viz-standalone.js"></script>
+  <script src="https://unpkg.com/@viz-js/viz@3.31.0/dist/viz-global.js"
+          integrity="sha384-iX6VK6ib27dxYB4T470zbHOsDDoLewuYvrIgv2B3XXe8kgfKsGMf8QIleFy6VPi4"
+          crossorigin="anonymous"></script>
 
   <script type="module">
     // ── State ─────────────────────────────────────────────────────────────
     let wasm = null;
-    let currentChart = null;   // parsed flat data { states, transitions }
-    let currentJson = null;    // raw JSON string from WASM
+    let liveChart = null;      // the Chart the editor holds, read by Chart.fromXml
+    let currentChart = null;   // its flat lists { states, transitions }
     let baselineXml = null;    // frozen review baseline
     let baselineName = null;   // label for the baseline
-    let currentDiff = [];      // structured diff entries from WASM
-    let simState = null;       // current simulation state id
+    let currentDiff = [];      // structured diff entries from the class
+    let simConfig = null;      // the configuration the last call returned
+    let simLeaves = [];        // its active states with no active child
+    let simTimers = [];        // the delayed transitions whose timers run
     let simHistory = [];       // [ { from, event, to }, ... ]
-    let guardsPass = true;     // toggle: do guards pass?
+    let chartStatus = null;    // the status bar as render() left it: { className, text, first }
+    let guardsPass = true;     // toggle: do guards and quorums pass?
     let currentViewTab = 'graph';
     let currentMobilePane = 'viz';
     const EXAMPLE_FILES = {
@@ -278,6 +284,7 @@
       settlement: 'settlement.scxml',
       parallel: 'parallel_checks.scxml',
       onboarding: 'onboarding_approval.scxml',
+      history: 'history_modes.scxml',
     };
     const exampleCache = new Map();
 
@@ -296,6 +303,11 @@
           'WASM not built. Run: ./scripts/build-wasm-package.sh --scope gnomes --sync-demo';
         console.error('WASM load failed:', e);
       }
+    }
+
+    // A refusal of the class is an Error named ScxmlError with a kind.
+    function describe(e) {
+      return e && e.kind ? `${e.kind}: ${e.message}` : String(e);
     }
 
     // ── Examples ──────────────────────────────────────────────────────────
@@ -352,49 +364,63 @@
       const resolvedPre = document.getElementById('resolved-pre');
 
       try {
-        currentJson = wasm.parseXml(xml);
-        wasm.validate(currentJson);
+        // The constructor bounds size, counts and text and never asks for
+        // validity: a draft is drawn, and validate() lists its errors.
+        const chart = wasm.Chart.fromXml(xml);
+        if (liveChart) liveChart.free();
+        liveChart = chart;
+        const problems = chart.validate();
 
-        const flat = wasm.flatten(currentJson);
-        currentChart = JSON.parse(flat);
-        const parsed = JSON.parse(currentJson);
-
-        const dot = wasm.toDot(currentJson);
-        const mermaid = wasm.toMermaid ? wasm.toMermaid(currentJson) : generateMermaid(currentChart);
+        currentChart = chart.flatten();
+        const parsed = JSON.parse(chart.toJson());
+        const dot = chart.toDot();
         jsonPre.textContent = JSON.stringify(parsed, null, 2);
         dotPre.textContent = dot;
-        mermaidPre.textContent = mermaid;
-        if (wasm.resolve) {
-          resolvedPre.textContent = JSON.stringify(JSON.parse(wasm.resolve(currentJson)), null, 2);
-        } else {
-          resolvedPre.textContent = '(rebuild WASM package with the latest scxml crate to populate)';
+        mermaidPre.textContent = chart.toMermaid();
+        try {
+          resolvedPre.textContent = JSON.stringify(JSON.parse(chart.resolve()), null, 2);
+        } catch (e) {
+          resolvedPre.textContent = `The chart does not resolve: ${describe(e)}`;
         }
-        currentDiff = computeDiff(xml);
+        currentDiff = computeDiff(chart);
         renderDiff(diffDiv, currentDiff);
 
-        status.className = 'status ok';
-        status.textContent = `Valid: ${currentChart.states.length} states, ${currentChart.transitions.length} transitions`;
-        if (parsed.name) status.textContent += ` — ${parsed.name}`;
+        const counts = `${currentChart.states.length} states, ${currentChart.transitions.length} transitions`;
+        if (problems.length === 0) {
+          status.className = 'status ok';
+          status.textContent = `Valid: ${counts}`;
+        } else {
+          status.className = 'status error';
+          status.textContent = `Draft, ${problems.length} problem(s): ${problems[0].kind}: ${problems[0].message}`;
+        }
+        if (parsed.name) status.textContent += ` (${parsed.name})`;
+        chartStatus = {
+          className: status.className,
+          text: status.textContent,
+          first: problems.length === 0 ? null : `${problems[0].kind}: ${problems[0].message}`,
+        };
 
-        // Reset simulation on chart change.
-        const initial = parsed.initial || currentChart.states[0]?.id;
-        simState = initial;
-        simHistory = [];
-        updateSimUI();
+        // Restart the simulation on a chart change.
+        startSimulation();
         renderGraph(dot);
 
       } catch (e) {
+        chartStatus = null;
         status.className = 'status error';
-        status.textContent = String(e);
-        graphDiv.innerHTML = '';
+        status.textContent = describe(e);
+        graphDiv.replaceChildren();
         jsonPre.textContent = '';
         dotPre.textContent = '';
         mermaidPre.textContent = '';
         resolvedPre.textContent = '';
         currentDiff = null;
-        renderDiff(diffDiv, null, String(e));
+        renderDiff(diffDiv, null, describe(e));
+        if (liveChart) liveChart.free();
+        liveChart = null;
         currentChart = null;
-        currentJson = null;
+        simConfig = null;
+        simLeaves = [];
+        simTimers = [];
         updateSimUI();
       }
     }
@@ -403,26 +429,9 @@
       const graphDiv = document.getElementById('graph');
       Viz.instance().then(viz => {
         const svg = viz.renderSVGElement(dot);
-        graphDiv.innerHTML = '';
-        graphDiv.appendChild(svg);
-        highlightCurrentState();
+        graphDiv.replaceChildren(svg);
+        highlightActiveStates();
       });
-    }
-
-    function generateMermaid(data) {
-      let out = 'stateDiagram-v2\n';
-      const initial = data.states.find(s => s.initial);
-      if (initial) out += `  [*] --> ${initial.id}\n`;
-      for (const s of data.states) {
-        if (s.kind === 'final') out += `  ${s.id} --> [*]\n`;
-      }
-      for (const t of data.transitions) {
-        const label = [t.event, t.guard ? `[${t.guard}]` : ''].filter(Boolean).join(' ');
-        out += label
-          ? `  ${t.source} --> ${t.target} : ${label}\n`
-          : `  ${t.source} --> ${t.target}\n`;
-      }
-      return out;
     }
 
     function updateBaselineLabel() {
@@ -457,132 +466,228 @@
       status.textContent = `${example} · ${detail}`;
     }
 
-    function computeDiff(currentXml) {
-      if (!baselineXml || !wasm || !wasm.xmlDiff) return [];
-      const raw = wasm.xmlDiff(baselineXml, currentXml);
-      return JSON.parse(raw);
+    function computeDiff(chart) {
+      if (!baselineXml) return [];
+      const baseline = wasm.Chart.fromXml(baselineXml);
+      try {
+        return baseline.diff(chart);
+      } finally {
+        baseline.free();
+      }
     }
 
-    function escapeHtml(value) {
-      return String(value)
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#39;');
+    // ── DOM building ─────────────────────────────────────────────────────
+    // Chart text (ids, events, guards, diff paths and values) reaches the page
+    // only as textContent of nodes built here; no markup is built from it.
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function showNote(container, className, text) {
+      container.replaceChildren(el('div', className, text));
     }
 
     function renderDiff(container, diffs, error = null) {
       if (error) {
-        container.innerHTML = `<div class="diff-empty">Diff unavailable until the SCXML parses and validates. ${escapeHtml(error)}</div>`;
+        showNote(container, 'diff-empty', `Diff unavailable until the SCXML reads. ${error}`);
         return;
       }
 
       if (!baselineXml) {
-        container.innerHTML = '<div class="diff-empty">Load an example to establish a baseline.</div>';
+        showNote(container, 'diff-empty', 'Load an example to establish a baseline.');
         return;
       }
 
       if (!diffs || diffs.length === 0) {
-        container.innerHTML = '<div class="diff-empty">No changes from the loaded baseline.</div>';
+        showNote(container, 'diff-empty', 'No changes from the loaded baseline.');
         return;
       }
 
-      container.innerHTML = `<div class="diff-list">${diffs.map(renderDiffEntry).join('')}</div>`;
+      const list = el('div', 'diff-list');
+      for (const entry of diffs) list.append(renderDiffEntry(entry));
+      container.replaceChildren(list);
+    }
+
+    function diffValue(label, value) {
+      const row = el('div', 'diff-value');
+      row.append(el('span', 'diff-value-label', label), el('code', null, String(value)));
+      return row;
     }
 
     function renderDiffEntry(entry) {
-      const kindClass = entry.kind ? entry.kind.toLowerCase() : 'changed';
-      const values = [];
+      const kindClass = entry.kind ? String(entry.kind).toLowerCase() : 'changed';
 
-      if (entry.old !== undefined) {
-        values.push(`<div class="diff-value"><span class="diff-value-label">Old</span><code>${escapeHtml(entry.old)}</code></div>`);
-      }
-      if (entry.new !== undefined) {
-        values.push(`<div class="diff-value"><span class="diff-value-label">New</span><code>${escapeHtml(entry.new)}</code></div>`);
-      }
-      if (entry.value !== undefined) {
-        values.push(`<div class="diff-value"><span class="diff-value-label">Value</span><code>${escapeHtml(entry.value)}</code></div>`);
-      }
+      const header = el('div', 'diff-header');
+      header.append(
+        el('span', `diff-kind ${kindClass}`, String(entry.kind || 'Changed')),
+        el('span', 'diff-path', String(entry.path || '')),
+      );
 
-      return `<div class="diff-entry">
-        <div class="diff-header">
-          <span class="diff-kind ${kindClass}">${escapeHtml(entry.kind || 'Changed')}</span>
-          <span class="diff-path">${escapeHtml(entry.path || '')}</span>
-        </div>
-        <div class="diff-values">${values.join('')}</div>
-      </div>`;
+      const values = el('div', 'diff-values');
+      if (entry.old !== undefined) values.append(diffValue('Old', entry.old));
+      if (entry.new !== undefined) values.append(diffValue('New', entry.new));
+      if (entry.value !== undefined) values.append(diffValue('Value', entry.value));
+
+      const node = el('div', 'diff-entry');
+      node.append(header, values);
+      return node;
     }
 
     // ── Graph highlighting ───────────────────────────────────────────────
-    function highlightCurrentState() {
-      if (!simState) return;
+    // The SVG of viz.js titles each drawn object with its DOT name. The DOT
+    // export writes a state id inside double quotes with `"` as `\"` and `\`
+    // as `\\`, and Graphviz reads back only `\"`, so the title of a state is
+    // its id with every backslash doubled. An atomic, final or history state
+    // is a node with that title. A compound or parallel state is drawn as its
+    // cluster, titled `cluster_` and the name, around an invisible anchor
+    // node titled the name followed by a backslash and an at sign; no state's
+    // title has that form, so an anchor is never highlighted. Chart text that
+    // the constructors accept holds no control character, the one other
+    // character the export escapes.
+    function dotName(id) {
+      return String(id).replaceAll('\\', '\\\\');
+    }
+
+    function graphTitle(id) {
+      const state = currentChart && currentChart.states.find(s => s.id === id);
+      const composite = state && (state.kind === 'compound' || state.kind === 'parallel');
+      return composite ? `cluster_${dotName(id)}` : dotName(id);
+    }
+
+    const HIGHLIGHT = { stroke: '#f0c040', 'stroke-width': '3' };
+
+    // Outline every active state: the leaves and each compound and parallel
+    // state around them.
+    function highlightActiveStates() {
       const graphDiv = document.getElementById('graph');
       const svg = graphDiv.querySelector('svg');
       if (!svg) return;
 
-      // Reset all nodes.
-      svg.querySelectorAll('.node').forEach(node => {
-        node.querySelectorAll('polygon, ellipse').forEach(shape => {
-          shape.removeAttribute('data-orig-stroke');
-          shape.setAttribute('stroke', shape.getAttribute('stroke') || 'none');
-          shape.setAttribute('stroke-width', '1');
-        });
+      // Undo the previous highlight: each marked shape gets back the
+      // attributes it had.
+      svg.querySelectorAll('[data-highlighted]').forEach(shape => {
+        for (const attr of Object.keys(HIGHLIGHT)) {
+          const saved = shape.getAttribute(`data-saved-${attr}`);
+          if (saved === null) shape.removeAttribute(attr);
+          else shape.setAttribute(attr, saved);
+          shape.removeAttribute(`data-saved-${attr}`);
+        }
+        shape.removeAttribute('data-highlighted');
       });
 
-      // Find and highlight the active state node.
-      svg.querySelectorAll('.node').forEach(node => {
-        const title = node.querySelector('title');
-        if (title && title.textContent.trim() === simState) {
-          node.querySelectorAll('polygon, ellipse').forEach(shape => {
-            shape.setAttribute('stroke', '#f0c040');
-            shape.setAttribute('stroke-width', '3');
-          });
-        }
+      if (!simConfig) return;
+      const wanted = new Set(simConfig.active.map(graphTitle));
+      svg.querySelectorAll('g.node, g.cluster').forEach(group => {
+        const title = group.querySelector(':scope > title');
+        if (!title || !wanted.has(title.textContent)) return;
+        group.querySelectorAll(':scope > polygon, :scope > ellipse, :scope > path').forEach(shape => {
+          for (const [attr, value] of Object.entries(HIGHLIGHT)) {
+            if (shape.hasAttribute(attr)) shape.setAttribute(`data-saved-${attr}`, shape.getAttribute(attr));
+            shape.setAttribute(attr, value);
+          }
+          shape.setAttribute('data-highlighted', '');
+        });
       });
     }
 
     // ── Simulation ───────────────────────────────────────────────────────
-    function getAvailableTransitions() {
-      if (!currentChart || !simState) return [];
-      return currentChart.transitions.filter(t => t.source === simState);
+    // The interpreter runs every step: the class takes the configuration the
+    // last call returned, so a step starts from the states it left active.
+
+    // Every guard of the chart answered false, or none named (all hold).
+    function guardAnswers() {
+      if (guardsPass || !currentChart) return {};
+      const answers = {};
+      for (const t of currentChart.transitions) {
+        if (t.guard) answers[t.guard] = false;
+      }
+      return answers;
     }
 
-    function isFinalState() {
-      if (!currentChart || !simState) return false;
-      const s = currentChart.states.find(s => s.id === simState);
-      return s && s.kind === 'final';
+    function descriptorText(descriptor) {
+      return descriptor === 'any' ? '*' : descriptor.prefix;
     }
 
-    window.simSendEvent = function(event, target, guard) {
-      if (!simState || isFinalState()) return;
+    // A refusal follows the chart's own line, so that the problem count and
+    // the first problem stay in view when the simulation refuses the chart.
+    function showSimError(error) {
+      const status = document.getElementById('status');
+      const refusal = `${error.kind}: ${error.message}`;
+      status.className = 'status error';
+      if (!chartStatus) {
+        status.textContent = `Simulation refused: ${refusal}`;
+      } else if (refusal === chartStatus.first) {
+        status.textContent = `${chartStatus.text} · Simulation refused by the first problem`;
+      } else {
+        status.textContent = `${chartStatus.text} · Simulation refused: ${refusal}`;
+      }
+    }
 
-      // Check guard
-      if (guard && !guardsPass) {
-        const status = document.getElementById('status');
-        status.className = 'status error';
-        status.textContent = `Guard blocked: ${guard}`;
-        setTimeout(() => {
-          status.className = 'status ok';
-          status.textContent = `State: ${simState}`;
-        }, 1500);
+    // The chart's own line again, once a call is no longer refused.
+    function clearSimError() {
+      if (!chartStatus) return;
+      const status = document.getElementById('status');
+      status.className = chartStatus.className;
+      status.textContent = chartStatus.text;
+    }
+
+    // Keep what a call returned, and record its move in the history.
+    function apply(result, label) {
+      if (result.outcome === 'refused') {
+        showSimError(result.error);
         return;
       }
+      clearSimError();
+      const from = simLeaves.join(', ');
+      simConfig = result.configuration;
+      simLeaves = result.leaves;
+      for (const timer of result.timers) {
+        if (timer.kind === 'start') {
+          simTimers.push(timer);
+        } else {
+          simTimers = simTimers.filter(t => t.state !== timer.state);
+        }
+      }
+      if (label !== null) {
+        simHistory.push({ from, event: label, to: simLeaves.join(', ') || '(none)' });
+      }
+    }
 
-      const from = simState;
-      simState = target;
-      simHistory.push({ from, event, to: target });
+    function startSimulation() {
+      simConfig = null;
+      simLeaves = [];
+      simTimers = [];
+      simHistory = [];
+      if (liveChart) {
+        try {
+          apply(liveChart.start(guardAnswers(), guardsPass), null);
+        } catch (e) {
+          showSimError({ kind: e.kind || 'Error', message: e.message || String(e) });
+        }
+      }
       updateSimUI();
-      highlightCurrentState();
-    };
+      highlightActiveStates();
+    }
+
+    function sendEvent(name) {
+      if (!liveChart || !simConfig) return;
+      apply(liveChart.step(simConfig, name, guardAnswers(), guardsPass), name);
+      updateSimUI();
+      highlightActiveStates();
+    }
+
+    function fireTimer(timer) {
+      if (!liveChart || !simConfig) return;
+      apply(liveChart.fire(simConfig, timer.transition, guardAnswers(), guardsPass), `timer of ${timer.state}`);
+      updateSimUI();
+      highlightActiveStates();
+    }
 
     window.simReset = function() {
-      if (!currentChart) return;
-      const parsed = JSON.parse(currentJson);
-      simState = parsed.initial || currentChart.states[0]?.id;
-      simHistory = [];
-      updateSimUI();
-      highlightCurrentState();
+      startSimulation();
     };
 
     window.simToggleGuards = function() {
@@ -598,53 +703,103 @@
       const eventsEl = document.getElementById('sim-events');
       const historyEl = document.getElementById('sim-history');
 
-      // Current state.
-      if (!simState || !currentChart) {
-        stateNameEl.textContent = '—';
+      if (!simConfig || !liveChart || !currentChart) {
+        stateNameEl.textContent = '–';
         currentEl.classList.remove('final');
-        eventsEl.innerHTML = '<div class="sim-no-events">No chart loaded</div>';
-        historyEl.innerHTML = '';
+        showNote(eventsEl, 'sim-no-events', liveChart ? 'Simulation refused' : 'No chart loaded');
+        historyEl.replaceChildren();
         return;
       }
 
-      stateNameEl.textContent = simState;
-      const isFinal = isFinalState();
-      currentEl.classList.toggle('final', isFinal);
+      stateNameEl.textContent = simLeaves.join(', ') || '(none)';
+      const halted = simLeaves.some(id => {
+        const state = currentChart.states.find(s => s.id === id);
+        return state && state.kind === 'final' && state.parent === null;
+      });
+      currentEl.classList.toggle('final', halted);
 
-      // Available events.
-      if (isFinal) {
-        eventsEl.innerHTML = '<div class="sim-no-events">Final state reached</div>';
+      // The rows the active states would try, with what blocks each.
+      const events = liveChart.events(simConfig, guardAnswers(), guardsPass);
+      if (events.error) {
+        showNote(eventsEl, 'sim-no-events', `${events.error.kind}: ${events.error.message}`);
+      } else if (halted) {
+        showNote(eventsEl, 'sim-no-events', 'Final state reached');
       } else {
-        const transitions = getAvailableTransitions();
-        if (transitions.length === 0) {
-          eventsEl.innerHTML = '<div class="sim-no-events">No transitions available</div>';
+        // One button per event name. events() lists a row for each active
+        // leaf that tries a transition, so a parallel state's transition
+        // comes once per region, and one event can move several regions.
+        // A delayed transition with events is taken by them as well as by
+        // its timer, so it is offered by both buttons; one without events
+        // only by its timer button.
+        const byName = new Map();
+        for (const row of events.rows) {
+          if (row.verdict === 'shadowed' || row.descriptors.length === 0) continue;
+          for (const descriptor of row.descriptors) {
+            const name = descriptorText(descriptor);
+            if (!byName.has(name)) byName.set(name, []);
+            byName.get(name).push(row);
+          }
+        }
+        const buttons = [];
+        for (const [name, rows] of byName) buttons.push(eventButton(name, rows));
+        for (const timer of simTimers) buttons.push(timerButton(timer));
+        if (buttons.length === 0) {
+          showNote(eventsEl, 'sim-no-events', 'No transitions available');
         } else {
-          eventsEl.innerHTML = transitions.map(t => {
-            const guardHtml = t.guard ? `<span class="guard"> [${t.guard}]</span>` : '';
-            const blocked = t.guard && !guardsPass;
-            return `<button class="event-btn" ${blocked ? 'disabled' : ''}
-                     onclick="simSendEvent('${t.event || ''}', '${t.target}', ${t.guard ? `'${t.guard}'` : 'null'})">
-              ${t.event || '(auto)'}${guardHtml}
-              <span class="target">${t.target}</span>
-            </button>`;
-          }).join('');
+          eventsEl.replaceChildren(...buttons);
         }
       }
 
-      // History.
       if (simHistory.length === 0) {
-        historyEl.innerHTML = '<div class="sim-no-events">No transitions yet</div>';
+        showNote(historyEl, 'sim-no-events', 'No transitions yet');
       } else {
-        historyEl.innerHTML = simHistory.map((h, i) =>
-          `<div class="history-entry">
-            <span class="from">${h.from}</span>
-            <span class="event"> —${h.event}→ </span>
-            <span class="to">${h.to}</span>
-          </div>`
-        ).join('');
-        // Scroll to bottom.
+        historyEl.replaceChildren();
+        for (const h of simHistory) historyEl.append(historyRow(h));
         historyEl.scrollTop = historyEl.scrollHeight;
       }
+    }
+
+    // The rows of one event name, in the order events() lists them: in each
+    // active leaf the first row that holds is the one the event takes there.
+    function eventButton(name, rows) {
+      const taken = [];
+      const leaves = new Set();
+      for (const row of rows) {
+        if (row.verdict !== 'holds' || leaves.has(row.state)) continue;
+        leaves.add(row.state);
+        if (!taken.some(t => t.transition === row.transition)) taken.push(row);
+      }
+      const button = el('button', 'event-btn');
+      button.disabled = taken.length === 0;
+      button.append(name);
+      const blocked = taken.length === 0 ? rows[0].blocked : null;
+      if (blocked && blocked.kind === 'guard') {
+        button.append(el('span', 'guard', ` [${blocked.guard}]`));
+      } else if (blocked && blocked.kind === 'quorum') {
+        button.append(el('span', 'guard', ` [quorum ${blocked.required}]`));
+      }
+      const targets = [...new Set((taken.length === 0 ? [rows[0]] : taken).flatMap(row => row.targets))];
+      button.append(' ', el('span', 'target', targets.join(' ') || '(stays)'));
+      button.addEventListener('click', () => sendEvent(name));
+      return button;
+    }
+
+    function timerButton(timer) {
+      const button = el('button', 'event-btn');
+      button.append(`timer of ${timer.state}`);
+      button.append(' ', el('span', 'target', `transition ${timer.transition}`));
+      button.addEventListener('click', () => fireTimer(timer));
+      return button;
+    }
+
+    function historyRow(h) {
+      const row = el('div', 'history-entry');
+      row.append(
+        el('span', 'from', h.from),
+        el('span', 'event', ` ${h.event} → `),
+        el('span', 'to', h.to),
+      );
+      return row;
     }
 
     // ── Tab switching ────────────────────────────────────────────────────

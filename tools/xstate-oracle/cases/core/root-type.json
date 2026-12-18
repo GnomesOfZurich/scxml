@@ -1,0 +1,84 @@
+{
+  "id": "root-type",
+  "claim": "The root may be of type parallel, and of type final, in which case the actor is done at once.",
+  "verdict": "CONFIRMED",
+  "observed": "A parallel root enters both regions and is active. A final root is done at start.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "r1": {},
+            "r2": {}
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "nodes": [
+              "m",
+              "m.r1",
+              "m.r2"
+            ],
+            "status": "active"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.r1",
+              "m.r2"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "r1": {},
+              "r2": {}
+            },
+            "valueText": "{\"r1\":{},\"r2\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "final"
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "done"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "done",
+            "step": "start",
+            "value": {},
+            "valueText": "{}"
+          }
+        ]
+      }
+    }
+  ]
+}

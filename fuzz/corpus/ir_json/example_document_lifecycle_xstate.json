@@ -1,0 +1,283 @@
+{
+  "format": "scxml-ir",
+  "layout": 1,
+  "fingerprint_version": 1,
+  "fingerprint": "fcb6f8ca6f2e9de53c2c52978ef6bd7188080e542727922dd0c9401db362ade7",
+  "chart": {
+    "name": "document-lifecycle",
+    "binding": "early",
+    "datamodel_language": null,
+    "initial": [
+      0
+    ],
+    "initial_entry": {
+      "domain": {
+        "kind": "root"
+      },
+      "entry": [
+        0
+      ],
+      "history": []
+    },
+    "states": [
+      {
+        "id": "draft",
+        "kind": "atomic",
+        "parent": null,
+        "children": [],
+        "depth": 0,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          0
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "submitted",
+        "kind": "atomic",
+        "parent": null,
+        "children": [],
+        "depth": 0,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          1
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "review",
+        "kind": "atomic",
+        "parent": null,
+        "children": [],
+        "depth": 0,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          2,
+          3
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "approved",
+        "kind": "atomic",
+        "parent": null,
+        "children": [],
+        "depth": 0,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [
+          4
+        ],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      },
+      {
+        "id": "archived",
+        "kind": "final",
+        "parent": null,
+        "children": [],
+        "depth": 0,
+        "initial": [],
+        "default_entry": null,
+        "initial_action_ids": [],
+        "on_entry_ids": [],
+        "on_exit_ids": [],
+        "transitions": [],
+        "history_default": null,
+        "datamodel": {
+          "items": []
+        },
+        "invoke_ids": [],
+        "donedata": {
+          "params": []
+        }
+      }
+    ],
+    "transitions": [
+      {
+        "source": 0,
+        "descriptors": [
+          {
+            "prefix": "submit"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          1
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            1
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 1,
+        "descriptors": [
+          {
+            "prefix": "start_review"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          2
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            2
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 2,
+        "descriptors": [
+          {
+            "prefix": "request_changes"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          0
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            0
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 2,
+        "descriptors": [
+          {
+            "prefix": "approve"
+          }
+        ],
+        "guard_id": 0,
+        "targets": [
+          3
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            3
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 3,
+        "descriptors": [
+          {
+            "prefix": "archive"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          4
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            4
+          ],
+          "history": []
+        }
+      }
+    ],
+    "events": [
+      "approve",
+      "archive",
+      "request_changes",
+      "start_review",
+      "submit"
+    ],
+    "internal_events": [],
+    "guards": [
+      "all_reviewers_complete"
+    ],
+    "actions": [],
+    "invokes": [],
+    "datamodel": {
+      "items": []
+    },
+    "script_id": null
+  }
+}

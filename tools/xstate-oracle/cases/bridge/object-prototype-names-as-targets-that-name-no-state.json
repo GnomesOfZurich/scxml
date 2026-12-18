@@ -1,0 +1,4688 @@
+{
+  "id": "object-prototype-names-as-targets-that-name-no-state",
+  "claim": "A target that names no state is refused at createMachine when it is a bare name, a child path or a path below an id, but not when the missing name is a property name of Object.prototype: the machine is then built and gets the error status when the transition is taken; an id reference to a missing id is refused at createMachine for every name; a missing initial and a missing history target of such a name give the error status at the start and on entering the history.",
+  "verdict": "CONFIRMED",
+  "observed": "For all twelve names the bare target, the child path '.name', the path '#m.name' and the delayed target build a machine that starts, and GO (or the delay) gives the error status with no action run; the same targets with plainName are refused at createMachine ('Child state ... does not exist'). '#name' is refused at createMachine for every name. initial: name gives the error status at the start, and a history target of the name when the history is entered.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "constructor"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "initial": "a",
+              "on": {
+                "GO": ".constructor"
+              },
+              "states": {
+                "a": {}
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#m.constructor"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#constructor"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "does not exist"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#constructor' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "100": "constructor"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": {
+              "advance": 100
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c",
+          "states": {
+            "c": {
+              "initial": "constructor",
+              "states": {
+                "a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": {
+              "c": {}
+            },
+            "valueText": "{\"c\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {},
+                "h": {
+                  "type": "history",
+                  "target": "constructor"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "hasOwnProperty"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "initial": "a",
+              "on": {
+                "GO": ".hasOwnProperty"
+              },
+              "states": {
+                "a": {}
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#m.hasOwnProperty"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#hasOwnProperty"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "does not exist"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#hasOwnProperty' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "100": "hasOwnProperty"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": {
+              "advance": 100
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c",
+          "states": {
+            "c": {
+              "initial": "hasOwnProperty",
+              "states": {
+                "a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": {
+              "c": {}
+            },
+            "valueText": "{\"c\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {},
+                "h": {
+                  "type": "history",
+                  "target": "hasOwnProperty"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "isPrototypeOf"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "initial": "a",
+              "on": {
+                "GO": ".isPrototypeOf"
+              },
+              "states": {
+                "a": {}
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#m.isPrototypeOf"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#isPrototypeOf"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "does not exist"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#isPrototypeOf' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "100": "isPrototypeOf"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": {
+              "advance": 100
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c",
+          "states": {
+            "c": {
+              "initial": "isPrototypeOf",
+              "states": {
+                "a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": {
+              "c": {}
+            },
+            "valueText": "{\"c\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {},
+                "h": {
+                  "type": "history",
+                  "target": "isPrototypeOf"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "propertyIsEnumerable"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "initial": "a",
+              "on": {
+                "GO": ".propertyIsEnumerable"
+              },
+              "states": {
+                "a": {}
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#m.propertyIsEnumerable"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#propertyIsEnumerable"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "does not exist"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#propertyIsEnumerable' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "100": "propertyIsEnumerable"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": {
+              "advance": 100
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c",
+          "states": {
+            "c": {
+              "initial": "propertyIsEnumerable",
+              "states": {
+                "a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": {
+              "c": {}
+            },
+            "valueText": "{\"c\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {},
+                "h": {
+                  "type": "history",
+                  "target": "propertyIsEnumerable"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "toLocaleString"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "initial": "a",
+              "on": {
+                "GO": ".toLocaleString"
+              },
+              "states": {
+                "a": {}
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#m.toLocaleString"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#toLocaleString"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "does not exist"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#toLocaleString' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "100": "toLocaleString"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": {
+              "advance": 100
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c",
+          "states": {
+            "c": {
+              "initial": "toLocaleString",
+              "states": {
+                "a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": {
+              "c": {}
+            },
+            "valueText": "{\"c\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {},
+                "h": {
+                  "type": "history",
+                  "target": "toLocaleString"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "toString"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "initial": "a",
+              "on": {
+                "GO": ".toString"
+              },
+              "states": {
+                "a": {}
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#m.toString"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#toString"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "does not exist"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#toString' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "100": "toString"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": {
+              "advance": 100
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c",
+          "states": {
+            "c": {
+              "initial": "toString",
+              "states": {
+                "a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": {
+              "c": {}
+            },
+            "valueText": "{\"c\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {},
+                "h": {
+                  "type": "history",
+                  "target": "toString"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "valueOf"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "initial": "a",
+              "on": {
+                "GO": ".valueOf"
+              },
+              "states": {
+                "a": {}
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#m.valueOf"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#valueOf"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "does not exist"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#valueOf' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "100": "valueOf"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": {
+              "advance": 100
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c",
+          "states": {
+            "c": {
+              "initial": "valueOf",
+              "states": {
+                "a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": {
+              "c": {}
+            },
+            "valueText": "{\"c\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {},
+                "h": {
+                  "type": "history",
+                  "target": "valueOf"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "__proto__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "initial": "a",
+              "on": {
+                "GO": ".__proto__"
+              },
+              "states": {
+                "a": {}
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#m.__proto__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#__proto__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "does not exist"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#__proto__' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "100": "__proto__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": {
+              "advance": 100
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c",
+          "states": {
+            "c": {
+              "initial": "__proto__",
+              "states": {
+                "a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": {
+              "c": {}
+            },
+            "valueText": "{\"c\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {},
+                "h": {
+                  "type": "history",
+                  "target": "__proto__"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "__defineGetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "initial": "a",
+              "on": {
+                "GO": ".__defineGetter__"
+              },
+              "states": {
+                "a": {}
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#m.__defineGetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#__defineGetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "does not exist"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#__defineGetter__' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "100": "__defineGetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": {
+              "advance": 100
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c",
+          "states": {
+            "c": {
+              "initial": "__defineGetter__",
+              "states": {
+                "a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": {
+              "c": {}
+            },
+            "valueText": "{\"c\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {},
+                "h": {
+                  "type": "history",
+                  "target": "__defineGetter__"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "__defineSetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "initial": "a",
+              "on": {
+                "GO": ".__defineSetter__"
+              },
+              "states": {
+                "a": {}
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#m.__defineSetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#__defineSetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "does not exist"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#__defineSetter__' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "100": "__defineSetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": {
+              "advance": 100
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c",
+          "states": {
+            "c": {
+              "initial": "__defineSetter__",
+              "states": {
+                "a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": {
+              "c": {}
+            },
+            "valueText": "{\"c\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {},
+                "h": {
+                  "type": "history",
+                  "target": "__defineSetter__"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "__lookupGetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "initial": "a",
+              "on": {
+                "GO": ".__lookupGetter__"
+              },
+              "states": {
+                "a": {}
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#m.__lookupGetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#__lookupGetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "does not exist"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#__lookupGetter__' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "100": "__lookupGetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": {
+              "advance": 100
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c",
+          "states": {
+            "c": {
+              "initial": "__lookupGetter__",
+              "states": {
+                "a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": {
+              "c": {}
+            },
+            "valueText": "{\"c\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {},
+                "h": {
+                  "type": "history",
+                  "target": "__lookupGetter__"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "__lookupSetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "initial": "a",
+              "on": {
+                "GO": ".__lookupSetter__"
+              },
+              "states": {
+                "a": {}
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s",
+              "m.s.a"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": {
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#m.__lookupSetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "GO": "#__lookupSetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "at": "createMachine",
+        "error": {
+          "$contains": "does not exist"
+        }
+      },
+      "recorded": {
+        "at": "createMachine",
+        "error": "Error: Child state node '#__lookupSetter__' does not exist on machine 'm'"
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "after": {
+                "100": "__lookupSetter__"
+              }
+            },
+            "t": {}
+          }
+        },
+        "events": [
+          {
+            "advance": 100
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "error",
+            "step": {
+              "advance": 100
+            },
+            "value": "s",
+            "valueText": "\"s\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "c",
+          "states": {
+            "c": {
+              "initial": "__lookupSetter__",
+              "states": {
+                "a": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m"
+            ],
+            "status": "error",
+            "step": "start",
+            "value": {
+              "c": {}
+            },
+            "valueText": "{\"c\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {},
+                "h": {
+                  "type": "history",
+                  "target": "__lookupSetter__"
+                }
+              }
+            },
+            "x": {
+              "on": {
+                "GO": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          },
+          "1": {
+            "status": "error",
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "x",
+            "valueText": "\"x\""
+          },
+          {
+            "actions": [],
+            "error": "TypeError: stateNodeToEnter.entry is not iterable (cannot read property undefined)",
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "error",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    }
+  ]
+}

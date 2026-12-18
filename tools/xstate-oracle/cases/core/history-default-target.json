@@ -1,0 +1,454 @@
+{
+  "id": "history-default-target",
+  "claim": "A history default is used only when nothing is recorded and is resolved from the history's parent on entry: 'x' is a sibling of the history node, 'a.b' a path from the parent (also for shallow history), '#id' works and an array is allowed; a target beginning with '.' resolves to the parent itself; with a default target the parent's initial actions do not run.",
+  "verdict": "CONFIRMED",
+  "observed": "Default 'b' enters b at b1; 'b.b2' (a grandchild, under a shallow history) enters b.b2; '#deepb2' and ['b.b2'] enter b.b2; '.b' enters the parent at its default a. In each case only enP runs: the parent's initial action initP never runs, also when '.b' resolves to the parent itself.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "Z",
+          "states": {
+            "P": {
+              "entry": "enP",
+              "initial": {
+                "target": "a",
+                "actions": "initP"
+              },
+              "states": {
+                "a": {},
+                "b": {
+                  "initial": "b1",
+                  "states": {
+                    "b1": {},
+                    "b2": {
+                      "id": "deepb2"
+                    }
+                  }
+                },
+                "h": {
+                  "type": "history",
+                  "target": "b"
+                }
+              }
+            },
+            "Z": {
+              "on": {
+                "GO": "#m.P.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "P": {
+                "b": "b1"
+              }
+            },
+            "actions": [
+              "enP"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Z"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "Z",
+            "valueText": "\"Z\""
+          },
+          {
+            "actions": [
+              "enP"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.b",
+              "m.P.b.b1"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "P": {
+                "b": "b1"
+              }
+            },
+            "valueText": "{\"P\":{\"b\":\"b1\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "Z",
+          "states": {
+            "P": {
+              "entry": "enP",
+              "initial": {
+                "target": "a",
+                "actions": "initP"
+              },
+              "states": {
+                "a": {},
+                "b": {
+                  "initial": "b1",
+                  "states": {
+                    "b1": {},
+                    "b2": {
+                      "id": "deepb2"
+                    }
+                  }
+                },
+                "h": {
+                  "type": "history",
+                  "target": "b.b2"
+                }
+              }
+            },
+            "Z": {
+              "on": {
+                "GO": "#m.P.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "P": {
+                "b": "b2"
+              }
+            },
+            "actions": [
+              "enP"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Z"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "Z",
+            "valueText": "\"Z\""
+          },
+          {
+            "actions": [
+              "enP"
+            ],
+            "guards": [],
+            "nodes": [
+              "deepb2",
+              "m",
+              "m.P",
+              "m.P.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "P": {
+                "b": "b2"
+              }
+            },
+            "valueText": "{\"P\":{\"b\":\"b2\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "Z",
+          "states": {
+            "P": {
+              "entry": "enP",
+              "initial": {
+                "target": "a",
+                "actions": "initP"
+              },
+              "states": {
+                "a": {},
+                "b": {
+                  "initial": "b1",
+                  "states": {
+                    "b1": {},
+                    "b2": {
+                      "id": "deepb2"
+                    }
+                  }
+                },
+                "h": {
+                  "type": "history",
+                  "target": "#deepb2"
+                }
+              }
+            },
+            "Z": {
+              "on": {
+                "GO": "#m.P.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "P": {
+                "b": "b2"
+              }
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Z"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "Z",
+            "valueText": "\"Z\""
+          },
+          {
+            "actions": [
+              "enP"
+            ],
+            "guards": [],
+            "nodes": [
+              "deepb2",
+              "m",
+              "m.P",
+              "m.P.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "P": {
+                "b": "b2"
+              }
+            },
+            "valueText": "{\"P\":{\"b\":\"b2\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "Z",
+          "states": {
+            "P": {
+              "entry": "enP",
+              "initial": {
+                "target": "a",
+                "actions": "initP"
+              },
+              "states": {
+                "a": {},
+                "b": {
+                  "initial": "b1",
+                  "states": {
+                    "b1": {},
+                    "b2": {
+                      "id": "deepb2"
+                    }
+                  }
+                },
+                "h": {
+                  "type": "history",
+                  "target": [
+                    "b.b2"
+                  ]
+                }
+              }
+            },
+            "Z": {
+              "on": {
+                "GO": "#m.P.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "P": {
+                "b": "b2"
+              }
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Z"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "Z",
+            "valueText": "\"Z\""
+          },
+          {
+            "actions": [
+              "enP"
+            ],
+            "guards": [],
+            "nodes": [
+              "deepb2",
+              "m",
+              "m.P",
+              "m.P.b"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "P": {
+                "b": "b2"
+              }
+            },
+            "valueText": "{\"P\":{\"b\":\"b2\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "Z",
+          "states": {
+            "P": {
+              "entry": "enP",
+              "initial": {
+                "target": "a",
+                "actions": "initP"
+              },
+              "states": {
+                "a": {},
+                "b": {
+                  "initial": "b1",
+                  "states": {
+                    "b1": {},
+                    "b2": {
+                      "id": "deepb2"
+                    }
+                  }
+                },
+                "h": {
+                  "type": "history",
+                  "target": ".b"
+                }
+              }
+            },
+            "Z": {
+              "on": {
+                "GO": "#m.P.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": {
+              "P": "a"
+            },
+            "actions": [
+              "enP"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.Z"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "Z",
+            "valueText": "\"Z\""
+          },
+          {
+            "actions": [
+              "enP"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.P",
+              "m.P.a"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": {
+              "P": "a"
+            },
+            "valueText": "{\"P\":\"a\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

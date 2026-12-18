@@ -1,0 +1,468 @@
+{
+  "id": "candidate-order",
+  "claim": "Within one node the exact key's transitions come first, then the matching wildcard keys longest first, '*' last, whatever the key order; when the exact key's guards all fail the search falls through to the wildcards; a child's wildcard still beats its parent's exact key. With {'*': y, 'GO.*': x} the event GO goes to x.",
+  "verdict": "CONFIRMED",
+  "observed": "On a.b.c the exact key wins over 'a.b.*', 'a.*' and '*'; without it 'a.b.*' wins; on a.x 'a.*'; on q '*'. With the exact key's guard false the search falls to 'a.b.*'. A child's '*' beats its parent's exact 'a'. With {'*': y, 'GO.*': x}, GO goes to x.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "*": "w1",
+                "a.*": "w2",
+                "a.b.*": "w3",
+                "a.b.c": "ex"
+              }
+            },
+            "hit": {},
+            "x": {},
+            "y": {},
+            "w1": {},
+            "w2": {},
+            "w3": {},
+            "ex": {}
+          }
+        },
+        "events": [
+          "a.b.c"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "ex"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.ex"
+            ],
+            "status": "active",
+            "step": "a.b.c",
+            "value": "ex",
+            "valueText": "\"ex\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "*": "w1",
+                "a.*": "w2",
+                "a.b.*": "w3"
+              }
+            },
+            "hit": {},
+            "x": {},
+            "y": {},
+            "w1": {},
+            "w2": {},
+            "w3": {},
+            "ex": {}
+          }
+        },
+        "events": [
+          "a.b.c"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "w3"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.w3"
+            ],
+            "status": "active",
+            "step": "a.b.c",
+            "value": "w3",
+            "valueText": "\"w3\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "*": "w1",
+                "a.*": "w2",
+                "a.b.*": "w3"
+              }
+            },
+            "hit": {},
+            "x": {},
+            "y": {},
+            "w1": {},
+            "w2": {},
+            "w3": {},
+            "ex": {}
+          }
+        },
+        "events": [
+          "a.x"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "w2"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.w2"
+            ],
+            "status": "active",
+            "step": "a.x",
+            "value": "w2",
+            "valueText": "\"w2\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "*": "w1",
+                "a.*": "w2",
+                "a.b.*": "w3"
+              }
+            },
+            "hit": {},
+            "x": {},
+            "y": {},
+            "w1": {},
+            "w2": {},
+            "w3": {},
+            "ex": {}
+          }
+        },
+        "events": [
+          "q"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "w1"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.w1"
+            ],
+            "status": "active",
+            "step": "q",
+            "value": "w1",
+            "valueText": "\"w1\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "*": "w1",
+                "a.b.*": "w3",
+                "a.b.c": {
+                  "target": "ex",
+                  "guard": "no"
+                }
+              }
+            },
+            "hit": {},
+            "x": {},
+            "y": {},
+            "w1": {},
+            "w2": {},
+            "w3": {},
+            "ex": {}
+          }
+        },
+        "events": [
+          "a.b.c"
+        ],
+        "guards": {
+          "no": false
+        }
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "w3",
+            "guards": [
+              "no"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [
+              "no"
+            ],
+            "nodes": [
+              "m",
+              "m.w3"
+            ],
+            "status": "active",
+            "step": "a.b.c",
+            "value": "w3",
+            "valueText": "\"w3\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "p",
+          "states": {
+            "p": {
+              "initial": "c",
+              "on": {
+                "a": "x"
+              },
+              "states": {
+                "c": {
+                  "on": {
+                    "*": {
+                      "actions": "child"
+                    }
+                  }
+                }
+              }
+            },
+            "x": {}
+          }
+        },
+        "events": [
+          "a"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "child"
+            ],
+            "value": {
+              "p": "c"
+            }
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "p": "c"
+            },
+            "valueText": "{\"p\":\"c\"}"
+          },
+          {
+            "actions": [
+              "child"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.c"
+            ],
+            "status": "active",
+            "step": "a",
+            "value": {
+              "p": "c"
+            },
+            "valueText": "{\"p\":\"c\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "*": "y",
+                "GO.*": "x"
+              }
+            },
+            "hit": {},
+            "x": {},
+            "y": {},
+            "w1": {},
+            "w2": {},
+            "w3": {},
+            "ex": {}
+          }
+        },
+        "events": [
+          "GO"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "x"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "x",
+            "valueText": "\"x\""
+          }
+        ]
+      }
+    }
+  ]
+}

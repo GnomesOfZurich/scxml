@@ -1,2 +1,21 @@
+# The toolchain of a build in this repository: the current stable release,
+# whichever that is when rustup reads this file. The file binds work on the
+# repository only; Cargo does not read it when the crate is built as a
+# dependency, where the floor is rust-version in Cargo.toml.
+#
+# CI builds the crate on three releases: rust-version (the minimum Rust,
+# which must pass), stable (this file, which must pass) and beta (an early
+# warning of new lints, allowed to fail). The docs.rs build and the fuzz
+# build and runs use the dated nightly scripts/gates/nightly-toolchain names,
+# which also picks the lowest dependency versions that stable then tests.
+# The semver check in CI runs on the exact release
+# scripts/gates/semver-toolchain names, one cargo-semver-checks reads.
+# Every gate's results file names the rustc and cargo it ran on. A release
+# names an exact release of its own: the release workflow reads the one
+# stable resolved to when it packaged the crate and publishes with that
+# release.
 [toolchain]
 channel = "stable"
+components = ["rustfmt", "clippy", "llvm-tools-preview"]
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

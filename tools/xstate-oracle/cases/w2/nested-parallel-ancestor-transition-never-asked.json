@@ -1,0 +1,174 @@
+{
+  "id": "nested-parallel-ancestor-transition-never-asked",
+  "claim": "In nested parallel states, when an inner region selects a transition for an event, XState never asks the inner parallel state's own transition; if that inner region's transition is then preempted by an earlier outer region's transition, XState runs only the outer region's transition and the inner parallel state stays active.",
+  "verdict": "CONFIRMED",
+  "observed": "On e XState runs only t_ax and rests in bx, a1 and a2 with p still active: p's transition to c2 is never run and a2's transition to z is not run either.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "q": {
+              "type": "parallel",
+              "states": {
+                "rq2": {
+                  "initial": "ax",
+                  "states": {
+                    "ax": {
+                      "on": {
+                        "e": {
+                          "target": "bx",
+                          "actions": "t_ax"
+                        }
+                      }
+                    },
+                    "bx": {
+                      "on": {
+                        "back": "ax"
+                      }
+                    }
+                  }
+                },
+                "rq1": {
+                  "initial": "p",
+                  "states": {
+                    "p": {
+                      "type": "parallel",
+                      "on": {
+                        "e": {
+                          "target": "c2",
+                          "actions": "t_p"
+                        }
+                      },
+                      "states": {
+                        "r1": {
+                          "initial": "a1",
+                          "states": {
+                            "a1": {}
+                          }
+                        },
+                        "r2": {
+                          "initial": "a2",
+                          "states": {
+                            "a2": {
+                              "on": {
+                                "e": {
+                                  "target": "#m.z",
+                                  "actions": "t_a2"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "c2": {
+                      "on": {
+                        "back": "p"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "z": {
+              "type": "final"
+            }
+          }
+        },
+        "events": [
+          "e"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "t_ax"
+            ],
+            "nodes": [
+              "m",
+              "m.q",
+              "m.q.rq1",
+              "m.q.rq1.p",
+              "m.q.rq1.p.r1",
+              "m.q.rq1.p.r1.a1",
+              "m.q.rq1.p.r2",
+              "m.q.rq1.p.r2.a2",
+              "m.q.rq2",
+              "m.q.rq2.bx"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q",
+              "m.q.rq1",
+              "m.q.rq1.p",
+              "m.q.rq1.p.r1",
+              "m.q.rq1.p.r1.a1",
+              "m.q.rq1.p.r2",
+              "m.q.rq1.p.r2.a2",
+              "m.q.rq2",
+              "m.q.rq2.ax"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "q": {
+                "rq1": {
+                  "p": {
+                    "r1": "a1",
+                    "r2": "a2"
+                  }
+                },
+                "rq2": "ax"
+              }
+            },
+            "valueText": "{\"q\":{\"rq2\":\"ax\",\"rq1\":{\"p\":{\"r1\":\"a1\",\"r2\":\"a2\"}}}}"
+          },
+          {
+            "actions": [
+              "t_ax"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q",
+              "m.q.rq1",
+              "m.q.rq1.p",
+              "m.q.rq1.p.r1",
+              "m.q.rq1.p.r1.a1",
+              "m.q.rq1.p.r2",
+              "m.q.rq1.p.r2.a2",
+              "m.q.rq2",
+              "m.q.rq2.bx"
+            ],
+            "status": "active",
+            "step": "e",
+            "value": {
+              "q": {
+                "rq1": {
+                  "p": {
+                    "r1": "a1",
+                    "r2": "a2"
+                  }
+                },
+                "rq2": "bx"
+              }
+            },
+            "valueText": "{\"q\":{\"rq2\":\"bx\",\"rq1\":{\"p\":{\"r1\":\"a1\",\"r2\":\"a2\"}}}}"
+          }
+        ]
+      }
+    }
+  ]
+}

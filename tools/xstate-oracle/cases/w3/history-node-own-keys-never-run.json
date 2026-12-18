@@ -1,0 +1,115 @@
+{
+  "id": "history-node-own-keys-never-run",
+  "claim": "A history node's own always, on and entry are never run: entering it through its default enters the default target only.",
+  "verdict": "CONFIRMED",
+  "observed": "IN to p.h runs only en:b (value {p: b}); h's always, entry and on x never run.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "q",
+          "states": {
+            "p": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "entry": "en:a"
+                },
+                "b": {
+                  "entry": "en:b"
+                },
+                "h": {
+                  "type": "history",
+                  "target": "b",
+                  "always": {
+                    "target": "a",
+                    "actions": "hal"
+                  },
+                  "entry": "en:h",
+                  "on": {
+                    "x": {
+                      "actions": "hx"
+                    }
+                  }
+                }
+              }
+            },
+            "q": {
+              "on": {
+                "IN": "p.h"
+              }
+            }
+          }
+        },
+        "events": [
+          "IN",
+          "x"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "en:b"
+            ],
+            "value": {
+              "p": "b"
+            }
+          },
+          "2": {
+            "actions": []
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "q",
+            "valueText": "\"q\""
+          },
+          {
+            "actions": [
+              "en:b"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "IN",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.p",
+              "m.p.b"
+            ],
+            "status": "active",
+            "step": "x",
+            "value": {
+              "p": "b"
+            },
+            "valueText": "{\"p\":\"b\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "id": "state-ids-from-keys-with-dots",
+  "claim": "XState accepts machines whose derived ids are distinct even when a key holds a dot equal to another state's path: a key x.y with id z beside x.y reached by path, and an initial x.y naming a dotted key (not split at the dot).",
+  "verdict": "CONFIRMED",
+  "observed": "Both machines start: the first in x.y (the path), the second enters the key x.y of a whole (node id m.a.x.y).",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "x",
+          "states": {
+            "x": {
+              "initial": "y",
+              "states": {
+                "y": {}
+              }
+            },
+            "q": {
+              "initial": "y",
+              "states": {
+                "y": {}
+              }
+            },
+            "x.y": {
+              "id": "z"
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "nodes": [
+              "m",
+              "m.x",
+              "m.x.y"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.x",
+              "m.x.y"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "x": "y"
+            },
+            "valueText": "{\"x\":\"y\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "a",
+          "states": {
+            "x": {
+              "initial": "y",
+              "states": {
+                "y": {}
+              }
+            },
+            "q": {
+              "initial": "y",
+              "states": {
+                "y": {}
+              }
+            },
+            "a": {
+              "initial": "x.y",
+              "states": {
+                "x.y": {}
+              }
+            }
+          }
+        },
+        "events": []
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active",
+            "nodes": [
+              "m",
+              "m.a",
+              "m.a.x.y"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a",
+              "m.a.x.y"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "a": "x.y"
+            },
+            "valueText": "{\"a\":\"x.y\"}"
+          }
+        ]
+      }
+    }
+  ]
+}

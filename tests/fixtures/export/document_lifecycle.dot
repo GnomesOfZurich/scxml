@@ -1,0 +1,21 @@
+digraph statechart {
+  rankdir=TB;
+  node [fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9];
+  compound=true;
+  newrank=true;
+
+  __start [shape=point, width=0.2, height=0.2];
+  __start -> "draft";
+
+  "draft" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="draft"];
+  "draft" -> "submitted" [label="submit"];
+  "submitted" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="submitted"];
+  "submitted" -> "review" [label="start_review"];
+  "review" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="review"];
+  "review" -> "approved" [label="approve [all_reviewers_complete]"];
+  "review" -> "draft" [label="request_changes"];
+  "approved" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="approved"];
+  "approved" -> "archived" [label="archive"];
+  "archived" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="archived"];
+}

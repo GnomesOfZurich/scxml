@@ -1,0 +1,1 @@
+{"initial": ["a"], "states": [{"id": "a", "kind": "atomic", "transitions": [{"event": "go", "guard": "ok", "targets": ["b"], "delay": "PT1S", "quorum": 2}]}, {"id": "b", "kind": "final"}]}

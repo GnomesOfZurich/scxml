@@ -1,0 +1,27 @@
+digraph statechart {
+  rankdir=TB;
+  node [fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9];
+  compound=true;
+  newrank=true;
+
+  __start [shape=point, width=0.2, height=0.2];
+  __start -> "created";
+
+  "created" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="created"];
+  "created" -> "instructed" [label="instruct"];
+  "created" -> "cancelled" [label="cancel"];
+  "instructed" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="instructed"];
+  "instructed" -> "matched" [label="match"];
+  "instructed" -> "failed" [label="fail"];
+  "instructed" -> "cancelled" [label="cancel"];
+  "instructed" -> "failed" [label="auto_fail ⏱PT48H", style=dashed, color="#E74C3C"];
+  "matched" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="matched"];
+  "matched" -> "settled" [label="settle"];
+  "matched" -> "failed" [label="fail"];
+  "failed" [shape=box, style=filled, fillcolor="#4A90D9", fontcolor=white, label="failed"];
+  "failed" -> "instructed" [label="retry"];
+  "failed" -> "cancelled" [label="cancel"];
+  "settled" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="settled"];
+  "cancelled" [shape=doublecircle, style=filled, fillcolor="#2ECC71", fontcolor=white, label="cancelled"];
+}

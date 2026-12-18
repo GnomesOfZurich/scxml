@@ -1,0 +1,11 @@
+# The resolver takes no version published less than seven days ago. To take
+# a younger one, run the cargo command with
+# CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow and end the commit with a
+# Cooldown-Exempt trailer naming the crate and either the advisory it fixes
+# or "yanked", when the release the lockfile holds and every later one short
+# of the young one are yanked, so the lock can neither stay nor move to a
+# release past the cooldown;
+# scripts/ci/check-cooldown.sh refuses a younger lockfile entry whose change
+# carries neither, and checks a "yanked" claim against the registry index.
+[registry]
+global-min-publish-age = "7 days"

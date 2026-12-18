@@ -1,0 +1,1851 @@
+{
+  "id": "star-elsewhere-in-a-node-id-is-literal",
+  "claim": "A * in a node id or a state key that is neither the whole text nor its last token after a . is literal text in the node's delay and completion event keys: the node takes only its own events.",
+  "verdict": "CONFIRMED",
+  "observed": "Regions with the ids a.*.b, a*b, *.a, x.**, a* and *a, and with the keys *.a, a*b and a.*.b, each beside a region whose id the text would match as a pattern, run their delayed action once and never run their onDone for the other region's completion. A state with the key and id a*b is entered by the targets #a*b and a*b.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "k": {
+              "after": {
+                "1000": {
+                  "actions": "mine"
+                }
+              },
+              "id": "a.*.b"
+            },
+            "s": {
+              "after": {
+                "1000": {
+                  "actions": "sib"
+                }
+              },
+              "id": "a.c.b"
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "mine",
+              "sib"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a.*.b",
+              "a.c.b",
+              "m"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "k": {},
+              "s": {}
+            },
+            "valueText": "{\"k\":{},\"s\":{}}"
+          },
+          {
+            "actions": [
+              "mine",
+              "sib"
+            ],
+            "guards": [],
+            "nodes": [
+              "a.*.b",
+              "a.c.b",
+              "m"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "k": {},
+              "s": {}
+            },
+            "valueText": "{\"k\":{},\"s\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "s": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "fin2": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              },
+              "id": "a.c.b"
+            },
+            "k": {
+              "initial": "a",
+              "onDone": {
+                "actions": "qdone"
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "fin": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              },
+              "id": "a.*.b"
+            }
+          }
+        },
+        "events": [
+          "fin2",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": []
+          },
+          "2": {
+            "status": "done"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a.*.b",
+              "a.c.b",
+              "m",
+              "m.k.a",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "k": "a",
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\",\"k\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a.*.b",
+              "a.c.b",
+              "m",
+              "m.k.a",
+              "m.s.f"
+            ],
+            "status": "active",
+            "step": "fin2",
+            "value": {
+              "k": "a",
+              "s": "f"
+            },
+            "valueText": "{\"s\":\"f\",\"k\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a.*.b",
+              "a.c.b",
+              "m",
+              "m.k.f",
+              "m.s.f"
+            ],
+            "status": "done",
+            "step": "fin",
+            "value": {
+              "k": "f",
+              "s": "f"
+            },
+            "valueText": "{\"k\":\"f\",\"s\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "k": {
+              "after": {
+                "1000": {
+                  "actions": "mine"
+                }
+              },
+              "id": "a*b"
+            },
+            "s": {
+              "after": {
+                "1000": {
+                  "actions": "sib"
+                }
+              },
+              "id": "aXb"
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "mine",
+              "sib"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a*b",
+              "aXb",
+              "m"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "k": {},
+              "s": {}
+            },
+            "valueText": "{\"k\":{},\"s\":{}}"
+          },
+          {
+            "actions": [
+              "mine",
+              "sib"
+            ],
+            "guards": [],
+            "nodes": [
+              "a*b",
+              "aXb",
+              "m"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "k": {},
+              "s": {}
+            },
+            "valueText": "{\"k\":{},\"s\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "s": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "fin2": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              },
+              "id": "aXb"
+            },
+            "k": {
+              "initial": "a",
+              "onDone": {
+                "actions": "qdone"
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "fin": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              },
+              "id": "a*b"
+            }
+          }
+        },
+        "events": [
+          "fin2",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": []
+          },
+          "2": {
+            "status": "done"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a*b",
+              "aXb",
+              "m",
+              "m.k.a",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "k": "a",
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\",\"k\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a*b",
+              "aXb",
+              "m",
+              "m.k.a",
+              "m.s.f"
+            ],
+            "status": "active",
+            "step": "fin2",
+            "value": {
+              "k": "a",
+              "s": "f"
+            },
+            "valueText": "{\"s\":\"f\",\"k\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a*b",
+              "aXb",
+              "m",
+              "m.k.f",
+              "m.s.f"
+            ],
+            "status": "done",
+            "step": "fin",
+            "value": {
+              "k": "f",
+              "s": "f"
+            },
+            "valueText": "{\"k\":\"f\",\"s\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "k": {
+              "after": {
+                "1000": {
+                  "actions": "mine"
+                }
+              },
+              "id": "*.a"
+            },
+            "s": {
+              "after": {
+                "1000": {
+                  "actions": "sib"
+                }
+              },
+              "id": "x.a"
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "mine",
+              "sib"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "*.a",
+              "m",
+              "x.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "k": {},
+              "s": {}
+            },
+            "valueText": "{\"k\":{},\"s\":{}}"
+          },
+          {
+            "actions": [
+              "mine",
+              "sib"
+            ],
+            "guards": [],
+            "nodes": [
+              "*.a",
+              "m",
+              "x.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "k": {},
+              "s": {}
+            },
+            "valueText": "{\"k\":{},\"s\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "s": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "fin2": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              },
+              "id": "x.a"
+            },
+            "k": {
+              "initial": "a",
+              "onDone": {
+                "actions": "qdone"
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "fin": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              },
+              "id": "*.a"
+            }
+          }
+        },
+        "events": [
+          "fin2",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": []
+          },
+          "2": {
+            "status": "done"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "*.a",
+              "m",
+              "m.k.a",
+              "m.s.a",
+              "x.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "k": "a",
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\",\"k\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "*.a",
+              "m",
+              "m.k.a",
+              "m.s.f",
+              "x.a"
+            ],
+            "status": "active",
+            "step": "fin2",
+            "value": {
+              "k": "a",
+              "s": "f"
+            },
+            "valueText": "{\"s\":\"f\",\"k\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "*.a",
+              "m",
+              "m.k.f",
+              "m.s.f",
+              "x.a"
+            ],
+            "status": "done",
+            "step": "fin",
+            "value": {
+              "k": "f",
+              "s": "f"
+            },
+            "valueText": "{\"k\":\"f\",\"s\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "k": {
+              "after": {
+                "1000": {
+                  "actions": "mine"
+                }
+              },
+              "id": "x.**"
+            },
+            "s": {
+              "after": {
+                "1000": {
+                  "actions": "sib"
+                }
+              },
+              "id": "x.q"
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "mine",
+              "sib"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x.**",
+              "x.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "k": {},
+              "s": {}
+            },
+            "valueText": "{\"k\":{},\"s\":{}}"
+          },
+          {
+            "actions": [
+              "mine",
+              "sib"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "x.**",
+              "x.q"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "k": {},
+              "s": {}
+            },
+            "valueText": "{\"k\":{},\"s\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "s": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "fin2": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              },
+              "id": "x.q"
+            },
+            "k": {
+              "initial": "a",
+              "onDone": {
+                "actions": "qdone"
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "fin": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              },
+              "id": "x.**"
+            }
+          }
+        },
+        "events": [
+          "fin2",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": []
+          },
+          "2": {
+            "status": "done"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.k.a",
+              "m.s.a",
+              "x.**",
+              "x.q"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "k": "a",
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\",\"k\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.k.a",
+              "m.s.f",
+              "x.**",
+              "x.q"
+            ],
+            "status": "active",
+            "step": "fin2",
+            "value": {
+              "k": "a",
+              "s": "f"
+            },
+            "valueText": "{\"s\":\"f\",\"k\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.k.f",
+              "m.s.f",
+              "x.**",
+              "x.q"
+            ],
+            "status": "done",
+            "step": "fin",
+            "value": {
+              "k": "f",
+              "s": "f"
+            },
+            "valueText": "{\"k\":\"f\",\"s\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "k": {
+              "after": {
+                "1000": {
+                  "actions": "mine"
+                }
+              },
+              "id": "a*"
+            },
+            "s": {
+              "after": {
+                "1000": {
+                  "actions": "sib"
+                }
+              },
+              "id": "ab"
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "mine",
+              "sib"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a*",
+              "ab",
+              "m"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "k": {},
+              "s": {}
+            },
+            "valueText": "{\"k\":{},\"s\":{}}"
+          },
+          {
+            "actions": [
+              "mine",
+              "sib"
+            ],
+            "guards": [],
+            "nodes": [
+              "a*",
+              "ab",
+              "m"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "k": {},
+              "s": {}
+            },
+            "valueText": "{\"k\":{},\"s\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "s": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "fin2": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              },
+              "id": "ab"
+            },
+            "k": {
+              "initial": "a",
+              "onDone": {
+                "actions": "qdone"
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "fin": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              },
+              "id": "a*"
+            }
+          }
+        },
+        "events": [
+          "fin2",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": []
+          },
+          "2": {
+            "status": "done"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a*",
+              "ab",
+              "m",
+              "m.k.a",
+              "m.s.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "k": "a",
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\",\"k\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a*",
+              "ab",
+              "m",
+              "m.k.a",
+              "m.s.f"
+            ],
+            "status": "active",
+            "step": "fin2",
+            "value": {
+              "k": "a",
+              "s": "f"
+            },
+            "valueText": "{\"s\":\"f\",\"k\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "a*",
+              "ab",
+              "m",
+              "m.k.f",
+              "m.s.f"
+            ],
+            "status": "done",
+            "step": "fin",
+            "value": {
+              "k": "f",
+              "s": "f"
+            },
+            "valueText": "{\"k\":\"f\",\"s\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "k": {
+              "after": {
+                "1000": {
+                  "actions": "mine"
+                }
+              },
+              "id": "*a"
+            },
+            "s": {
+              "after": {
+                "1000": {
+                  "actions": "sib"
+                }
+              },
+              "id": "xa"
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "mine",
+              "sib"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "*a",
+              "m",
+              "xa"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "k": {},
+              "s": {}
+            },
+            "valueText": "{\"k\":{},\"s\":{}}"
+          },
+          {
+            "actions": [
+              "mine",
+              "sib"
+            ],
+            "guards": [],
+            "nodes": [
+              "*a",
+              "m",
+              "xa"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "k": {},
+              "s": {}
+            },
+            "valueText": "{\"k\":{},\"s\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "s": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "fin2": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              },
+              "id": "xa"
+            },
+            "k": {
+              "initial": "a",
+              "onDone": {
+                "actions": "qdone"
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "fin": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              },
+              "id": "*a"
+            }
+          }
+        },
+        "events": [
+          "fin2",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": []
+          },
+          "2": {
+            "status": "done"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "*a",
+              "m",
+              "m.k.a",
+              "m.s.a",
+              "xa"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "k": "a",
+              "s": "a"
+            },
+            "valueText": "{\"s\":\"a\",\"k\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "*a",
+              "m",
+              "m.k.a",
+              "m.s.f",
+              "xa"
+            ],
+            "status": "active",
+            "step": "fin2",
+            "value": {
+              "k": "a",
+              "s": "f"
+            },
+            "valueText": "{\"s\":\"f\",\"k\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "*a",
+              "m",
+              "m.k.f",
+              "m.s.f",
+              "xa"
+            ],
+            "status": "done",
+            "step": "fin",
+            "value": {
+              "k": "f",
+              "s": "f"
+            },
+            "valueText": "{\"k\":\"f\",\"s\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "*.a": {
+              "after": {
+                "1000": {
+                  "actions": "mine"
+                }
+              }
+            },
+            "x.a": {
+              "after": {
+                "1000": {
+                  "actions": "sib"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "mine",
+              "sib"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.*.a",
+              "m.x.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "*.a": {},
+              "x.a": {}
+            },
+            "valueText": "{\"*.a\":{},\"x.a\":{}}"
+          },
+          {
+            "actions": [
+              "mine",
+              "sib"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.*.a",
+              "m.x.a"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "*.a": {},
+              "x.a": {}
+            },
+            "valueText": "{\"*.a\":{},\"x.a\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "x.a": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "fin2": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            },
+            "*.a": {
+              "initial": "a",
+              "onDone": {
+                "actions": "qdone"
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "fin": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "fin2",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": []
+          },
+          "2": {
+            "status": "done"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.*.a",
+              "m.*.a.a",
+              "m.x.a",
+              "m.x.a.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "*.a": "a",
+              "x.a": "a"
+            },
+            "valueText": "{\"x.a\":\"a\",\"*.a\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.*.a",
+              "m.*.a.a",
+              "m.x.a",
+              "m.x.a.f"
+            ],
+            "status": "active",
+            "step": "fin2",
+            "value": {
+              "*.a": "a",
+              "x.a": "f"
+            },
+            "valueText": "{\"x.a\":\"f\",\"*.a\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.*.a",
+              "m.*.a.f",
+              "m.x.a",
+              "m.x.a.f"
+            ],
+            "status": "done",
+            "step": "fin",
+            "value": {
+              "*.a": "f",
+              "x.a": "f"
+            },
+            "valueText": "{\"*.a\":\"f\",\"x.a\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "a*b": {
+              "after": {
+                "1000": {
+                  "actions": "mine"
+                }
+              }
+            },
+            "aXb": {
+              "after": {
+                "1000": {
+                  "actions": "sib"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "mine",
+              "sib"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a*b",
+              "m.aXb"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "a*b": {},
+              "aXb": {}
+            },
+            "valueText": "{\"a*b\":{},\"aXb\":{}}"
+          },
+          {
+            "actions": [
+              "mine",
+              "sib"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a*b",
+              "m.aXb"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "a*b": {},
+              "aXb": {}
+            },
+            "valueText": "{\"a*b\":{},\"aXb\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "aXb": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "fin2": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            },
+            "a*b": {
+              "initial": "a",
+              "onDone": {
+                "actions": "qdone"
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "fin": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "fin2",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": []
+          },
+          "2": {
+            "status": "done"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a*b",
+              "m.a*b.a",
+              "m.aXb",
+              "m.aXb.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "a*b": "a",
+              "aXb": "a"
+            },
+            "valueText": "{\"aXb\":\"a\",\"a*b\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a*b",
+              "m.a*b.a",
+              "m.aXb",
+              "m.aXb.f"
+            ],
+            "status": "active",
+            "step": "fin2",
+            "value": {
+              "a*b": "a",
+              "aXb": "f"
+            },
+            "valueText": "{\"aXb\":\"f\",\"a*b\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a*b",
+              "m.a*b.f",
+              "m.aXb",
+              "m.aXb.f"
+            ],
+            "status": "done",
+            "step": "fin",
+            "value": {
+              "a*b": "f",
+              "aXb": "f"
+            },
+            "valueText": "{\"a*b\":\"f\",\"aXb\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "a.*.b": {
+              "after": {
+                "1000": {
+                  "actions": "mine"
+                }
+              }
+            },
+            "a.c.b": {
+              "after": {
+                "1000": {
+                  "actions": "sib"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          {
+            "advance": 1000
+          }
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": [
+              "mine",
+              "sib"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a.*.b",
+              "m.a.c.b"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "a.*.b": {},
+              "a.c.b": {}
+            },
+            "valueText": "{\"a.*.b\":{},\"a.c.b\":{}}"
+          },
+          {
+            "actions": [
+              "mine",
+              "sib"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a.*.b",
+              "m.a.c.b"
+            ],
+            "status": "active",
+            "step": {
+              "advance": 1000
+            },
+            "value": {
+              "a.*.b": {},
+              "a.c.b": {}
+            },
+            "valueText": "{\"a.*.b\":{},\"a.c.b\":{}}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "type": "parallel",
+          "states": {
+            "a.c.b": {
+              "initial": "a",
+              "states": {
+                "a": {
+                  "on": {
+                    "fin2": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            },
+            "a.*.b": {
+              "initial": "a",
+              "onDone": {
+                "actions": "qdone"
+              },
+              "states": {
+                "a": {
+                  "on": {
+                    "fin": "f"
+                  }
+                },
+                "f": {
+                  "type": "final"
+                }
+              }
+            }
+          }
+        },
+        "events": [
+          "fin2",
+          "fin"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "actions": []
+          },
+          "2": {
+            "status": "done"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a.*.b",
+              "m.a.*.b.a",
+              "m.a.c.b",
+              "m.a.c.b.a"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": {
+              "a.*.b": "a",
+              "a.c.b": "a"
+            },
+            "valueText": "{\"a.c.b\":\"a\",\"a.*.b\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a.*.b",
+              "m.a.*.b.a",
+              "m.a.c.b",
+              "m.a.c.b.f"
+            ],
+            "status": "active",
+            "step": "fin2",
+            "value": {
+              "a.*.b": "a",
+              "a.c.b": "f"
+            },
+            "valueText": "{\"a.c.b\":\"f\",\"a.*.b\":\"a\"}"
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a.*.b",
+              "m.a.*.b.f",
+              "m.a.c.b",
+              "m.a.c.b.f"
+            ],
+            "status": "done",
+            "step": "fin",
+            "value": {
+              "a.*.b": "f",
+              "a.c.b": "f"
+            },
+            "valueText": "{\"a.*.b\":\"f\",\"a.c.b\":\"f\"}"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "s",
+          "states": {
+            "s": {
+              "on": {
+                "go": "#a*b",
+                "go2": "a*b"
+              }
+            },
+            "a*b": {
+              "id": "a*b",
+              "entry": "en",
+              "on": {
+                "back": "s"
+              }
+            }
+          }
+        },
+        "events": [
+          "go",
+          "back",
+          "go2"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "value": "a*b",
+            "actions": [
+              "en"
+            ]
+          },
+          "3": {
+            "value": "a*b",
+            "actions": [
+              "en"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "en"
+            ],
+            "guards": [],
+            "nodes": [
+              "a*b",
+              "m"
+            ],
+            "status": "active",
+            "step": "go",
+            "value": "a*b",
+            "valueText": "\"a*b\""
+          },
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.s"
+            ],
+            "status": "active",
+            "step": "back",
+            "value": "s",
+            "valueText": "\"s\""
+          },
+          {
+            "actions": [
+              "en"
+            ],
+            "guards": [],
+            "nodes": [
+              "a*b",
+              "m"
+            ],
+            "status": "active",
+            "step": "go2",
+            "value": "a*b",
+            "valueText": "\"a*b\""
+          }
+        ]
+      }
+    }
+  ]
+}

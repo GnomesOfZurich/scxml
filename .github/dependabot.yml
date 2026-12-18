@@ -1,6 +1,44 @@
+# Updates arrive as pull requests into release/next, the branch every change
+# lands on. Cargo updates move the lockfile only: a version requirement in
+# Cargo.toml changes by a reviewed commit. A version younger than seven days
+# is not offered (cooldown), the same age .cargo/config.toml keeps the
+# resolver to and scripts/ci/check-cooldown.sh enforces on the lockfile.
 version: 2
 updates:
+  # The workspace's one lockfile covers the bindings in wasm/ too; wasm/ needs no entry.
   - package-ecosystem: cargo
     directory: "/"
+    target-branch: release/next
+    versioning-strategy: lockfile-only
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: cargo
+    directory: "/fuzz"
+    target-branch: release/next
+    versioning-strategy: lockfile-only
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    target-branch: release/next
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  # The XState the oracle under tools/ runs, pinned exactly in package.json
+  # and bun.lock. It is a tool of the repository's own checks, not a
+  # dependency of the crate or the npm package.
+  - package-ecosystem: bun
+    directory: "/tools/xstate-oracle"
+    target-branch: release/next
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

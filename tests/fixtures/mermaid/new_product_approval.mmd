@@ -1,0 +1,21 @@
+stateDiagram-v2
+  draft
+  initial_review
+  legal_review
+  risk_review
+  committee_review
+  approved
+  released
+  [*] --> draft
+  draft --> initial_review : submit #91;has_required_documents#93;
+  initial_review --> legal_review : approve #91;approval#46;product#93;
+  initial_review --> draft : reject
+  initial_review --> draft : timeout ⏱P7D
+  legal_review --> risk_review : approve #91;approval#46;legal#93;
+  legal_review --> draft : reject
+  risk_review --> committee_review : approve #91;approval#46;risk#93;
+  risk_review --> draft : reject
+  committee_review --> approved : approve #91;approval#46;committee#93;
+  committee_review --> draft : reject
+  approved --> released : release
+  released --> [*]

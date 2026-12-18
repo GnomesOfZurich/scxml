@@ -1,0 +1,203 @@
+{
+  "id": "atomic-node-with-states",
+  "claim": "A node declared atomic that has states builds and registers its children (a target naming a child resolves at createMachine) but never default-enters them and needs no initial; what targeting such a child directly does was not stated.",
+  "verdict": "CONFIRMED",
+  "observed": "Entering a by default enters only a. A transition to #m.a.x is accepted and enters a and a.x, both active (enA, enX). Event E is then taken by a's own transition (fromA), not x's. Leaving a exits x then a.",
+  "runs": [
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "z",
+          "states": {
+            "a": {
+              "type": "atomic",
+              "entry": "enA",
+              "exit": "exA",
+              "states": {
+                "x": {
+                  "entry": "enX",
+                  "exit": "exX",
+                  "on": {
+                    "E": {
+                      "actions": "fromX"
+                    }
+                  }
+                },
+                "y": {}
+              },
+              "on": {
+                "E": {
+                  "actions": "fromA"
+                },
+                "OUT": "z"
+              }
+            },
+            "z": {
+              "on": {
+                "GO": "#m.a.x",
+                "GOA": "a"
+              }
+            }
+          }
+        },
+        "events": [
+          "GOA"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "1": {
+            "nodes": [
+              "m",
+              "m.a"
+            ]
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.z"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "z",
+            "valueText": "\"z\""
+          },
+          {
+            "actions": [
+              "enA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a"
+            ],
+            "status": "active",
+            "step": "GOA",
+            "value": "a",
+            "valueText": "\"a\""
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "machine": {
+          "id": "m",
+          "initial": "z",
+          "states": {
+            "a": {
+              "type": "atomic",
+              "entry": "enA",
+              "exit": "exA",
+              "states": {
+                "x": {
+                  "entry": "enX",
+                  "exit": "exX",
+                  "on": {
+                    "E": {
+                      "actions": "fromX"
+                    }
+                  }
+                },
+                "y": {}
+              },
+              "on": {
+                "E": {
+                  "actions": "fromA"
+                },
+                "OUT": "z"
+              }
+            },
+            "z": {
+              "on": {
+                "GO": "#m.a.x",
+                "GOA": "a"
+              }
+            }
+          }
+        },
+        "events": [
+          "GO",
+          "E",
+          "OUT"
+        ]
+      },
+      "expect": {
+        "steps": {
+          "0": {
+            "status": "active"
+          }
+        }
+      },
+      "recorded": {
+        "steps": [
+          {
+            "actions": [],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.z"
+            ],
+            "status": "active",
+            "step": "start",
+            "value": "z",
+            "valueText": "\"z\""
+          },
+          {
+            "actions": [
+              "enA",
+              "enX"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a",
+              "m.a.x"
+            ],
+            "status": "active",
+            "step": "GO",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "fromA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.a",
+              "m.a.x"
+            ],
+            "status": "active",
+            "step": "E",
+            "value": "a",
+            "valueText": "\"a\""
+          },
+          {
+            "actions": [
+              "exX",
+              "exA"
+            ],
+            "guards": [],
+            "nodes": [
+              "m",
+              "m.z"
+            ],
+            "status": "active",
+            "step": "OUT",
+            "value": "z",
+            "valueText": "\"z\""
+          }
+        ]
+      }
+    }
+  ]
+}

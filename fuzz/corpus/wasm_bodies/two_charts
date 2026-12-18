@@ -1,0 +1,15 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="a">
+  <state id="a">
+    <transition event="go" cond="ready" target="b"/>
+  </state>
+  <final id="b"/>
+</scxml>
+{"maxDepth":8}<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="a">
+  <state id="a">
+    <transition event="go" target="c"/>
+    <transition event="stop" target="b"/>
+  </state>
+  <state id="c"/>
+  <final id="b"/>
+</scxml>
+{"ready":true}

@@ -1,0 +1,18 @@
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s0">
+  <state id="s0"><transition event="go" target="a1"/></state>
+  <state id="P">
+    <transition event="quit" target="end"/>
+    <history id="h" type="deep"><transition target="b1"/></history>
+    <parallel id="Q">
+      <state id="R1" initial="a2">
+        <state id="a1"/>
+        <state id="a2"/>
+      </state>
+      <state id="R2">
+        <state id="b1"><transition event="again" target="h"/><transition event="next" target="b2"/></state>
+        <state id="b2"/>
+      </state>
+    </parallel>
+  </state>
+  <final id="end"/>
+</scxml>
