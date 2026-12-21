@@ -23,7 +23,9 @@ use super::types::*;
 /// The output is the value [`to_xstate_value`] builds, and both refuse the
 /// same charts with the same error (see its rustdoc for what is written and
 /// how). A chart is refused when it holds anything XState JSON cannot
-/// carry, or that XState would run otherwise than SCXML:
+/// carry, or that XState would run otherwise than SCXML. The one exception
+/// is a transition's place among its state's children, which is left out
+/// (see the round trip below):
 /// - a state nested deeper than [`crate::DEFAULT_MAX_DEPTH`], which
 ///   [`crate::xstate::parse_xstate`] does not read (deeper than the
 ///   `max_depth` of [`to_xstate_with`]), and an action nested
@@ -133,7 +135,14 @@ use super::types::*;
 /// the chart holds the SCXML descriptor `a`, which also matches `a.b`; every
 /// target comes back as `#id`, a compound state gets its `initial`, and an
 /// empty initial list of the chart is written as its default entry, so the
-/// round trip fills the chart's initial in.
+/// round trip fills the chart's initial in. A transition's place among its
+/// state's children ([`Transition::children_before`]) is not written. An
+/// XState state node holds its transitions apart from its `states`, so the
+/// importers place every transition before the children. A transition
+/// written after a child therefore reads back before the children. When it
+/// is taken in one microstep with one of a state below it, the chart read
+/// back runs their content in another order, and it resolves to another
+/// fingerprint.
 ///
 /// What still recurses: serde_json's serialisation of the built machine,
 /// once per level of JSON, bounded by the refusals of depth and of action
@@ -1000,6 +1009,7 @@ fn is_plain_default(t: &Transition) -> bool {
         delay,
         quorum,
         extensions: _,
+        children_before: _,
     } = t;
     event.is_none()
         && guard.is_none()

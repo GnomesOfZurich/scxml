@@ -280,6 +280,31 @@ fn a_compound_whose_only_child_is_a_history_state_is_refused() {
     );
 }
 
+/// A stored chart whose state id holds XML white space is refused on read,
+/// as `resolve` refuses the chart it would come from: no target and no
+/// initial list can name such a state, since every reader splits both at
+/// white space.
+#[test]
+fn a_stored_state_id_that_holds_white_space_is_refused_on_read() {
+    let mut a = State::atomic("a");
+    a.transitions.push(Transition::new("go", "b"));
+    let ir = resolve(&Statechart::new("a", vec![a, State::final_state("b")])).expect("resolves");
+    for id in ["b c", "b\tc", " b", "b\n", "\r"] {
+        let mut stored = ir.clone();
+        stored.states[1].id = id.into();
+        let refusal = scxml::IrError::WhiteSpaceInId {
+            state: scxml::StateId::new(1),
+        };
+        assert_eq!(stored.check(), Err(refusal.clone()), "{id:?}: check");
+        let text = stored.to_json_string().expect("exports");
+        assert_eq!(
+            ResolvedChart::from_json(&text),
+            Err(scxml::ScxmlError::Ir(refusal)),
+            "{id:?}: from_json"
+        );
+    }
+}
+
 #[test]
 fn a_chart_built_in_code_with_an_empty_id_is_refused_before_any_ir() {
     // Previously: resolve built an IR of it, whose envelope the reader
@@ -491,9 +516,15 @@ fn every_leaf_of_the_ir_json_is_covered() {
         refused(&|d| d["layout"] = Value::from(2)),
         IrError::UnknownLayout { found: 2 }
     ));
+    // Version 1, which ordered the transitions by source state, is refused
+    // by name.
     assert!(matches!(
-        refused(&|d| d["fingerprint_version"] = Value::from(2)),
-        IrError::UnknownFingerprintVersion { found: 2 }
+        refused(&|d| d["fingerprint_version"] = Value::from(1)),
+        IrError::UnknownFingerprintVersion { found: 1 }
+    ));
+    assert!(matches!(
+        refused(&|d| d["fingerprint_version"] = Value::from(3)),
+        IrError::UnknownFingerprintVersion { found: 3 }
     ));
     let flipped = {
         let hex = original.to_hex();

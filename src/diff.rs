@@ -286,11 +286,18 @@ impl<'a> Found<'a> {
 /// Compare two statecharts and return all structural differences.
 ///
 /// Every field of the model is compared: the chart's initial, name,
-/// binding, version, namespace and data items; per
-/// state its kind, initial, entry and exit actions (by position) and
-/// transitions; per transition its event, guard, targets, type, actions,
-/// delay and quorum; and the extension attributes of the chart, of each
-/// state and of each transition, by position at `extensions[i]`. States are matched by ID (semantic diff), not by array
+/// binding, version, namespace and data items; per state its kind,
+/// initial, entry and exit actions (by position) and transitions; per
+/// transition its event, guard, targets, type, actions, delay, quorum and
+/// place among the children; and the extension attributes of the chart, of
+/// each state and of each transition, by position at `extensions[i]`.
+///
+/// `children_before` is compared by the place it gives, so two counts that
+/// place a transition alike are equal: a count above the number of children
+/// counts as that number, and a transition stands no earlier than the one
+/// written before it.
+///
+/// States are matched by ID (semantic diff), not by array
 /// position; sibling states with one id, which only a chart that skips
 /// validation holds, are matched in turn, the k-th with the k-th. The order
 /// of the children that are not history states is reported where the
@@ -616,7 +623,12 @@ fn diff_state<'a>(a: &'a State, b: &'a State, node: usize, found: &mut Found<'a>
     compare(Step::Invokes(invokes, &b.invokes, list), found);
     let data = found.paths.at(node, Seg::Field("datamodel"));
     diff_data(data, &datamodel.items, &b.datamodel.items, found);
-    diff_transitions(transitions, &b.transitions, node, found);
+    diff_transitions(
+        (transitions, &places(a)),
+        (&b.transitions, &places(b)),
+        node,
+        found,
+    );
 
     // Children are matched by id, so their order is not compared, except
     // where the standard gives it a meaning: a compound state without an
@@ -1115,22 +1127,35 @@ fn describe_invoke(invoke: &Invoke) -> String {
 /// bucket, so no entry is visited twice and no transition is compared with
 /// more than one other. Neither the description nor the comparison takes
 /// call stack in proportion to the nesting of the actions.
+///
+/// Each list comes with the places of its transitions ([`places`]), which
+/// the comparison and the descriptions use for `children_before`.
 fn diff_transitions<'a>(
-    a: &'a [Transition],
-    b: &'a [Transition],
+    (a, places_a): (&'a [Transition], &[u32]),
+    (b, places_b): (&'a [Transition], &[u32]),
     node: usize,
     found: &mut Found<'a>,
 ) {
     let list = found.paths.at(node, Seg::Field("transitions"));
+    let place = |places: &[u32], j: usize| places.get(j).copied().unwrap_or(0);
     if a.len() == b.len() {
         for (j, (ta, tb)) in a.iter().zip(b).enumerate() {
             note_comparison();
             let at = found.paths.at(list, Seg::Index(j));
-            diff_transition(ta, tb, at, found);
+            diff_transition(
+                (ta, place(places_a, j)),
+                (tb, place(places_b, j)),
+                at,
+                found,
+            );
         }
         return;
     }
-    let mut by_content = buckets::Buckets::new(b.iter().map(describe_transition));
+    let mut by_content = buckets::Buckets::new(
+        b.iter()
+            .enumerate()
+            .map(|(k, t)| describe_transition(t, place(places_b, k))),
+    );
     let mut matched = vec![false; b.len()];
     // (position in a, position in b) of each pair, in the order of a.
     let mut pairs: Vec<(usize, usize)> = Vec::new();
@@ -1138,10 +1163,10 @@ fn diff_transitions<'a>(
         // Equal transitions have equal descriptions, so an equal partner is
         // under this key if there is one. The comparison keeps two unequal
         // transitions with the same description, if there were such, apart.
-        let description = describe_transition(ta);
+        let description = describe_transition(ta, place(places_a, j));
         let partner = by_content.take(&description).filter(|&k| {
             note_comparison();
-            same_transition(ta, &b[k])
+            same_transition((ta, place(places_a, j)), (&b[k], place(places_b, k)))
         });
         match partner {
             Some(k) => {
@@ -1161,7 +1186,7 @@ fn diff_transitions<'a>(
                 list,
                 &[Seg::New(k)],
                 DiffKind::Added {
-                    value: describe_transition(tb),
+                    value: describe_transition(tb, place(places_b, k)),
                 },
             );
         }
@@ -1179,9 +1204,28 @@ fn diff_transitions<'a>(
     }
 }
 
-/// Whether two transitions are equal, field by field, their actions compared
-/// by [`same_actions`].
-fn same_transition(a: &Transition, b: &Transition) -> bool {
+/// Where each transition of `state` stands among its children, as `resolve`
+/// orders it and the XML writer writes it: after the largest
+/// `children_before` of it and the transitions written before it, and no
+/// later than after the last child. Two counts that place a transition
+/// alike compare equal.
+fn places(state: &State) -> Vec<u32> {
+    let children = u32::try_from(state.children.len()).unwrap_or(u32::MAX);
+    let mut reach = 0;
+    state
+        .transitions
+        .iter()
+        .map(|t| {
+            reach = reach.max(t.children_before).min(children);
+            reach
+        })
+        .collect()
+}
+
+/// Whether two transitions are equal, field by field. Their actions are
+/// compared by [`same_actions`], and their places ([`places`]) come beside
+/// them.
+fn same_transition((a, place_a): (&Transition, u32), (b, place_b): (&Transition, u32)) -> bool {
     let Transition {
         event,
         guard,
@@ -1191,6 +1235,7 @@ fn same_transition(a: &Transition, b: &Transition) -> bool {
         delay,
         quorum,
         extensions,
+        children_before: _,
     } = a;
     *event == b.event
         && *guard == b.guard
@@ -1199,6 +1244,7 @@ fn same_transition(a: &Transition, b: &Transition) -> bool {
         && *delay == b.delay
         && *quorum == b.quorum
         && *extensions == b.extensions
+        && place_a == place_b
         && same_actions(actions, &b.actions)
 }
 
@@ -1331,7 +1377,14 @@ fn note_path_segments(segments: usize) {
     PATH_SEGMENTS.with(|v| v.set(v.get() + segments as u64));
 }
 
-fn diff_transition<'a>(a: &'a Transition, b: &'a Transition, node: usize, found: &mut Found<'a>) {
+/// Compare two transitions field by field, each with its place ([`places`])
+/// in place of its `children_before`.
+fn diff_transition<'a>(
+    (a, place_a): (&'a Transition, u32),
+    (b, place_b): (&'a Transition, u32),
+    node: usize,
+    found: &mut Found<'a>,
+) {
     let Transition {
         event,
         guard,
@@ -1341,6 +1394,7 @@ fn diff_transition<'a>(a: &'a Transition, b: &'a Transition, node: usize, found:
         delay,
         quorum,
         extensions,
+        children_before: _,
     } = a;
     found.changed_debug(node, &[Seg::Field("event")], event, &b.event);
     found.changed_debug(node, &[Seg::Field("guard")], guard, &b.guard);
@@ -1356,6 +1410,7 @@ fn diff_transition<'a>(a: &'a Transition, b: &'a Transition, node: usize, found:
     found.changed_debug(node, &[Seg::Field("delay")], delay, &b.delay);
     found.changed_debug(node, &[Seg::Field("quorum")], quorum, &b.quorum);
     diff_extensions(node, extensions, &b.extensions, found);
+    found.changed_debug(node, &[Seg::Field("children_before")], &place_a, &place_b);
 }
 
 /// The extension attributes of one element compared by position at
@@ -1382,7 +1437,7 @@ fn diff_extensions<'a>(node: usize, a: &'a [Extension], b: &'a [Extension], foun
     }
 }
 
-fn describe_transition(t: &Transition) -> String {
+fn describe_transition(t: &Transition, place: u32) -> String {
     let Transition {
         event,
         guard,
@@ -1392,12 +1447,17 @@ fn describe_transition(t: &Transition) -> String {
         delay,
         quorum,
         extensions,
+        children_before: _,
     } = t;
     let mut text = format!(
         "event={event:?} guard={guard:?} targets={targets:?} type={transition_type:?} \
          actions=[{}] delay={delay:?} quorum={quorum:?}",
         describe_actions(actions)
     );
+    // Only a transition placed after a child describes its place.
+    if place > 0 {
+        text.push_str(&format!(" children_before={place}"));
+    }
     // Only a transition that has extension attributes describes them.
     for (i, e) in extensions.iter().enumerate() {
         text.push_str(if i == 0 { " extensions=[" } else { ", " });
@@ -1717,7 +1777,7 @@ mod tests {
         one.extensions = vec![extension("x", "1"), extension("y", "2")];
         let mut other = Transition::new("go", "b");
         other.extensions = vec![extension("x=\"1\", gnomes:y", "2")];
-        assert_eq!(describe_transition(&one), describe_transition(&other));
+        assert_eq!(describe_transition(&one, 0), describe_transition(&other, 0));
         assert_ne!(one, other);
         let chart = |transitions: Vec<Transition>| {
             let mut s = State::atomic("s");

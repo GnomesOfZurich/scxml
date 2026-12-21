@@ -2,7 +2,7 @@
 
 The model follows the algorithm of Appendix D of the W3C Recommendation *State Chart XML (SCXML): State Machine Notation for Control Abstraction* (1 September 2015). Appendix D is informative; where it and the normative text disagree, or where neither says what happens, the model decides a reading. Each reading below gives the text, the reading the model takes, where the model takes it, and where the crate takes the same reading. Paths are relative to the repository root; line numbers are those of the tree at the last commit that changed this file.
 
-The first five are the crate's own departures from the pseudocode, in the order and under the names `docs/appendix-d.md` gives them, which explains each at length; the README lists the same five under "Where the crate differs from Appendix D's pseudocode". Two others read departures from the Recommendation itself that the README lists under "Departures from the Recommendation": "A history state without a default transition" reads its fifth, "A history state may write no transition", and "The bound on microsteps" its first, "A step is bounded". The rest read text that leaves a case open.
+The first five are the crate's own departures from the pseudocode, in the order and under the names `docs/appendix-d.md` gives them, which explains each at length. "Document order" reads the sixth, "The content of a microstep's transitions runs in document order". The README lists all six under "Where the crate differs from Appendix D's pseudocode". Two others read departures from the Recommendation itself that the README lists under "Departures from the Recommendation": "A history state without a default transition" reads its fifth, "A history state may write no transition", and "The bound on microsteps" its first, "A step is bounded". The rest read text that leaves a case open.
 
 ## History entry stays below the domain
 
@@ -14,7 +14,7 @@ Once the history states of a list are replaced before the entry set is built (th
 
 **The model.** `Chart.ancestorsWithin` (lean/ScxmlCore/Algorithm.lean), used by `Chart.addAnc`.
 
-**The crate.** docs/appendix-d.md:68; src/interpret/machine.rs:2868 (`walk`, which ends at the domain); tests/common/oracle.rs:766 (`compute_entry_set`).
+**The crate.** docs/appendix-d.md:69; src/interpret/machine.rs:2961 (`walk`, which ends at the domain); tests/common/oracle.rs:802 (`compute_entry_set`).
 
 ## Each history state's default content runs
 
@@ -24,7 +24,7 @@ Once the history states of a list are replaced before the entry set is built (th
 
 **The model.** `Chart.effDefaults` (lean/ScxmlCore/Algorithm.lean), which gives the history states whose default the entry takes, `Entering.historyContent` and `Chart.enterStates` (lean/ScxmlCore/Run.lean).
 
-**The crate.** docs/appendix-d.md:115; src/interpret/machine.rs:2413.
+**The crate.** docs/appendix-d.md:118; src/interpret/machine.rs:2506.
 
 ## Completion walks up through parallel states
 
@@ -34,7 +34,7 @@ Once the history states of a list are replaced before the entry set is built (th
 
 **The model.** `Chart.doneWalk` (lean/ScxmlCore/Algorithm.lean), called by `Chart.enterStates`.
 
-**The crate.** docs/appendix-d.md:148; src/interpret/machine.rs:2425.
+**The crate.** docs/appendix-d.md:151; src/interpret/machine.rs:2518.
 
 ## The domain is taken before the exits
 
@@ -46,7 +46,7 @@ Take a parallel state `P` of one region `R`, with a deep history state `H` of `P
 
 **The model.** `Chart.microstepCore` (lean/ScxmlCore/Run.lean); the chart above is `oneRegion` in lean/ScxmlCore/Examples.lean, which checks both domains and the configuration.
 
-**The crate.** docs/appendix-d.md:196; src/interpret/machine.rs:1972 (the domain kept at selection) and :2345; src/interpret/domain.rs:113.
+**The crate.** docs/appendix-d.md:199; src/interpret/machine.rs:1973 (the domain kept at selection) and :2357; src/interpret/domain.rs:113.
 
 ## History states are replaced before the entry set is built
 
@@ -66,7 +66,7 @@ Take a parallel state `P` of one region `R`, with a deep history state `H` of `P
 
 **The model.** `Chart.parentsDefault` and `Chart.historyDefault` (lean/ScxmlCore/Algorithm.lean); `Chart.kindOk`, the case of a history state (lean/ScxmlCore/WellFormed.lean).
 
-**The crate.** The README, "Departures from the Recommendation", item 5; src/resolve/entry_exit.rs:524 and :535 (`parents_default`, `default_of_parent`); src/resolve/mod.rs:348 (the doc of `ResolvedState::history_default`); src/resolve/structure.rs:2021 (`HistoryTransitionWithoutTarget`).
+**The crate.** The README, "Departures from the Recommendation", item 5; src/resolve/entry_exit.rs:524 and :535 (`parents_default`, `default_of_parent`); src/resolve/mod.rs:365 (the doc of `ResolvedState::history_default`); src/resolve/structure.rs:2032 (`HistoryTransitionWithoutTarget`).
 
 ## An empty initial list
 
@@ -76,17 +76,17 @@ Take a parallel state `P` of one region `R`, with a deep history state `H` of `P
 
 **The model.** `State.initial` (lean/ScxmlCore/Chart.lean); `build` (lean/ScxmlCore/Build.lean) lowers a chart so.
 
-**The crate.** src/resolve/mod.rs:781 and :796 (`default_entry`, `chart_default_entry`).
+**The crate.** src/resolve/mod.rs:802 and :817 (`default_entry`, `chart_default_entry`).
 
 ## Document order
 
-**The text.** Appendix D sorts each set it walks: `atomicStates = configuration.toList().filter(isAtomicState).sort(documentOrder)`, each state's transitions `s.transition.sort(documentOrder)`, `statesToExit.toList().sort(exitOrder)` and `statesToEnter.toList().sort(entryOrder)`. Ties are not possible within one list, but the text leaves open the order of several transitions in one microstep and of the content they run.
+**The text.** Appendix D sorts each set it walks: `atomicStates = configuration.toList().filter(isAtomicState).sort(documentOrder)`, each state's transitions `s.transition.sort(documentOrder)`, `statesToExit.toList().sort(exitOrder)` and `statesToEnter.toList().sort(entryOrder)`. Ties are not possible within one list. Section 3.13, which is normative, fixes the order of the content of several transitions in one microstep: "It MUST then execute the executable content contained in the transitions in document order." Appendix D, which is informative, runs it in the order the transitions were selected: `executeTransitionContent` walks `enabledTransitions`, which `selectTransitions` fills in the document order of the atomic states that selected them.
 
-**The reading.** Positions are document order (a depth-first pre-order walk). Selection visits the active atomic states in document order and each tries its own transitions, then each ancestor's, in the order written; a transition several atomic states select is taken once, at its first place. The transitions of a microstep keep that order: their content runs in it, and so do the conflict test and the entry. Exits run in reverse document order, entries in document order. Targets and initial lists are sets in document order.
+**The reading.** Positions are document order (a depth-first pre-order walk), for the states and for the transition table alike: a state's transitions stand in the table in the order written, each at its place among the state's children. Selection visits the active atomic states in document order and each tries its own transitions, then each ancestor's, in the order written; a transition several atomic states select is taken once, at its first place. The transitions of a microstep keep that order for the conflict test and the entry. Their content runs in document order, the order of their positions, as section 3.13 says. The two orders can differ only when a state's transition is taken with a transition of a state below it, in another region of a parallel state. The outer one comes first in document order when it is written before the child that holds the inner one, and first in selection order when the first atomic state to select it comes before the atomic state that selects the inner one. The orders differ when these two disagree. Section 3.13 then runs first the content of the transition written first, and Appendix D that of the transition selected first. Exits run in reverse document order, entries in document order. Targets and initial lists are sets in document order.
 
-**The model.** `Chart.enabled` and `Chart.firstEnabled` (lean/ScxmlCore/Algorithm.lean); `Chart.exitStates`, `Chart.enterStates` and `Chart.microstepCore` (lean/ScxmlCore/Run.lean).
+**The model.** `Chart.enabled` and `Chart.firstEnabled` (lean/ScxmlCore/Algorithm.lean); `Chart.exitStates`, `Chart.documentOrder`, `Chart.executeTransitionContent`, `Chart.enterStates` and `Chart.microstepCore` (lean/ScxmlCore/Run.lean); the examples `contentOrder` and `contentOrderMirror` (lean/ScxmlCore/Examples.lean).
 
-**The crate.** src/interpret/mod.rs:44 (Semantics, step 1); src/resolve/mod.rs:26 (Canonical ordering); src/interpret/machine.rs:2312 (exit order).
+**The crate.** src/interpret/mod.rs:44 (Semantics, steps 1 and 3); src/resolve/mod.rs:26 (Canonical ordering); src/interpret/machine.rs:2329 (the content in document order); src/codegen/engine.rs:2977 (the same in the generated engine).
 
 ## Conflict removal order
 
@@ -96,7 +96,7 @@ Take a parallel state `P` of one region `R`, with a deep history state `H` of `P
 
 **The model.** `Chart.preempts` and `Chart.removeConflicting` (lean/ScxmlCore/Algorithm.lean).
 
-**The crate.** src/interpret/machine.rs:2128 (`remove_conflicting`) and :1011 (the rule stated on `Machine::step`).
+**The crate.** src/interpret/machine.rs:2129 (`remove_conflicting`) and :1012 (the rule stated on `Machine::step`).
 
 ## Final states in parallel states
 
@@ -106,7 +106,7 @@ Take a parallel state `P` of one region `R`, with a deep history state `H` of `P
 
 **The model.** `Chart.kindOk`, the case of a final state (lean/ScxmlCore/WellFormed.lean).
 
-**The crate.** src/resolve/structure.rs:1884 (`FinalInParallel`).
+**The crate.** src/resolve/structure.rs:1895 (`FinalInParallel`).
 
 ## Done events
 
@@ -116,7 +116,7 @@ Take a parallel state `P` of one region `R`, with a deep history state `H` of `P
 
 **The model.** `Chart.enterStates` (lean/ScxmlCore/Run.lean), `Chart.doneEvent`.
 
-**The crate.** src/interpret/machine.rs:2423; tests/common/oracle.rs, `enter_states`.
+**The crate.** src/interpret/machine.rs:2516; tests/common/oracle.rs, `enter_states`.
 
 ## A halted configuration and the empty configuration
 
@@ -126,7 +126,7 @@ Take a parallel state `P` of one region `R`, with a deep history state `H` of `P
 
 **The model.** `Chart.halted`, `Chart.step`, `Run.halted` (lean/ScxmlCore/Run.lean).
 
-**The crate.** src/interpret/mod.rs:111 (Halting); src/interpret/machine.rs:1766 (`exit_if_halted`); src/interpret/check.rs:78 (an empty configuration refused).
+**The crate.** src/interpret/mod.rs:120 (Halting); src/interpret/machine.rs:1767 (`exit_if_halted`); src/interpret/check.rs:78 (an empty configuration refused).
 
 ## An empty record
 
@@ -136,7 +136,7 @@ Take a parallel state `P` of one region `R`, with a deep history state `H` of `P
 
 **The model.** `Record.restores` (lean/ScxmlCore/Algorithm.lean).
 
-**The crate.** src/interpret/domain.rs:79 and src/codegen/engine.rs:1177 (`substitute` in each engine); tests/common/oracle.rs, `effective_target_states`.
+**The crate.** src/interpret/domain.rs:79 and src/codegen/engine.rs:1204 (`substitute` in each engine); tests/common/oracle.rs, `effective_target_states`.
 
 ## Each history state is substituted once
 
@@ -156,7 +156,7 @@ Take a parallel state `P` of one region `R`, with a deep history state `H` of `P
 
 **The model.** `Chart.firstEntry` (lean/ScxmlCore/Run.lean).
 
-**The crate.** src/interpret/machine.rs:2279 (`first_entry`); tests/common/oracle.rs, `domain_over`.
+**The crate.** src/interpret/machine.rs:2280 (`first_entry`); tests/common/oracle.rs, `domain_over`.
 
 ## Internal transitions
 
@@ -196,7 +196,7 @@ Take a parallel state `P` of one region `R`, with a deep history state `H` of `P
 
 **The model.** `Chart.microstep` and `Chart.macrostep` (lean/ScxmlCore/Run.lean).
 
-**The crate.** The README, "Departures from the Recommendation", item 1; src/interpret/machine.rs:1788 (`tick`); src/interpret/mod.rs:106.
+**The crate.** The README, "Departures from the Recommendation", item 1; src/interpret/machine.rs:1789 (`tick`); src/interpret/mod.rs:115.
 
 ## Internal events that enable nothing
 
@@ -206,4 +206,4 @@ Take a parallel state `P` of one region `R`, with a deep history state `H` of `P
 
 **The model.** `Chart.nextInternal` and `Chart.macrostepAux` (lean/ScxmlCore/Run.lean).
 
-**The crate.** src/interpret/machine.rs:2506 (`advance`).
+**The crate.** src/interpret/machine.rs:2599 (`advance`).

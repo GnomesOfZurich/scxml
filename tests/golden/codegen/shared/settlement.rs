@@ -2,7 +2,7 @@
 //
 // chart:       settlement
 // source:      settlement.scxml
-// fingerprint: a4bcc328c3641ed747544f56b270343b7f314870f4ab8017fec26269616c4c3b (layout version 1)
+// fingerprint: f240c49453dcc3231d36f9489270f5a39b2dc5b59a51de855c36f173900f4951 (layout version 2)
 // transition:  emitted
 // engine:      shared, at super::engine
 // rust:        1.85.0 or later, edition 2021 or 2024; the standard library only
@@ -13,11 +13,11 @@ use super::engine;
 
 /// The fingerprint of the IR this module was generated from.
 #[allow(dead_code)]
-pub const FINGERPRINT: &str = "a4bcc328c3641ed747544f56b270343b7f314870f4ab8017fec26269616c4c3b";
+pub const FINGERPRINT: &str = "f240c49453dcc3231d36f9489270f5a39b2dc5b59a51de855c36f173900f4951";
 
 /// The layout version of that fingerprint.
 #[allow(dead_code)]
-pub const FINGERPRINT_VERSION: u8 = 1;
+pub const FINGERPRINT_VERSION: u8 = 2;
 
 /// The default bound on the microsteps of one call, `Limits::max_microsteps`:
 /// one for each microstep taken, the external event's and every eventless and

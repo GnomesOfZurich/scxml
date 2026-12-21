@@ -78,6 +78,7 @@ pub fn ir_error_kind(error: &IrError) -> &'static str {
         IrError::UnknownFingerprintVersion { .. } => "UnknownFingerprintVersion",
         IrError::FingerprintMismatch { .. } => "FingerprintMismatch",
         IrError::EmptyId { .. } => "EmptyId",
+        IrError::WhiteSpaceInId { .. } => "WhiteSpaceInId",
         IrError::DuplicateId { .. } => "DuplicateId",
         IrError::ParentOrder { .. } => "ParentOrder",
         IrError::Depth { .. } => "Depth",
@@ -93,6 +94,7 @@ pub fn ir_error_kind(error: &IrError) -> &'static str {
         IrError::EventsNotCanonical => "EventsNotCanonical",
         IrError::TablesNotCanonical => "TablesNotCanonical",
         IrError::TargetsNotCanonical { .. } => "TargetsNotCanonical",
+        IrError::RowOrder { .. } => "RowOrder",
         IrError::IllegalSet { .. } => "IllegalSet",
         IrError::HistoryDefaultCycle { .. } => "HistoryDefaultCycle",
         IrError::DerivedMismatch { .. } => "DerivedMismatch",
@@ -111,6 +113,7 @@ pub fn step_error_kind(error: &StepError) -> &'static str {
         StepError::UnknownTransition { .. } => "UnknownTransition",
         StepError::NeedsContent { .. } => "NeedsContent",
         StepError::Configuration { .. } => "Configuration",
+        StepError::IllegalEntry { .. } => "IllegalEntry",
         StepError::SnapshotMismatch { .. } => "SnapshotMismatch",
         StepError::Ir(..) => "Ir",
     }

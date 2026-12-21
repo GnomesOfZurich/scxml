@@ -71,7 +71,13 @@ Every job of `.github/workflows/ci.yml` runs on a pull request into
   `--self-test`, and `scripts/gates/check-features.sh`, which has none.
   `coverage.sh` judges the library's line coverage against 95.6% and prints
   the bindings' figure (`bindings (wasm/src), not counted`) after it, not
-  judged.
+  judged. CI measures it in parts (`coverage.sh --parts` names them), each
+  on a runner of its own; the check "Coverage" merges them and passes only
+  when every part passed.
+- `tombi lint --offline` over every tracked TOML file, with the rules of
+  `tombi.toml`, on the tombi release `scripts/ci/install-tombi.sh` pins and
+  installs. The script installs the Linux x86_64 binary only; locally,
+  install the same release another way.
 - `node scripts/ci/check-wasm-multivalue.mjs pkg/*.wasm` (with a
   `--self-test`), after the npm package is built: no function of its
   WebAssembly but an export returns more than one value, a return rustc can
@@ -105,7 +111,7 @@ Golden files under `tests/golden/` change only through `SCXML_BLESS=1` and
 the test that writes them, in the commit that changes what they pin. The
 commit message gives the reason.
 
-Every golden is frozen: `fingerprints.v1.txt`, `canonical_bytes.hex`,
+Every golden is frozen: `fingerprints.v2.txt`, `canonical_bytes.hex`,
 `ir/layout-1.json`, the generated modules under `codegen/` and
 `codegen/shared/`, and the W3C conformance table `tests/w3c/conformance.tsv`.
 A bless refuses to change a frozen golden ("is frozen: a bless does not
@@ -118,12 +124,13 @@ gives both). Bless, then remove the marker before the release:
 
 ## How a release is made
 
-1. On `release/next`, set the version in Cargo.toml and in wasm/Cargo.toml
+1. On `release/next`, set the version in Cargo.toml and wasm/Cargo.toml
    (the npm package takes its version from the second, and the release
-   refuses the two when they differ), and turn the `## [Unreleased]` heading
-   at the top of CHANGELOG.md into the dated `## [X.Y.Z] - YYYY-MM-DD`
-   heading, and its link reference at the end of the file into `[X.Y.Z]`,
-   the comparison of the previous tag with `vX.Y.Z`.
+   refuses the two when they differ) and in Cargo.lock and fuzz/Cargo.lock.
+   Turn the `## [Unreleased]` heading at the top of CHANGELOG.md into
+   `## [X.Y.Z] - YYYY-MM-DD`, dated the day the pull request is merged, and
+   its link reference at the end of the file into `[X.Y.Z]`, the comparison
+   of the previous tag with `vX.Y.Z`.
 2. Open the release pull request from `release/next` into `main` and merge
    it as one squashed commit.
 3. `tag.yml` checks that Cargo.toml, wasm/Cargo.toml and CHANGELOG.md

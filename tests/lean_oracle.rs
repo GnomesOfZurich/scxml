@@ -14,10 +14,11 @@
 //!
 //! Each case is a generated chart, projected onto what the model holds, with a seed for the
 //! guards and up to eight events. The projection keeps the states, the transitions with their
-//! events, guards, targets and types, and of the executable content only each top-level
-//! `<raise>`; it drops data, the chart's script, invocations, done data, delays, quorums,
-//! extension attributes and every other action. In half the cases it also drops one transition
-//! in four, so that some states lose every way in. A projected chart that `resolve` refuses is
+//! events, guards, targets and types, each placed among its state's children as drawn from its
+//! state's id, and of the executable content only each top-level `<raise>`; it drops data, the
+//! chart's script, invocations, done data, delays, quorums, extension attributes and every other
+//! action. In half the cases it also drops one transition in four, so that some states lose
+//! every way in. A projected chart that `resolve` refuses is
 //! not drawn; one that `validate` refuses, for an unreachable state or another rule past the
 //! structure, is.
 //!
@@ -128,13 +129,37 @@ fn thin(mut chart: Statechart, seed: u64) -> Statechart {
     chart
 }
 
-/// A generated chart projected onto the model's fragment that `resolve` accepts, thinned when a
-/// seed is drawn for it, a seed for the guards, and the events of the run.
+/// The chart with each transition of a state with children placed among them, as the state's id
+/// and the transition's index draw its place, each no earlier than the one before it: so that a
+/// state's transition taken with one of a state below it may be written before or after it, and
+/// the two sides run their content in the table's order, which is then not the order of the
+/// sources.
+fn place(mut chart: Statechart) -> Statechart {
+    fn walk(state: &mut State) {
+        let id = state.id.to_string();
+        let slots = u64::try_from(state.children.len())
+            .unwrap_or(u64::MAX)
+            .saturating_add(1);
+        let mut reach = 0u32;
+        for (index, t) in (0u64..).zip(state.transitions.iter_mut()) {
+            let drawn = u32::try_from(fnv(0x91ace, index, &id) % slots).unwrap_or(u32::MAX);
+            reach = reach.max(drawn);
+            t.children_before = reach;
+        }
+        state.children.iter_mut().for_each(walk);
+    }
+    chart.states.iter_mut().for_each(walk);
+    chart
+}
+
+/// A generated chart projected onto the model's fragment that `resolve` accepts, its transitions
+/// placed among the children, thinned when a seed is drawn for it, a seed for the guards, and the
+/// events of the run.
 fn arb_case() -> impl Strategy<Value = (Statechart, u64, Vec<Index>)> {
     (
         (chart_gen::arb_chart_spec(), prop::option::of(any::<u64>()))
             .prop_map(|(spec, thinning)| {
-                let chart = project(chart_gen::build(&spec));
+                let chart = place(project(chart_gen::build(&spec)));
                 match thinning {
                     Some(seed) => thin(chart, seed),
                     None => chart,

@@ -125,6 +125,11 @@ macro_rules! drive {
                 }
                 StepError::Blocked { transition } => format!("ERR blocked {}", transition.id()),
                 StepError::NeedsContent { action } => format!("ERR needs-content {action}"),
+                StepError::IllegalEntry { transitions, .. } => {
+                    let rows: Vec<String> =
+                        transitions.iter().map(|t| t.id().to_string()).collect();
+                    format!("ERR illegal-entry {}", rows.join(","))
+                }
             }
         }
 

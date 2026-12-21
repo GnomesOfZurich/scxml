@@ -15,7 +15,7 @@ use crate::model::{
     Action, ActionKind, State, StateKind, Statechart, Transition, TransitionType, ValueOrExpr,
     Visit,
 };
-use crate::parse::xml_syntax::{ExtensionFault, extension_fault};
+use crate::parse::xml_syntax::{ExtensionFault, extension_fault, first_non_ncname_char};
 pub(crate) use crate::resolve::structure::{PreOrder, Sink, Stop};
 use crate::resolve::{EventDescriptor, Fingerprint, IsoDuration};
 
@@ -248,18 +248,26 @@ fn build_report(
 /// semantic rules, the data model).
 ///
 /// Beyond the standard's structure, it refuses what the XML form cannot
-/// carry, so a chart that passes reads back from its XML: a state, history
-/// or data id that is empty or holds white space, a data id declared twice,
-/// a history state with entry or exit actions, children or an initial, an
-/// action nested deeper than [`MAX_ACTION_DEPTH`] below a top-level
-/// action, which is [`LimitExceeded`](ScxmlError::LimitExceeded) of
-/// [`Limit::ActionNesting`], once per state, and extension data of the
-/// chart, a state or a transition that one element cannot carry: a name
-/// that is not an XML name without a colon
-/// ([`UnsafeIdentifier`](ScxmlError::UnsafeIdentifier) of
-/// [`Field::ExtensionName`]), and the name `quorum` or a name one element
-/// carries twice ([`UnexpectedAttribute`](ScxmlError::UnexpectedAttribute)),
-/// last, in document order.
+/// carry, so a chart that passes reads back from its XML:
+///
+/// - a state, history or data id that is empty or holds white space;
+/// - an id of a state, a data item, a send or an invocation, or the
+///   `sendid` of a cancel, written as a value, that is not an NCName, the
+///   type the Recommendation gives ids (`xsd:ID`, `xsd:IDREF`), as
+///   [`UnsafeIdentifier`](ScxmlError::UnsafeIdentifier) naming its first
+///   character that breaks the rule. An empty send, invoke or cancel id is
+///   not checked, nor is a target or initial id, which must name a state;
+/// - a data id declared twice;
+/// - a history state with entry or exit actions, children or an initial;
+/// - an action nested deeper than [`MAX_ACTION_DEPTH`] below a top-level
+///   action, as [`LimitExceeded`](ScxmlError::LimitExceeded) of
+///   [`Limit::ActionNesting`], once per state;
+/// - last, in document order, extension data of the chart, a state or a
+///   transition that one element cannot carry: a name that is not an XML
+///   name without a colon ([`UnsafeIdentifier`](ScxmlError::UnsafeIdentifier)
+///   of [`Field::ExtensionName`]), and the name `quorum` or a name one
+///   element carries twice
+///   ([`UnexpectedAttribute`](ScxmlError::UnexpectedAttribute)).
 ///
 /// It also refuses, each by its variant: a transition delay or a send delay
 /// (its value) that [`IsoDuration::parse`] refuses
@@ -308,13 +316,41 @@ pub fn validate(chart: &Statechart) -> Result<()> {
 /// assert_eq!(validate_with(&chart, deep), Ok(()));
 /// ```
 pub fn validate_with(chart: &Statechart, max_depth: Depth) -> Result<()> {
-    validate_to_depth(chart, max_depth.get())
+    validate_to_depth(chart, max_depth.get(), IdRule::NcName)
 }
 
-/// [`validate`] with `max_depth` in place of its depth limit.
-pub(crate) fn validate_to_depth(chart: &Statechart, max_depth: usize) -> Result<()> {
+/// The rule, beyond the white-space rule, that validation applies to the id
+/// of a state, a data item, a send or an invocation, and to the `sendid` of
+/// a cancel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum IdRule {
+    /// An NCName, the type the Recommendation gives ids. [`validate`] applies
+    /// it.
+    NcName,
+    /// No rule beyond white space. The untrusted JSON entry and the strict
+    /// XState entry apply it, so they keep the ids the lenient readers keep:
+    /// a chart JSON id such as `2`, and an XState state key, a JavaScript
+    /// property name such as `0` or `10`.
+    #[cfg(any(feature = "json", feature = "xstate"))]
+    Key,
+}
+
+impl IdRule {
+    /// The first character of `id` this rule refuses.
+    fn fault(self, id: &str) -> Option<char> {
+        if self == Self::NcName {
+            first_non_ncname_char(id)
+        } else {
+            None
+        }
+    }
+}
+
+/// [`validate`] with `max_depth` in place of its depth limit and `ids` as
+/// its rule for written ids.
+pub(crate) fn validate_to_depth(chart: &Statechart, max_depth: usize, ids: IdRule) -> Result<()> {
     let mut sink = Sink::first_error();
-    let _ = run_all(chart, &PreOrder::new(chart), max_depth, &mut sink);
+    let _ = run_all(chart, &PreOrder::new(chart), max_depth, ids, &mut sink);
     sink.into_result()
 }
 
@@ -354,12 +390,13 @@ fn run_all<'a>(
     chart: &'a Statechart,
     order: &PreOrder<'a>,
     max_depth: usize,
+    ids: IdRule,
     sink: &mut Sink,
 ) -> std::result::Result<(), Stop> {
     crate::resolve::structure::check_structure(chart, order, max_depth, sink)?;
     liveness::check_liveness(chart, order, sink)?;
-    let repeated = check_semantics(order, sink)?;
-    check_data_model(chart, order, sink)?;
+    let repeated = check_semantics(order, ids, sink)?;
+    check_data_model(chart, order, ids, sink)?;
     report_repeated_ids(repeated, sink)?;
     check_extensions(chart, order, sink)
 }
@@ -372,7 +409,7 @@ fn collect_errors<'a>(
     max_depth: Depth,
 ) -> Vec<ScxmlError> {
     let mut sink = Sink::collect();
-    let _ = run_all(chart, order, max_depth.get(), &mut sink);
+    let _ = run_all(chart, order, max_depth.get(), IdRule::NcName, &mut sink);
     sink.into_list()
 }
 
@@ -478,19 +515,25 @@ impl Row {
 type Repeat<'a> = (IdKind, &'a State, Option<usize>, &'a str);
 
 /// The send ids and invoke ids written as values so far, and the ones
-/// written a second time, in document order.
+/// written a second time, in document order. Also the send ids and cancel
+/// `sendid`s written as values in the state the walk is in that the id rule
+/// refuses, each with its field, its transition and its first character
+/// that breaks the rule.
 #[derive(Default)]
 struct WrittenIds<'a> {
     sends: HashSet<&'a str>,
     invokes: HashSet<&'a str>,
     repeated: Vec<Repeat<'a>>,
+    refused_ids: Vec<(Field, Option<usize>, &'a str, char)>,
 }
 
 /// Semantic rules beyond structural well-formedness, per state in document
-/// order: white space in its id; per transition its delay, its event,
+/// order: its id, the send ids, cancel `sendid`s and invoke ids it writes as
+/// values, each against `rule`; per transition its delay, its event,
 /// internal targets and quorum; the delays of its sends; guardless
-/// conflicts; the nesting of its actions. An empty id and a blank condition
-/// are rules of the structural pass, which `resolve` runs as well.
+/// conflicts; the nesting of its actions. An empty id, white space in a
+/// state id and a blank condition are rules of the structural pass, which
+/// `resolve` runs as well.
 ///
 /// Each delay and each event attribute is parsed once, for its own rule and
 /// for the conflict rule, and one walk over each state's actions serves the
@@ -499,6 +542,7 @@ struct WrittenIds<'a> {
 /// after the data model.
 fn check_semantics<'a>(
     tree: &PreOrder<'a>,
+    rule: IdRule,
     sink: &mut Sink,
 ) -> std::result::Result<Vec<Repeat<'a>>, Stop> {
     let mut rows: Vec<Row> = Vec::new();
@@ -507,7 +551,10 @@ fn check_semantics<'a>(
     let mut ids = WrittenIds::default();
     for (i, node) in tree.nodes.iter().enumerate() {
         let state = node.state;
-        if let Some(c) = white_space_in(&state.id) {
+        // White space in an id is the structural pass's to report.
+        if white_space_in(&state.id).is_none()
+            && let Some(c) = rule.fault(&state.id)
+        {
             sink.push(ScxmlError::UnsafeIdentifier {
                 context: Field::StateId,
                 state: Some(state.id.to_string()),
@@ -563,12 +610,21 @@ fn check_semantics<'a>(
             rows.push(Row { delay, events });
         }
 
-        let past_bound = walk_actions(state, &mut stack, &mut delays, &mut ids);
+        let past_bound = walk_actions(state, &mut stack, &mut delays, &mut ids, rule);
         for (transition, delay) in delays.drain(..) {
             sink.push(ScxmlError::InvalidDelay {
                 state: state.id.to_string(),
                 transition,
                 delay: delay.to_string(),
+            })?;
+        }
+        for (context, transition, id, c) in ids.refused_ids.drain(..) {
+            sink.push(ScxmlError::UnsafeIdentifier {
+                context,
+                state: Some(state.id.to_string()),
+                transition,
+                id: id.to_string(),
+                fault: TextFault::Character(c),
             })?;
         }
         check_conflicts(state, &rows, sink)?;
@@ -580,9 +636,19 @@ fn check_semantics<'a>(
             })?;
         }
         for invoke in &state.invokes {
-            if let Some(ValueOrExpr::Value(id)) = &invoke.id
-                && !ids.invokes.insert(id.as_str())
-            {
+            let Some(ValueOrExpr::Value(id)) = &invoke.id else {
+                continue;
+            };
+            if let Some(c) = rule.fault(id) {
+                sink.push(ScxmlError::UnsafeIdentifier {
+                    context: Field::InvokeId,
+                    state: Some(state.id.to_string()),
+                    transition: None,
+                    id: id.to_string(),
+                    fault: TextFault::Character(c),
+                })?;
+            }
+            if !ids.invokes.insert(id.as_str()) {
                 ids.repeated
                     .push((IdKind::Invoke, state, None, id.as_str()));
             }
@@ -673,8 +739,9 @@ fn for_each_action<'a>(
 /// One walk over the actions of `state` for three rules: it pushes onto
 /// `delays` each send delay, its value arm, that [`IsoDuration::parse`]
 /// refuses, with its transition (an expression is the caller's to
-/// evaluate); it records each send id written as a value in `ids`, and a
-/// repeat of one; and it returns the depth of the first action nested deeper
+/// evaluate); it records each send id written as a value in `ids`, a
+/// repeat of one, and each send id and cancel `sendid`, written as a
+/// value, that `rule` refuses; and it returns the depth of the first action nested deeper
 /// than [`MAX_ACTION_DEPTH`] below a top-level action, which is always
 /// `MAX_ACTION_DEPTH + 1`, or `None` when every action lies within the
 /// bound, as `action_depth_past_bound` finds it.
@@ -683,13 +750,28 @@ fn walk_actions<'a>(
     stack: &mut ActionStack<'a>,
     delays: &mut Vec<(Option<usize>, &'a str)>,
     ids: &mut WrittenIds<'a>,
+    rule: IdRule,
 ) -> Option<usize> {
     let mut past_bound = None;
     for_each_action(state, stack, |action, transition, depth| {
         if depth > MAX_ACTION_DEPTH && past_bound.is_none() {
             past_bound = Some(depth);
         }
+        if let ActionKind::Cancel {
+            sendid: ValueOrExpr::Value(id),
+        } = &action.kind
+            && let Some(c) = rule.fault(id)
+        {
+            ids.refused_ids
+                .push((Field::CancelSendId, transition, id.as_str(), c));
+        }
         if let ActionKind::Send { id, delay, .. } = &action.kind {
+            if let Some(ValueOrExpr::Value(id)) = id
+                && let Some(c) = rule.fault(id)
+            {
+                ids.refused_ids
+                    .push((Field::SendId, transition, id.as_str(), c));
+            }
             if let Some(ValueOrExpr::Value(delay)) = delay
                 && IsoDuration::parse(delay).is_err()
             {
@@ -788,11 +870,12 @@ fn check_conflicts(state: &State, rows: &[Row], sink: &mut Sink) -> std::result:
 }
 
 /// The data model: every data id, of the chart's data model and of every
-/// state's, in document order, is non-empty, holds no white space, and is
-/// declared once across them all.
+/// state's, in document order, is non-empty, holds no white space, is not
+/// refused by `rule`, and is declared once across them all.
 fn check_data_model(
     chart: &Statechart,
     tree: &PreOrder<'_>,
+    rule: IdRule,
     sink: &mut Sink,
 ) -> std::result::Result<(), Stop> {
     let mut seen: HashSet<&str> = HashSet::new();
@@ -821,7 +904,7 @@ fn check_data_model(
                 id: String::new(),
                 fault: TextFault::Empty,
             })?;
-        } else if let Some(c) = white_space_in(id) {
+        } else if let Some(c) = white_space_in(id).or_else(|| rule.fault(id)) {
             sink.push(ScxmlError::UnsafeIdentifier {
                 context: Field::DataId,
                 state: owner(),

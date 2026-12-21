@@ -199,8 +199,8 @@ self_test() {
     case_ fail "a placeholder test of the bindings" 1.2.3 "## [1.2.3] - 2026-11-14" v1.2.3
   WANT_FRAGMENT="OK" CASE_FILE=tests/simulator.rs CASE_TEXT=$'//! The simulator.\n#[test]\nfn steps() {}' \
     case_ pass "a test that replaced its marker" 1.2.3 "## [1.2.3] - 2026-11-14" v1.2.3
-  WANT_FRAGMENT="tests/golden/fingerprints.v1.txt starts with the unfrozen marker line" \
-    CASE_FILE=tests/golden/fingerprints.v1.txt CASE_TEXT=$'# unfrozen: SCXML_BLESS=1 regenerates this file until the release freezes it\nabc 123' \
+  WANT_FRAGMENT="tests/golden/fingerprints.v2.txt starts with the unfrozen marker line" \
+    CASE_FILE=tests/golden/fingerprints.v2.txt CASE_TEXT=$'# unfrozen: SCXML_BLESS=1 regenerates this file until the release freezes it\nabc 123' \
     case_ fail "a golden with the marker line is refused" 1.2.3 "## [1.2.3] - 2026-11-14" v1.2.3
   WANT_FRAGMENT="tests/golden/ir/layout-1.json.unfrozen marks the golden beside it as unfrozen" \
     CASE_FILE=tests/golden/ir/layout-1.json.unfrozen CASE_TEXT='# unfrozen: SCXML_BLESS=1 regenerates this file until the release freezes it' \
@@ -216,7 +216,7 @@ self_test() {
     case_ fail "a marker file beside the conformance table is refused" 1.2.3 "## [1.2.3] - 2026-11-14" v1.2.3
   WANT_FRAGMENT="OK" CASE_FILE=tests/w3c/conformance.tsv CASE_TEXT=$'id\tverdict\treason\tassertion\n355\tpass\tboth runners reach the final state pass\tx' \
     case_ pass "a frozen conformance table passes" 1.2.3 "## [1.2.3] - 2026-11-14" v1.2.3
-  WANT_FRAGMENT="OK" CASE_FILE=tests/golden/fingerprints.v1.txt CASE_TEXT=$'abc 123\n# unfrozen: SCXML_BLESS=1 regenerates this file until the release freezes it' \
+  WANT_FRAGMENT="OK" CASE_FILE=tests/golden/fingerprints.v2.txt CASE_TEXT=$'abc 123\n# unfrozen: SCXML_BLESS=1 regenerates this file until the release freezes it' \
     case_ pass "frozen goldens pass" 1.2.3 "## [1.2.3] - 2026-11-14" v1.2.3
   WANT_FRAGMENT="refused: 3 reason(s) above" CASE_WASM=1.2.4 \
     CASE_FILE=examples/x.rs CASE_TEXT='// No test is defined in this file yet.' \

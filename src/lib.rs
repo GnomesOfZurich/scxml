@@ -5,8 +5,8 @@
 
 //! # scxml: W3C SCXML statecharts
 //!
-//! Parse, validate, resolve, export and simulate Harel statecharts in the
-//! W3C SCXML model. A chart is data: guards and actions are names the
+//! Parse, validate, compose, resolve, export and simulate Harel statecharts
+//! in the W3C SCXML model. A chart is data: guards and actions are names the
 //! calling code resolves.
 //!
 //! The default build is an inert document model. It lowers a chart to an
@@ -118,8 +118,8 @@
 //!
 //! Always compiled: the model ([`Statechart`], [`State`], [`Transition`],
 //! [`Action`]), the [`builder`], [`resolve()`] with the IR types and
-//! [`ResolvedChart::fingerprint`], [`StateIndex`], [`diff`] and [`stats()`].
-//! Everything else is behind a feature:
+//! [`ResolvedChart::fingerprint`], [`compose`], [`StateIndex`], [`diff`] and
+//! [`stats()`]. Everything else is behind a feature:
 //!
 //! | Feature | Default | What it gates |
 //! |---|---|---|
@@ -148,6 +148,7 @@ mod readme;
 pub mod builder;
 #[cfg(feature = "codegen")]
 pub mod codegen;
+pub mod compose;
 /// The bounded depth type of the depth limits.
 mod depth;
 /// Semantic comparison of two statecharts.
@@ -160,7 +161,6 @@ pub mod interpret;
 pub mod model;
 /// Parsers for statechart definition formats.
 pub mod parse;
-/// Semantic resolution: pre-computed effective transitions and event catalogs.
 pub mod resolve;
 /// Test executor for event simulation, a client of the interpreter
 /// (feature `interpret`).

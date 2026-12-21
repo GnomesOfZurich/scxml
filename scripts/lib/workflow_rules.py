@@ -1262,6 +1262,220 @@ def check_test_parts(root, path):
     return 0
 
 
+# The coverage of ci.yml, measured in parts: a job of parts whose matrix rows
+# pass their `part` to scripts/ci/coverage.sh --part, together measuring each
+# part `coverage.sh --parts` names once, and the job named "Coverage" (the
+# required check) that waits for that job even when a part fails, refuses
+# unless its result is success and merges the parts.
+COVERAGE_SCRIPT = "scripts/ci/coverage.sh"
+COVERAGE_NAME = "Coverage"
+PART_ENV = re.compile(r"\$\{\{\s*matrix\.part\s*\}\}")
+PART_RUN = re.compile(r"scripts/ci/coverage\.sh\s+--part\s+\"?\$(PART\b|\{PART\})")
+MERGE_RUN = re.compile(r"scripts/ci/coverage\.sh\s+--merge\b")
+
+
+def coverage_parts(root):
+    """The parts scripts/ci/coverage.sh --parts names (None when the tree has
+    no such script), and an error text."""
+    script = os.path.join(root, COVERAGE_SCRIPT)
+    if not os.path.isfile(script):
+        return None, None
+    try:
+        out = subprocess.run(["bash", script, "--parts"], cwd=root, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as err:
+        return None, "%s --parts did not run: %s" % (COVERAGE_SCRIPT, err)
+    if out.returncode != 0:
+        return None, "%s --parts exits %d: %s" % (COVERAGE_SCRIPT, out.returncode, (out.stderr or out.stdout).strip()[:300])
+    parts = out.stdout.split()
+    if not parts:
+        return None, "%s --parts names no part" % COVERAGE_SCRIPT
+    return parts, None
+
+
+def steps_of(job):
+    steps = job.get("steps") if isinstance(job, Y.Mapping) else None
+    return [s for s in steps.items if isinstance(s, Y.Mapping)] if isinstance(steps, Y.Sequence) else []
+
+
+def step_env(step, name):
+    env = step.get("env")
+    value = env.get(name) if isinstance(env, Y.Mapping) else None
+    return value.value.strip() if isinstance(value, Y.Scalar) else None
+
+
+def step_run(step):
+    run = step.get("run")
+    return run.value if isinstance(run, Y.Scalar) else ""
+
+
+def matrix_parts(job):
+    """The `part` of each row of a job's matrix, as (value, line) pairs: a
+    `part:` list, and the `part` of each `include:` row."""
+    strategy = job.get("strategy")
+    matrix = strategy.get("matrix") if isinstance(strategy, Y.Mapping) else None
+    if not isinstance(matrix, Y.Mapping):
+        return []
+    rows = []
+    listed = matrix.get("part")
+    if isinstance(listed, Y.Sequence):
+        rows.extend((item.value, item.line) for item in listed.items if isinstance(item, Y.Scalar))
+    elif isinstance(listed, Y.Scalar):
+        rows.append((listed.value, listed.line))
+    include = matrix.get("include")
+    if isinstance(include, Y.Sequence):
+        for row in include.items:
+            value = row.get("part") if isinstance(row, Y.Mapping) else None
+            if isinstance(value, Y.Scalar):
+                rows.append((value.value, value.line))
+    return rows
+
+
+def check_coverage_parts(root, path):
+    """The coverage parts of ci.yml measure each part coverage.sh names once,
+    and the job named Coverage merges them; prints the findings, returns 1 on
+    one. Holds when the tree has scripts/ci/coverage.sh."""
+    parts, err = coverage_parts(root)
+    if err:
+        print("ci.yml: the coverage parts cannot be checked: %s" % err)
+        return 1
+    if parts is None:
+        return 0
+    try:
+        doc = Y.read(open(path, encoding="utf-8").read())
+    except (OSError, UnicodeDecodeError, Y.Refusal):
+        return 0  # check_workflow has refused the file already
+    jobs = doc.get("jobs") if isinstance(doc, Y.Mapping) else None
+    jobs = jobs if isinstance(jobs, Y.Mapping) else Y.Mapping(1)
+    found = []
+    named = [key for key, job in jobs.pairs
+             if isinstance(job, Y.Mapping) and isinstance(job.get("name"), Y.Scalar) and job.get("name").value == COVERAGE_NAME]
+    if len(named) != 1:
+        print("ci.yml: %s, the required check that merges the coverage parts" % (
+            "no job is named '%s'" % COVERAGE_NAME if not named else
+            "%d jobs are named '%s' (%s)" % (len(named), COVERAGE_NAME, ", ".join(k.value for k in named))))
+        return 1
+    key = named[0]
+    merger = jobs.get(key.value)
+    label = "job '%s' (%s)" % (key.value, COVERAGE_NAME)
+    if not any(MERGE_RUN.search(step_run(s)) for s in steps_of(merger)):
+        found.append("ci.yml:%d: %s does not run %s --merge" % (key.line, label, COVERAGE_SCRIPT))
+    measuring = [name for name, job in jobs.pairs
+                 if any(PART_RUN.search(step_run(s)) and PART_ENV.fullmatch(step_env(s, "PART") or "") for s in steps_of(job))]
+    if not measuring:
+        found.append("ci.yml:%d: no job has a step that runs %s --part with $PART set to ${{ matrix.part }}" % (key.line, COVERAGE_SCRIPT))
+    for name, job in jobs.pairs:
+        if name.value in [m.value for m in measuring] or not isinstance(job, Y.Mapping):
+            continue
+        if any("coverage.sh --part" in step_run(s) for s in steps_of(job)):
+            found.append("ci.yml:%d: job '%s' has no step that runs %s --part with $PART set to ${{ matrix.part }}" % (name.line, name.value, COVERAGE_SCRIPT))
+    if len(measuring) > 1:
+        found.append("ci.yml: %d jobs measure coverage parts (%s); one job of parts measures them all" % (len(measuring), ", ".join(m.value for m in measuring)))
+    if len(measuring) == 1:
+        pname = measuring[0].value
+        pjob = jobs.get(pname)
+        if pname not in needs_of(merger):
+            found.append("ci.yml:%d: %s does not wait for the parts (needs: %s)" % (key.line, label, pname))
+        cond = merger.get("if")
+        if not (isinstance(cond, Y.Scalar) and re.search(r"\balways\(\)", cond.value)):
+            found.append("ci.yml:%d: %s has no if: always(), so it is skipped, and the required check reads as passed, when a part fails" % (key.line, label))
+        result = re.compile(r"\$\{\{\s*needs\.%s\.result\s*\}\}" % re.escape(pname))
+        if not any(result.fullmatch(step_env(s, "RESULT") or "") and "success" in step_run(s) for s in steps_of(merger)):
+            found.append("ci.yml:%d: %s has no step that reads ${{ needs.%s.result }} as RESULT and refuses unless it is success" % (key.line, label, pname))
+        rows = matrix_parts(pjob)
+        ran = [value for value, _ in rows]
+        for value in sorted(set(ran)):
+            if ran.count(value) > 1:
+                found.append("ci.yml:%d: job '%s' measures the part '%s' in %d rows; each part runs once" % (measuring[0].line, pname, value, ran.count(value)))
+            if value not in parts:
+                found.append("ci.yml:%d: job '%s' measures the part '%s', which %s --parts does not name (it names %s)" % (measuring[0].line, pname, value, COVERAGE_SCRIPT, " ".join(parts)))
+        for value in parts:
+            if value not in ran:
+                found.append("ci.yml:%d: job '%s' does not measure the part '%s', one %s --parts names" % (measuring[0].line, pname, value, COVERAGE_SCRIPT))
+    if found:
+        print("\n".join(found))
+        return 1
+    print("ok   the coverage parts of ci.yml measure each part once (%s) and %s merges them" % (" ".join(parts), label))
+    return 0
+
+
+# tombi, the TOML linter, comes from scripts/ci/install-tombi.sh alone: the
+# script pins one exact release and the SHA-256 of its archive and checks the
+# archive before it extracts anything. A job runs tombi only after a step of
+# its own ran the script; nothing else installs or fetches tombi (cargo, pip,
+# pipx, uv, uvx, npm, npx, brew, a download). ci.yml runs `tombi lint`.
+TOMBI_INSTALLER = "scripts/ci/install-tombi.sh"
+TOMBI_INSTALLERS = {"cargo", "cargo-binstall", "pip", "pip3", "pipx", "uv", "uvx", "npm", "pnpm", "yarn", "npx", "brew", "curl", "wget", "gh"}
+TOMBI_VERSION_PIN = re.compile(r"^TOMBI_VERSION=[0-9]+\.[0-9]+\.[0-9]+$", re.M)
+TOMBI_SHA_PIN = re.compile(r"^TOMBI_SHA256=[0-9a-f]{64}$", re.M)
+TOMBI_SHA_CHECK = re.compile(r"\bsha256sum\s+--check\b")
+
+
+def check_tombi(root, files):
+    """tombi in the workflows comes from the pinned installer; prints the
+    findings, returns 1 on one. Holds when the tree has the installer."""
+    script = os.path.join(root, TOMBI_INSTALLER)
+    if not os.path.isfile(script):
+        return 0
+    found = []
+    try:
+        text = open(script, encoding="utf-8").read()
+    except (OSError, UnicodeDecodeError) as err:
+        print("%s: unreadable (%s)" % (TOMBI_INSTALLER, err))
+        return 1
+    if not TOMBI_VERSION_PIN.search(text):
+        found.append("%s pins no exact tombi version (a line TOMBI_VERSION=X.Y.Z)" % TOMBI_INSTALLER)
+    if not TOMBI_SHA_PIN.search(text):
+        found.append("%s pins no SHA-256 of the archive (a line TOMBI_SHA256=<64 hex digits>)" % TOMBI_INSTALLER)
+    if not TOMBI_SHA_CHECK.search(text):
+        found.append("%s does not check the archive with sha256sum --check" % TOMBI_INSTALLER)
+    linted = False
+    for path in files:
+        rel = os.path.relpath(path, root)
+        try:
+            doc = Y.read(open(path, encoding="utf-8").read())
+        except (OSError, UnicodeDecodeError, Y.Refusal):
+            continue  # check_workflow has refused the file already
+        jobs = doc.get("jobs") if isinstance(doc, Y.Mapping) else None
+        if not isinstance(jobs, Y.Mapping):
+            continue
+        for name, job in jobs.pairs:
+            installed = False
+            for step in steps_of(job):
+                uses = step.get("uses")
+                if isinstance(uses, Y.Scalar) and "tombi" in uses.value.lower():
+                    found.append("%s:%d: job '%s' installs tombi other than with %s, which pins the release and its SHA-256: uses: %s" % (rel, step.key("uses").line, name.value, TOMBI_INSTALLER, uses.value.strip()[:120]))
+                run = step.get("run")
+                if not isinstance(run, Y.Scalar):
+                    continue
+                try:
+                    commands = split_commands(run.value)
+                except Unreadable:
+                    continue  # check_workflow has refused the script already
+                runs_installer = False
+                for original, _ in commands:
+                    words = strip_prefix(original)
+                    if not words:
+                        continue
+                    prog = base(words[0])
+                    if prog in SHELLS and len(words) > 1 and words[1] == TOMBI_INSTALLER:
+                        runs_installer = True
+                    elif prog == "tombi":
+                        if not installed:
+                            found.append("%s:%d: job '%s' runs tombi without installing it with %s in an earlier step: %s" % (rel, run.line, name.value, TOMBI_INSTALLER, " ".join(words)[:120]))
+                        if len(words) > 1 and words[1] == "lint" and os.path.basename(path) == "ci.yml":
+                            linted = True
+                    elif prog in TOMBI_INSTALLERS and any("tombi" in w for w in words[1:]):
+                        found.append("%s:%d: job '%s' installs tombi other than with %s, which pins the release and its SHA-256: %s" % (rel, run.line, name.value, TOMBI_INSTALLER, " ".join(words)[:120]))
+                installed = installed or runs_installer
+    if not linted:
+        found.append("ci.yml runs no tombi lint, though the tree has %s" % TOMBI_INSTALLER)
+    if found:
+        print("\n".join(found))
+        return 1
+    print("ok   tombi comes from %s alone, and ci.yml runs tombi lint" % TOMBI_INSTALLER)
+    return 0
+
+
 def main(argv):
     root = os.path.abspath(argv[1])
     wf_dir = os.path.join(root, ".github", "workflows")
@@ -1318,6 +1532,11 @@ def main(argv):
                 print("ok   deny.toml's header names the commands ci.yml runs: %s" % "; ".join(headers))
         if check_test_parts(root, ci):
             failed = True
+        if check_coverage_parts(root, ci):
+            failed = True
+
+    if check_tombi(root, files):
+        failed = True
 
     dep = os.path.join(root, ".github", "dependabot.yml")
     if not os.path.isfile(dep):

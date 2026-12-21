@@ -5,14 +5,14 @@
 ![Version](.github/badges/version.svg)
 ![Status](.github/badges/status.svg)
 ![License](.github/badges/license.svg)
-[![Maintenance](https://img.shields.io/badge/maintenance-actively--developed-brightgreen.svg)](https://doc.rust-lang.org/cargo/reference/manifest.html#the-badges-section)
+[![Maintenance](https://img.shields.io/badge/maintenance-passively--maintained-yellowgreen.svg)](https://doc.rust-lang.org/cargo/reference/manifest.html#the-badges-section)
 
 [crates.io](https://crates.io/crates/scxml) · [docs.rs](https://docs.rs/scxml) · [GitHub](https://github.com/GnomesOfZurich/scxml) · [Live Demo](https://gnomesofzurich.github.io/scxml/)
 
-`scxml` is for state machines that are documents: workflows, approvals, protocols and UI state, written as [W3C SCXML](https://www.w3.org/TR/scxml/) statecharts ([Harel, 1987](https://doi.org/10.1016/0167-6423(87)90035-9)) that people and tools read, review, diff and approve. It parses, validates, resolves, exports and diffs a chart, then runs it or generates Rust from it.
+`scxml` is for state machines that are documents: workflows, approvals, protocols and UI state, written as [W3C SCXML](https://www.w3.org/TR/scxml/) statecharts ([Harel, 1987](https://doi.org/10.1016/0167-6423(87)90035-9)) that people and tools read, review, diff and approve. It parses, validates, composes, resolves, exports and diffs a chart, then runs it or generates Rust from it.
 
 - **Read and check a chart without running it.** The default build parses, validates, diffs and draws charts. It never evaluates a guard or runs an action: actions stay data, so loading a chart from an editor or an outside source runs none of its content. For outside input, `parse_untrusted()` also limits size, counts and depth, and refuses DOCTYPE.
-- **Catch authoring errors.** `validate` refuses duplicate ids, targets that name no state, unreachable states and deadlocked states. The unreachable-state rule is proved sound in Lean 4 for a model of the core of the interpretation algorithm: it never reports a state that some run enters.
+- **Catch authoring errors.** `validate` refuses duplicate ids, targets that name no state, unreachable states and deadlocked states. The unreachable-state rule is proved sound in Lean 4 for a model of the core of the interpretation algorithm: on a well-formed chart (`Chart.WF`) it never reports a state that some run enters. Tests, not proofs, check that the charts `resolve` accepts are well-formed.
 - **Name the exact behaviour you approved.** `resolve` lowers a chart to an executable IR, `ResolvedChart`, with a stable SHA-256 fingerprint; two charts that resolve to the same IR share it. A generated module carries it, and a stored snapshot is refused by a chart with another fingerprint.
 - **Change a workflow without a rebuild.** The `interpret` feature (off by default) runs the IR, so a chart loaded at run time is the workflow. Your code answers each guard and gets back the actions to run, in order. The interpreter is also the reference semantics for the supported subset and the oracle that generated code is tested against.
 - **Compile a fixed chart to native Rust.** The `codegen` feature (off by default) generates a Rust module: enums of the chart's states and events, a `Guards` trait you implement, and `Config::step`. A differential test requires it to give the interpreter's configurations and actions on every example chart.
@@ -35,7 +35,7 @@ cargo add scxml
 
 The default features are `xml`, `validate` and `export`: they parse SCXML, validate it and export DOT, Mermaid and XML. JSON needs the `json` feature: `cargo add scxml --features json`. See [Feature flags](#feature-flags) for the rest.
 
-For the browser, install the npm package `@gnomes/scxml`, an ESM build of the bindings crate in `wasm/`, made with `wasm-pack`. It holds one class, `Chart`: read a chart once, under limits you may pass, then validate, export, resolve, diff, draw and simulate it. Its TypeScript declarations ship in the package.
+For the browser, install `@gnomes/scxml`, an ESM build of `wasm/` with TypeScript declarations. Its one class, `Chart`, reads a chart once, under limits you may pass.
 
 ```bash
 bun add @gnomes/scxml
@@ -43,9 +43,9 @@ yarn add @gnomes/scxml
 npm install @gnomes/scxml
 ```
 
-### Upgrading from 0.2
+### Upgrading
 
-0.3.0 breaks the 0.2.3 API: the error type, the model's initial lists and actions, the resolved IR, the writers' results, the simulator and the npm package. [MIGRATION.md](MIGRATION.md) gives each change by area with what to do; [CHANGELOG.md](CHANGELOG.md) lists every change by kind.
+0.4.0 breaks the 0.3.0 API: ids follow the NCName rule, a microstep runs its transitions' content in document order, the transition table follows that order, every fingerprint changes, `Transition` gains a field, and `IrError` and `StepError` gain variants. [MIGRATION.md](MIGRATION.md) gives each change by area with what to do, from 0.3.0 and from 0.2.3; [CHANGELOG.md](CHANGELOG.md) lists every change by kind.
 
 ---
 
@@ -80,9 +80,11 @@ let mmd = export::mermaid::to_mermaid(&chart);  // GitHub-native
 [docs/capabilities.md](docs/capabilities.md) has the detail and examples. [docs/architecture.md](docs/architecture.md) has the pipeline and the integration pattern.
 
 - **Parse** SCXML XML and JSON (feature `json`) into a typed model. Executable content is kept as descriptors, never evaluated. ([parse](https://docs.rs/scxml/latest/scxml/parse/index.html))
-- **Validate** structure and liveness, an authoring lint on top of conformance: duplicate ids, orphan targets, reachability, deadlocks. The reachability rule is proved sound in Lean 4 for a model of the core of the algorithm; see departure 3 and [lean/README.md](lean/README.md). ([validate](https://docs.rs/scxml/latest/scxml/validate/index.html))
-- **Resolve** to `ResolvedChart`: each transition stored once with its domain and entry set, transitions in priority order, a JSON form with a schema (feature `json`) that `ResolvedChart::from_json` reads back with every check, a SHA-256 `fingerprint()`. ([resolve](https://docs.rs/scxml/latest/scxml/resolve/index.html))
-- **Interpret** (feature `interpret`): one W3C macrostep per call, as a pure step function. ([interpret](https://docs.rs/scxml/latest/scxml/interpret/index.html))
+- **Validate** structure and liveness, an authoring lint on top of conformance: duplicate ids, orphan targets, reachability, deadlocks; see departure 3. ([validate](https://docs.rs/scxml/latest/scxml/validate/index.html))
+- **Resolve** to `ResolvedChart`: each transition stored once with its domain and entry set, transitions in priority order, a JSON form with a schema (feature `json`) that `ResolvedChart::from_json` reads back with every check, a SHA-256 `fingerprint()`. `SourceMap` maps each row back to the transition as written, with its extension attributes; `moves()` gives a `MoveMap` of the rows by source, target and event. ([resolve](https://docs.rs/scxml/latest/scxml/resolve/index.html))
+- **Interpret** (feature `interpret`): one W3C macrostep per call, as a pure step function. `reachable` lists a superset of the states a run can enter; `configuration_graph` exports the configurations and moves that search visits, bounded by `ReachLimits`. ([interpret](https://docs.rs/scxml/latest/scxml/interpret/index.html))
+- **Compose** charts with `compose::compose`: each becomes a region of one parallel state, its state ids prefixed with the part's name. `compose` does not validate the result. ([compose](https://docs.rs/scxml/latest/scxml/compose/index.html))
+- **Prove** (Lean 4, [lean/README.md](lean/README.md)), on a model of the core of the algorithm: on a well-formed chart (`Chart.WF`) the validator never reports a state some run enters, and selection is free of conflict (Appendix D); on a chart that also meets the stricter `Chart.HistorySeparated`, every configuration a run reaches is legal. Tests, not proofs, check that the charts `resolve` accepts are well-formed and that the interpreter agrees with the model; lean/README.md lists what the proofs leave out.
 - **Simulate** (feature `interpret`): a test executor that runs event sequences on the interpreter. ([simulate](https://docs.rs/scxml/latest/scxml/simulate/index.html))
 - **Generate** (feature `codegen`): a deterministic, `rustfmt`-clean Rust module whose `Config::step` returns the same configuration and actions as the interpreter. It serves charts of up to 18,002 states, events and guard texts (9,002 with serde derives) and refuses larger ones as `CodegenError::TooLargeToCompile`; the interpreter, which has no such limit, runs them. ([codegen](https://docs.rs/scxml/latest/scxml/codegen/index.html))
 - **Export** SCXML XML, DOT, Mermaid `stateDiagram-v2`, JSON (feature `json`), and flat state and transition lists. ([export](https://docs.rs/scxml/latest/scxml/export/index.html))
@@ -123,9 +125,10 @@ The crate departs from the [Recommendation](https://www.w3.org/TR/scxml/) by des
 
 1. **A step is bounded.** The interpreter and the generated engine refuse a call past `max_microsteps` (default 1,000) as `StepError::Livelock`, past `max_actions` (default 100,000) as `TooManyActions` and past `max_queued_events` (default 10,000) as `TooManyQueuedEvents`. The Recommendation sets no bound and allows a macrostep that never ends. Why: every call returns. A refusal from `step`, `initial` or `fire` leaves the caller's configuration as it was. Under `begin` and `resume` the microstep and queue bounds cover the macrostep and `max_actions` one call's microstep, and a refusal comes after the caller ran the earlier microsteps' actions. A refusal is an error to the caller, never an event the chart can catch. To lift a bound, set it to `usize::MAX` in `Limits`; a call may then never return.
 2. **A guard error refuses the step by default.** An error from the caller's `holds` or `quorum_met` refuses the call as `StepError::Guard`. Section 5.9.1 treats the guard as false and queues `error.execution`. Why: a failing host predicate stops the run instead of taking another branch. `Limits::with_guard_errors_as_false(true)`, on the interpreter's and the generated engine's `Limits`, gives the standard behaviour: the error counts as false (`Blocked::Guard`, or `Blocked::Quorum` for a quorum), `error.execution` is queued at selection, and a guard that keeps failing ends at `max_microsteps`.
-3. **`validate` is an authoring lint on top of conformance.** `validate`, `validate_all`, `validate_report`, `StatechartBuilder::try_build`, `sanitize::check` and the untrusted readers refuse four things the Recommendation gives a meaning: an unreachable state (`Unreachable`), a non-final atomic state no transition can leave (`Deadlock`), two guardless transitions of one state with the same descriptor and delay (`ConflictingTransitions`), and an internal transition whose target is not a descendant of its source (`InternalTargetNotDescendant`). `parse_xml`, `parse_json`, `resolve`, the interpreter and the code generator accept such charts with the standard's meaning. Both liveness rules are sound: a state some run enters is never reported unreachable, and a state some run leaves, through its own, an ancestor's or another region's transition, is never reported deadlocked. Why: each is an authoring error in a reviewed chart. The Unreachable rule is proved sound in Lean 4 for a model of the core of the algorithm ([lean/README.md](lean/README.md)): the theorem `Chart.not_mem_unreachable` states that, on a well-formed chart (`Chart.WF`), the states the model's copy of the validator's closure leaves out (`Chart.unreachable`) include no state that some run of the model enters (`Chart.Enters`), for every sequence of events and every outcome of every guard. The model leaves out, among others, the data model, executable content other than `<raise>`, invocations, done data, delayed transitions and quorums. That the crate's interpreter and `validate_all` agree with the model is tested, not proved: an oracle test in CI compares them with it on 500 generated charts and on the stored cases that `resolve` accepts. No proof covers the Deadlock rule.
+3. **`validate` is an authoring lint on top of conformance.** `validate`, `validate_all`, `validate_report`, `StatechartBuilder::try_build`, `sanitize::check` and the untrusted readers refuse four things the Recommendation gives a meaning: an unreachable state (`Unreachable`), a non-final atomic state no transition can leave (`Deadlock`), two guardless transitions of one state with the same descriptor and delay (`ConflictingTransitions`), and an internal transition whose target is not a descendant of its source (`InternalTargetNotDescendant`). `parse_xml`, `parse_json`, `resolve`, the interpreter and the code generator accept such charts with the standard's meaning. Both liveness rules are sound: a state some run enters is never reported unreachable, and a state some run leaves, through its own, an ancestor's or another region's transition, is never reported deadlocked. Why: each is an authoring error in a reviewed chart. The Unreachable rule is proved sound in Lean 4 on a model of the core of the algorithm, for a chart that satisfies `Chart.WF` (`Chart.not_mem_unreachable`, [lean/README.md](lean/README.md)). Tests, not proofs, check that the charts `resolve` accepts satisfy it, and an oracle test checks the interpreter and `validate_all` against the model. No proof covers the Deadlock rule.
 4. **Depth is bounded from the first read.** `parse_xml`, `parse_json` and the XState readers refuse a state deeper than depth 64 (65 levels, a top-level state at depth 0) while they read, and so do `validate`, `resolve`, the checks of a resolved chart, the code generator, `to_xml` and `to_xstate`. Actions nest at most 32 levels below a top-level action. The untrusted entries default to depth 20 (`InputLimits::max_depth`). The one way deeper: pass the same `Depth`, at most `Depth::CEILING` (128, 129 levels), to the `_with` form of every step the chart takes: `parse_xml_with` (`XmlOptions::with_max_depth`) or `parse_json_with` (`InputLimits::with_max_depth`), `validate_with`, `resolve_with` (`ResolveLimits::with_max_depth`), `check_with`, `Machine::try_new_with`, `state_graph_with`, `generate_with` and the writers' `_with` forms. A default form at a later step refuses the deeper chart. `resolve` also bounds states, transitions and entry sets (`ResolveLimits`). The Recommendation sets no limit. Why: work, memory and stack stay bounded on any input.
-5. **A history state may write no transition.** `parse_xml`, `validate`, `resolve`, the untrusted readers, the interpreter and the code generator accept a `<history>` with no `<transition>` child, and take the parent's default entry as its default: when nothing is recorded, the history state enters the states the parent enters by default. `validate_report` and `warnings` list it as `Warning::HistoryWithoutDefault`. Section 3.10.2 requires the child: the `<transition>` of `<history>` "Occurs once". A `<transition>` that names no target is refused (`HistoryTransitionWithoutTarget`). Why: leaving the default out is a common authoring form, and the parent's default entry is the natural default, as other statechart libraries read it.
+5. **A history state may write no transition.** `parse_xml`, `validate`, `resolve`, the untrusted readers, the interpreter and the code generator accept a `<history>` with no `<transition>` child, and take the parent's default entry as its default: when nothing is recorded, the history state enters the states the parent enters by default. `validate_report` and `warnings` list it as `Warning::HistoryWithoutDefault`. Section 3.10.2 requires the child: the `<transition>` of `<history>` "Occurs once". A `<transition>` that names no target is refused (`HistoryTransitionWithoutTarget`). Why: leaving the default out is a common authoring form, and the parent's default entry is the natural default.
+6. **The untrusted readers hold identifiers to ASCII.** `parse_untrusted`, `parse_json_untrusted`, `parse_xstate_untrusted` and `sanitize::check` refuse an id, an id reference, an event name or any other identifier field that holds a character outside `A-Z a-z 0-9 _ - . :` (`ScxmlError::UnsafeIdentifier`). So they refuse valid ids such as `état`: the Recommendation types ids as XML IDs, which take letters of any script. `parse_xml`, `validate`, `to_xml`, `parse_json`, `resolve` and the interpreter accept such ids; the code generator needs a name override for them. Why: an identifier from an outside source carries no mixed-script look-alike and no bidirectional mark. [SECURITY.md](SECURITY.md) gives the rule.
 
 ### Where the crate differs from Appendix D's pseudocode
 
@@ -136,6 +139,7 @@ The crate departs from the [Recommendation](https://www.w3.org/TR/scxml/) by des
 - **Completion walks up through parallel states.** After a final state's parent raises `done.state`, each parallel ancestor whose regions are all final raises `done.state.<id>`, innermost first, once (section 3.1.3). The pseudocode checks only the grandparent, so a parallel state whose last region to finish is itself parallel never completes.
 - **The domain is taken before the exits.** A transition exits and enters below one domain, taken from the recorded values as they stand before its exits (section 3.13, and `getTransitionDomain`'s prose). The pseudocode takes it again after `exitStates` has recorded them, so a row from inside the one region of a parallel state into its deep history state, with nothing recorded yet, would exit the parallel state and not enter it again.
 - **History states are replaced before the entry set is built.** A transition or initial list enters the states its history states restore or default to, all at once (sections 3.10.2 and 3.13). The pseudocode completes the parent's parallel states after each history state, so a region completed by default for one gets a second child from the next.
+- **The content of a microstep's transitions runs in document order.** When a state's transition is taken in one microstep with one of a state below it, their content runs in the document order of the transitions: the transition written first runs first (section 3.13). The pseudocode runs it in the order the atomic states selected them.
 
 ### Extensions
 
@@ -143,7 +147,7 @@ The crate departs from the [Recommendation](https://www.w3.org/TR/scxml/) by des
 |-----------|---------|
 | `delay="PT30M"` on `<transition>` | ISO 8601 duration for deadline-triggered transitions |
 | `gnomes:quorum="3"` on `<transition>` | Approval quorum for governance workflows |
-| Any other `gnomes:*` attribute on `<scxml>`, a state or a transition | Kept as extension data (`extensions`) and written back, never interpreted |
+| Any other `gnomes:*` attribute on `<scxml>`, a state or a transition | Kept as extension data (`extensions`) and written back, never interpreted; `Statechart::extension_names` lists them and `resolve::SourceMap` reads them per row (example `annotations`) |
 
 ---
 
@@ -180,8 +184,8 @@ Use `parse_untrusted()` for SCXML and `parse_json_untrusted()` for JSON from out
 
 ## FAQ
 
-**How is this different from XState?**
-[XState](https://stately.ai/) is a TypeScript runtime with its own JSON dialect. This crate is a Rust document model for W3C SCXML, and its default build executes nothing. The `xstate` feature carries definitions between the two, within the limits its rustdoc states.
+**Does it read XState machines?**
+The `xstate` feature reads and writes XState v5 machine JSON, within the limits its rustdoc states.
 
 More answers: [docs/faq.md](docs/faq.md).
 
@@ -191,7 +195,7 @@ More answers: [docs/faq.md](docs/faq.md).
 
 - [API reference](https://docs.rs/scxml) on docs.rs
 - [Live demo](https://gnomesofzurich.github.io/scxml/), deployed on every push to `main`; local development in [demo/README.md](demo/README.md)
-- [examples/README.md](examples/README.md): the example charts, and code generation from a `build.rs`
+- [examples/README.md](examples/README.md): the example charts, the five Rust examples, and code generation from a `build.rs`
 - [docs/capabilities.md](docs/capabilities.md), [docs/architecture.md](docs/architecture.md), [docs/performance.md](docs/performance.md), [docs/faq.md](docs/faq.md), [docs/appendix-d.md](docs/appendix-d.md)
 - [CHANGELOG.md](CHANGELOG.md), [ROADMAP.md](ROADMAP.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md)
 

@@ -11,7 +11,9 @@ use crate::error::{Field, IdKind, Limit, Result, ScxmlError, TextFault};
 use crate::model::action::{action_depth_past_bound, state_action_lists};
 use crate::model::statechart::Extension;
 use crate::model::*;
-use crate::parse::xml_syntax::{ExtensionFault, extension_fault, is_xml_char};
+use crate::parse::xml_syntax::{
+    ExtensionFault, extension_fault, first_non_ncname_char, is_xml_char,
+};
 
 mod content;
 
@@ -242,6 +244,9 @@ fn attr(out: &mut impl fmt::Write, name: &str, value: &str) -> fmt::Result {
 ///   `xml:space="preserve"`, which `parse_xml` honours.
 /// - The characters U+007F to U+009F, DEL and the controls after it, are
 ///   written as character references and read back as themselves.
+/// - Each transition stands among its state's children before the child
+///   its `children_before` counts up to, or after them all when the count
+///   passes the last.
 /// - The states, and the actions of each state, are written in walks that
 ///   keep their own stack, every level of them; each level is indented by
 ///   two spaces, down to the deepest line a chart that is written can hold
@@ -254,6 +259,12 @@ fn attr(out: &mut impl fmt::Write, name: &str, value: &str) -> fmt::Result {
 /// The writer refuses every chart whose document `parse_xml` would refuse
 /// or read as another chart (see Errors), so `parse_xml` reads every
 /// document it writes back equal to the chart, inline content included.
+/// The writer writes `children_before` as the place it gives, not as stored.
+/// A transition stands among its state's children at its place: the largest
+/// [`children_before`](crate::Transition::children_before) of it and the
+/// transitions written before it, capped at the number of children. It
+/// reads back as that place, which equals the field on every chart
+/// `parse_xml` reads, so the chart resolves to the same IR.
 /// The plain forms refuse a state deeper than [`crate::DEFAULT_MAX_DEPTH`],
 /// the depth `parse_xml` reads; [`write_xml_with`] and [`to_xml_with`]
 /// refuse one deeper than their `max_depth`, and
@@ -282,7 +293,7 @@ fn attr(out: &mut impl fmt::Write, name: &str, value: &str) -> fmt::Result {
 ///   document in that namespace.
 /// - [`ScxmlError::UnsafeText`] for a string in a free-text position that
 ///   holds a character XML 1.0 cannot hold, as text or as a reference
-///   (U+0000 to U+001F but tab, line feed and carriage return; U+FFFE;
+///   (U+0000 to U+001F except tab, line feed and carriage return; U+FFFE;
 ///   U+FFFF), with its [`Field`] and the first such character; and for
 ///   inline content, in its field, that is not well-formed element content
 ///   where it stands or does not read back as itself there, with
@@ -313,6 +324,13 @@ fn attr(out: &mut impl fmt::Write, name: &str, value: &str) -> fmt::Result {
 ///   refuses one with white space inside, and splits an initial, a target
 ///   or a namelist at white space. [`ScxmlError::EmptyStateId`] for an
 ///   empty state id, with its pre-order position.
+/// - [`ScxmlError::UnsafeIdentifier`] for an id that is not an NCName, an
+///   XML name without a colon, the type the Recommendation gives ids, since
+///   the reader refuses it. The rule covers a state id, data id, initial id
+///   and transition target, and the id of a send or an invocation and the
+///   `sendid` of a cancel written as a non-empty value. The refusal names
+///   the first character that breaks the rule. It is checked after the rule
+///   above for the same string.
 /// - [`ScxmlError::DuplicateId`] of kind `Data` for a data id declared a
 ///   second time, in the chart's data model or in a state's.
 /// - [`ScxmlError::DepthLimitExceeded`] for a state deeper than
@@ -406,7 +424,7 @@ fn check(chart: &Statechart, limit: usize) -> Result<()> {
         text(Field::ChartDatamodel, language, at)?;
     }
     for id in &chart.initial {
-        identifier(Field::ChartInitial, id, at)?;
+        xml_id(Field::ChartInitial, id, at)?;
     }
     let mut data_ids: HashSet<&str> = HashSet::new();
     // The chart's data items stand at the third level of the document:
@@ -545,6 +563,34 @@ fn identifier(context: Field, id: &str, at: At<'_>) -> Result<()> {
     }
 }
 
+/// Checks an id or id reference in the field `context`: first as
+/// [`identifier`] does, then refuses its first character that keeps it from
+/// being an NCName, since the reader refuses that.
+fn xml_id(context: Field, id: &str, at: At<'_>) -> Result<()> {
+    identifier(context, id, at)?;
+    match first_non_ncname_char(id) {
+        Some(c) => Err(ScxmlError::UnsafeIdentifier {
+            context,
+            state: at.state.map(str::to_string),
+            transition: at.transition,
+            id: id.to_string(),
+            fault: TextFault::Character(c),
+        }),
+        None => Ok(()),
+    }
+}
+
+/// Checks the `id` of a send or an invocation, or the `sendid` of a cancel.
+/// A value is an id, as [`xml_id`] checks it, unless it is empty, which the
+/// reader reads back as itself. An expression is free text.
+fn id_pair(pair: &ValueOrExpr, as_value: Field, as_expr: Field, at: At<'_>) -> Result<()> {
+    match pair {
+        ValueOrExpr::Value(v) if v.is_empty() => Ok(()),
+        ValueOrExpr::Value(v) => xml_id(as_value, v, at),
+        ValueOrExpr::Expr(e) => text(as_expr, e, at),
+    }
+}
+
 /// The extension attributes of `element`, each written as
 /// `gnomes:name="value"`: refused at the first name that is not an XML name
 /// without a colon (empty, or at its first character that breaks the
@@ -630,7 +676,7 @@ fn data_item<'a>(
     seen: &mut HashSet<&'a str>,
     holder: Holder,
 ) -> Result<()> {
-    identifier(Field::DataId, &item.id, at)?;
+    xml_id(Field::DataId, &item.id, at)?;
     if !seen.insert(item.id.as_str()) {
         return Err(ScxmlError::DuplicateId {
             kind: IdKind::Data,
@@ -678,7 +724,7 @@ fn check_state<'a>(
         state: Some(&state.id),
         transition: None,
     };
-    identifier(Field::StateId, &state.id, own)?;
+    xml_id(Field::StateId, &state.id, own)?;
     let tag = match state.kind {
         StateKind::History(_) => "history",
         _ => tag_of(state),
@@ -696,7 +742,7 @@ fn check_state<'a>(
         });
     }
     for id in &state.initial {
-        identifier(Field::StateInitial, id, own)?;
+        xml_id(Field::StateInitial, id, own)?;
     }
     // `<initial>`, its `<transition>`, then the actions.
     check_actions(&state.initial_actions, own, element.child().child().child())?;
@@ -726,7 +772,7 @@ fn check_state<'a>(
             pair_text(src, Field::InvokeSrc, Field::InvokeSrcExpr, own)?;
         }
         if let Some(id) = &invoke.id {
-            pair_text(id, Field::InvokeId, Field::InvokeIdLocation, own)?;
+            id_pair(id, Field::InvokeId, Field::InvokeIdLocation, own)?;
         }
         match &invoke.data {
             InvokeData::Namelist(names) => namelist(Field::InvokeNamelist, names, own)?,
@@ -757,7 +803,7 @@ fn check_state<'a>(
             text(Field::TransitionCond, guard, at)?;
         }
         for target in &t.targets {
-            identifier(Field::TransitionTarget, target, at)?;
+            xml_id(Field::TransitionTarget, target, at)?;
         }
         if let Some(delay) = &t.delay {
             text(Field::TransitionDelay, delay, at)?;
@@ -900,7 +946,7 @@ fn check_actions(actions: &[Action], at: At<'_>, holder: Holder) -> Result<()> {
                     pair_text(t, Field::SendType, Field::SendTypeExpr, at)?;
                 }
                 if let Some(i) = id {
-                    pair_text(i, Field::SendId, Field::SendIdLocation, at)?;
+                    id_pair(i, Field::SendId, Field::SendIdLocation, at)?;
                 }
                 if let Some(d) = delay {
                     pair_text(d, Field::SendDelay, Field::SendDelayExpr, at)?;
@@ -941,7 +987,7 @@ fn check_actions(actions: &[Action], at: At<'_>, holder: Holder) -> Result<()> {
                 }
             }
             ActionKind::Cancel { sendid } => {
-                pair_text(sendid, Field::CancelSendId, Field::CancelSendIdExpr, at)?;
+                id_pair(sendid, Field::CancelSendId, Field::CancelSendIdExpr, at)?;
             }
             ActionKind::If {
                 cond,
@@ -1033,15 +1079,85 @@ fn write_document(chart: &Statechart, out: &mut impl fmt::Write) -> fmt::Result 
     // and closes when it leaves it. A top-level state is at depth 0, as in
     // the parser and every other walker; the indentation is one level
     // deeper than the depth. `check` has refused a history state with
-    // children, so `<history>` is written whole as the walk enters it.
+    // children, so `<history>` is written whole as the walk enters it. Each
+    // transition stands among its state's children at its place, before
+    // the child its `children_before` counts up to.
+    let mut open: Vec<Placing<'_>> = Vec::new();
     for visit in chart.walk() {
         match visit {
-            Visit::Enter { state, depth, .. } => open_state_xml(out, state, depth, &cache)?,
-            Visit::Leave { state, depth, .. } => close_state_xml(out, state, depth, &cache)?,
+            Visit::Enter { state, depth, .. } => {
+                open_state_xml(out, state, depth, &cache)?;
+                let mut placing = Placing::new(state);
+                placing.write_placed(out, depth, &cache)?;
+                open.push(placing);
+            }
+            Visit::Leave { state, depth, .. } => {
+                if let Some(mut placing) = open.pop() {
+                    placing.done = state.children.len();
+                    placing.write_placed(out, depth, &cache)?;
+                }
+                close_state_xml(out, state, depth, &cache)?;
+                if let Some(parent) = open.last_mut() {
+                    parent.done += 1;
+                    parent.write_placed(out, depth.saturating_sub(1), &cache)?;
+                }
+            }
         }
     }
 
     out.write_str("</scxml>\n")
+}
+
+/// The transitions of a state the walk holds open, written as its children
+/// close. A transition stands after `done` children when its place, the
+/// largest `children_before` of it and the transitions written before it,
+/// is at most `done`. A history state's transitions are written with its
+/// element, so none is left to place.
+struct Placing<'a> {
+    state: &'a State,
+    /// The children closed so far. Once the state closes it counts them all,
+    /// so every transition left is written then.
+    done: usize,
+    /// The first transition not written yet.
+    next: usize,
+    /// The largest `children_before` of the transitions written so far.
+    reach: u32,
+}
+
+impl<'a> Placing<'a> {
+    fn new(state: &'a State) -> Self {
+        let next = match state.kind {
+            StateKind::History(_) => state.transitions.len(),
+            _ => 0,
+        };
+        Self {
+            state,
+            done: 0,
+            next,
+            reach: 0,
+        }
+    }
+
+    /// Write the transitions whose place is reached, the state at `depth`.
+    fn write_placed(
+        &mut self,
+        out: &mut impl fmt::Write,
+        depth: usize,
+        cache: &IndentCache,
+    ) -> fmt::Result {
+        let closed = self.done >= self.state.children.len();
+        while let Some(t) = self.state.transitions.get(self.next) {
+            let reach = self.reach.max(t.children_before);
+            let fits = usize::try_from(reach).is_ok_and(|r| r <= self.done);
+            if !closed && !fits {
+                break;
+            }
+            emit_transition_xml(out, t, depth + 2, cache)?;
+            self.reach = reach;
+            self.next += 1;
+        }
+        Ok(())
+    }
 }
 
 /// A data model as `<datamodel>` at indentation level `level`, each item
@@ -1198,6 +1314,11 @@ fn uses_extension(chart: &Statechart) -> bool {
 /// returns `write_xml`'s result, which for a `String` is `Err` only for a
 /// chart `write_xml` refuses. [`to_xml_with`] writes under a depth limit the
 /// caller gives.
+///
+/// Every state is written with its id. A state `parse_xml` read without one
+/// is written with the id the reader generated (`_state1`, `_state2` and so
+/// on; section 3.14 allows any unique form). A transition added to the
+/// document, or to the chart read back, may then target the state.
 pub fn to_xml(chart: &Statechart) -> Result<String> {
     to_xml_with(chart, Depth::DEFAULT)
 }
@@ -1240,8 +1361,8 @@ fn is_simple_leaf(state: &State) -> bool {
 
 /// The lines of a state written as the walk enters it: a whole
 /// `<history>`, a whole empty element, or the opening tag with its data
-/// model, its `<initial>`, the entry and exit actions, its done data, the
-/// invocations and the transitions, before the children.
+/// model, its `<initial>`, the entry and exit actions, its done data and
+/// the invocations, before the transitions and the children.
 fn open_state_xml(
     out: &mut impl fmt::Write,
     state: &State,
@@ -1359,14 +1480,11 @@ fn open_state_xml(
         out.write_str("</donedata>\n")?;
     }
 
-    // Invocations, each with every field.
+    // Invocations, each with every field. The transitions follow, each at
+    // its place among the children, as the walk of `write_document` writes
+    // them.
     for invoke in &state.invokes {
         write_invoke(out, invoke, level + 1, cache)?;
-    }
-
-    // Transitions.
-    for t in &state.transitions {
-        emit_transition_xml(out, t, level + 1, cache)?;
     }
     Ok(())
 }

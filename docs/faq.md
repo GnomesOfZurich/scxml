@@ -22,4 +22,4 @@ Multi-tenant systems load many workflow definitions on demand, and re-parsing XM
 Full compliance means ECMAScript evaluation and `<invoke>` child sessions: embedding a JavaScript engine and acting as an execution environment. This crate does neither. The reference interpreter runs the W3C algorithm and leaves guards, actions and invocations to the caller. The README's [coverage table](../README.md#w3c-scxml-coverage) lists the scope, and [Departures from the Recommendation](../README.md#departures-from-the-recommendation) lists where the crate reads the text differently by design.
 
 **Can I run this in production?**
-Yes. Under `0.x` semver the public API may still change; a breaking change bumps the minor version (`0.2` → `0.3`).
+Yes. Under `0.x` semver the public API may still change; a breaking change bumps the minor version (`0.3` → `0.4`).

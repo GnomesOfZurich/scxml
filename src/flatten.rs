@@ -69,7 +69,8 @@ pub struct FlatTransition {
 /// [`walk`](Statechart::walk), which keeps its own stack, so every state at
 /// every depth is listed, in document order, with its parent and its depth.
 /// Transitions are denormalized to source→target pairs (one per target for
-/// multi-target transitions), in document order.
+/// multi-target transitions), by source state in document order, then each
+/// state's transitions in the order written.
 ///
 /// For each transition as one edge with all its targets, its event
 /// descriptors, guard, delay, quorum and type as fields, and every default

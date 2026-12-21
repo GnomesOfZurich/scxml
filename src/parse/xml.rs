@@ -18,13 +18,13 @@ use quick_xml::name::{
     Namespace, NamespaceError, NamespaceResolver, PrefixDeclaration, ResolveResult,
 };
 
-use crate::error::{Bounded, IdKind, Limit, Warning, bounded};
+use crate::error::{Bounded, Field, IdKind, Limit, TextFault, Warning, bounded};
 use crate::parse::sanitize::InputLimits;
 pub use crate::parse::span::{Span, SpanTable};
 use crate::parse::span::{SpanBuilder, StateSpans};
 use crate::parse::xml_syntax::{
-    Replacement, TagFault, char_name, is_ncname, is_qualified_name, is_xml_char, resolve_reference,
-    tag_fault,
+    Replacement, TagFault, char_name, first_non_ncname_char, is_ncname, is_qualified_name,
+    is_xml_char, resolve_reference, tag_fault,
 };
 
 /// The SCXML namespace.
@@ -156,13 +156,35 @@ const SCANNED_ATTRIBUTES: usize = 16;
 /// attribute. An initial on a `<parallel>`, a `<final>` or
 /// a `<state>` without child states is [`ScxmlError::InitialNotAllowed`].
 /// A document without an `initial` on `<scxml>` reads to an empty list, the
-/// default entry into the first top-level state. The `id` of a state or a data item is
-/// read without its surrounding whitespace, and one that is empty or holds
-/// whitespace inside is refused, as is a data id declared a second time
-/// anywhere in the document. The `name` of `<scxml>`, `<param>`,
-/// `<gnomes:action>` and `<gnomes:param>` is read without the XML white
-/// space around it, as SCXML's `xsd:NMTOKEN` collapses it. The data of
-/// several top-level `<datamodel>`
+/// default entry into the first top-level state.
+///
+/// The `id` of a state or a data item is read without the white space
+/// around it. One that is then empty or holds white space is refused, and
+/// so is a data id declared twice anywhere in the document.
+///
+/// Ids are NCNames, as the Recommendation types them (`xsd:ID` and
+/// `xsd:IDREF`): XML names of any script, without a colon, that start with
+/// a letter or `_`. The rule holds for the id of a state, a data item, a
+/// send and an invocation, and for each id of an `initial`, a `target` and
+/// the `sendid` of a `<cancel>`. An id that is not an NCName, such as `2`,
+/// `-a` or `a:b`, is [`ScxmlError::UnsafeIdentifier`], naming the field,
+/// the id and its first character that breaks the rule. The id of a send
+/// or an invocation and a `sendid` are read without the white space around
+/// them; one that is then empty is kept empty and not checked.
+///
+/// A `<data>` must carry an `id`. A `<state>`, `<parallel>`, `<final>` or
+/// `<history>` need not (section 3.14): the reader gives it the id
+/// `_state1`, `_state2` and so on, in document order. A generated id is
+/// never a name the document writes as an id or names in an `initial`, a
+/// `target` or a `sendid`, so no transition targets the state. Nor does it
+/// match such a name in its ASCII letters and digits, read without case,
+/// so the code generator gives the state a Rust name of its own. A warning
+/// or refusal raised while the reader reads such a state names it by the
+/// empty id.
+///
+/// The `name` of `<scxml>`, `<param>`, `<gnomes:action>` and
+/// `<gnomes:param>` is read without the white space around it, as SCXML's
+/// `xsd:NMTOKEN` collapses it. The data of several top-level `<datamodel>`
 /// blocks joins the chart's data list in document order, and a state's
 /// `<datamodel>` goes to that state's [`State::datamodel`]. A `<data>` holds
 /// at most one of `expr`, `src` and content: its content, as written between
@@ -529,10 +551,152 @@ fn read(
         spans: keep_spans.then(SpanBuilder::new),
         spare_state: None,
         spare_list: None,
+        unnamed: 0,
     };
-    let chart = parser.document()?;
+    let mut chart = parser.document()?;
+    if parser.unnamed > 0 {
+        let ids = generated_ids(&chart, parser.unnamed);
+        for (index, id) in name_unnamed(&mut chart, ids) {
+            if let Some(spans) = &mut parser.spans {
+                spans.name(index, &id);
+            }
+        }
+    }
     let spans = parser.spans.map(SpanBuilder::finish).unwrap_or_default();
     Ok((chart, parser.warnings, spans))
+}
+
+/// Refuses the first of `ids`, the tokens of an `initial` or a `target` in
+/// the field `context`, that is not an NCName. The refusal is
+/// [`ScxmlError::UnsafeIdentifier`] and names the first character that
+/// breaks the rule, the state that holds the token and the transition's
+/// position among the state's transitions.
+fn not_ncname_among(
+    ids: &[CompactString],
+    context: Field,
+    state: Option<&str>,
+    transition: Option<usize>,
+) -> Result<()> {
+    for id in ids {
+        if let Some(c) = first_non_ncname_char(id) {
+            return Err(ScxmlError::UnsafeIdentifier {
+                context,
+                state: state.map(str::to_string),
+                transition,
+                id: id.to_string(),
+                fault: TextFault::Character(c),
+            });
+        }
+    }
+    Ok(())
+}
+
+/// The ids of the `count` states the document writes without one, in
+/// document order. Section 3.14 asks for a unique id generated at load, in
+/// any format. The reader takes `_state1`, `_state2` and so on, and skips
+/// every name the document writes as an id (of a state, a data item, a send
+/// or an invocation) or names in an `initial`, a `target` or a `sendid`. So
+/// each generated id is unique, and no reference in the document names its
+/// state, as section 3.14 requires.
+///
+/// It also skips every candidate whose ASCII letters and digits, read
+/// without case, match those of such a name. The code generator names a
+/// state by the ASCII letters and digits of its id, with the case changed
+/// and, in a constant, underscores added, so a generated id never takes the
+/// Rust name of a written one: `state1`, `State1`, `state_1` and `s-tate1`
+/// each make the reader skip `_state1`.
+fn generated_ids(chart: &Statechart, count: usize) -> Vec<CompactString> {
+    let folded: std::collections::HashSet<String> = written_names(chart)
+        .into_iter()
+        .map(letters_and_digits)
+        .collect();
+    let mut ids = Vec::with_capacity(count);
+    let mut n = 0usize;
+    while ids.len() < count {
+        n += 1;
+        let id = compact_str::format_compact!("_state{n}");
+        if !folded.contains(&letters_and_digits(&id)) {
+            ids.push(id);
+        }
+    }
+    ids
+}
+
+/// The ASCII letters and digits of `name`, in order, in upper case.
+fn letters_and_digits(name: &str) -> String {
+    name.chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
+}
+
+/// Every name `chart` holds as an id, or as an id reference in an initial
+/// list, a target or the `sendid` of a cancel, each written as a value.
+fn written_names(chart: &Statechart) -> std::collections::HashSet<&str> {
+    let mut names = std::collections::HashSet::new();
+    names.extend(chart.initial.iter().map(CompactString::as_str));
+    names.extend(chart.datamodel.items.iter().map(|item| item.id.as_str()));
+    let mut lists: Vec<&[Action]> = Vec::new();
+    for visit in chart.walk() {
+        let Visit::Enter { state, .. } = visit else {
+            continue;
+        };
+        names.insert(state.id.as_str());
+        names.extend(state.initial.iter().map(CompactString::as_str));
+        names.extend(state.datamodel.items.iter().map(|item| item.id.as_str()));
+        for t in &state.transitions {
+            names.extend(t.targets.iter().map(CompactString::as_str));
+        }
+        for invoke in &state.invokes {
+            if let Some(ValueOrExpr::Value(id)) = &invoke.id {
+                names.insert(id.as_str());
+            }
+        }
+        lists.extend(crate::model::action::state_action_lists(state));
+        while let Some(list) = lists.pop() {
+            for action in list {
+                match &action.kind {
+                    ActionKind::Send {
+                        id: Some(ValueOrExpr::Value(id)),
+                        ..
+                    }
+                    | ActionKind::Cancel {
+                        sendid: ValueOrExpr::Value(id),
+                    } => {
+                        names.insert(id.as_str());
+                    }
+                    _ => {}
+                }
+                lists.extend(crate::model::action::nested_lists(action));
+            }
+        }
+    }
+    names
+}
+
+/// Give each state of `chart` that holds the empty id the next of `ids`, in
+/// document order. Returns the pre-order position of each state named, with
+/// its id.
+fn name_unnamed(chart: &mut Statechart, ids: Vec<CompactString>) -> Vec<(usize, CompactString)> {
+    let mut ids = ids.into_iter();
+    let mut named = Vec::new();
+    let mut index = 0usize;
+    let mut stack = vec![chart.states.iter_mut()];
+    while let Some(top) = stack.last_mut() {
+        let Some(state) = top.next() else {
+            stack.pop();
+            continue;
+        };
+        if state.id.is_empty()
+            && let Some(id) = ids.next()
+        {
+            state.id.clone_from(&id);
+            named.push((index, id));
+        }
+        index += 1;
+        stack.push(state.children.iter_mut());
+    }
+    named
 }
 
 /// How an element's namespace is read.
@@ -1011,6 +1175,9 @@ struct Parser<'a> {
     /// opens: siblings take turns in one box.
     spare_state: Option<Box<StateFrame>>,
     spare_list: Option<Box<ActionsFrame>>,
+    /// The states read so far that the document writes without an id,
+    /// which hold the empty id until the document is read.
+    unnamed: usize,
 }
 
 /// The value of an `xml:space` attribute (XML 1.0 section 2.10):
@@ -1868,12 +2035,15 @@ impl<'a> Parser<'a> {
     /// An `initial` attribute: a list of ids separated by XML whitespace
     /// (IDREFS), every one kept in order. Whitespace around an id is not
     /// part of it. An attribute with no id (empty, or only whitespace) is
-    /// [`ScxmlError::InvalidAttribute`]. `element` is the name of the element
-    /// that carries it.
+    /// [`ScxmlError::InvalidAttribute`], and an id that is not an NCName is
+    /// [`ScxmlError::UnsafeIdentifier`]. `element` is the name of the
+    /// element that carries it, and `owner` the id of its state, `None` for
+    /// `<scxml>`.
     fn initial_list(
         &mut self,
         e: &Elem<'_>,
         element: &'static str,
+        owner: Option<&str>,
     ) -> Result<Option<Vec<CompactString>>> {
         let Some(value) = e.value("initial") else {
             return Ok(None);
@@ -1887,23 +2057,68 @@ impl<'a> Parser<'a> {
                 value: value.to_string(),
             });
         }
+        let context = match owner {
+            None => Field::ChartInitial,
+            Some(_) => Field::StateInitial,
+        };
+        not_ncname_among(&ids, context, owner, None)?;
         Ok(Some(ids))
     }
 
-    /// The `id` attribute of a state or data element. The standard types it
-    /// as an XML ID, a single name whose surrounding whitespace is not part
-    /// of it, so that whitespace is removed; an id that is empty or holds
-    /// whitespace inside is [`ScxmlError::InvalidAttribute`] with the value
-    /// as written, since no target or initial could name it. The value is
-    /// taken out of the element.
+    /// The required `id` attribute of a data element, read by
+    /// [`Self::written_id`].
     fn id_attr(&self, e: &mut Elem<'_>, element: &'static str) -> Result<CompactString> {
         let value = e.take("id").ok_or_else(|| Self::missing(element, "id"))?;
+        self.written_id(value, element, Field::DataId)
+    }
+
+    /// The optional `id` attribute (section 3.14) of a `<state>`,
+    /// `<parallel>`, `<final>` or `<history>`, read by [`Self::written_id`].
+    /// An element without one gets the empty id, which [`name_unnamed`]
+    /// replaces once the document is read.
+    fn state_id_attr(&mut self, e: &mut Elem<'_>, element: &'static str) -> Result<CompactString> {
+        match e.take("id") {
+            Some(value) => self.written_id(value, element, Field::StateId),
+            None => {
+                self.unnamed += 1;
+                Ok(CompactString::default())
+            }
+        }
+    }
+
+    /// An `id` as written, in the field `context`, with the white space
+    /// around it removed: the standard types it as an XML ID, one name.
+    ///
+    /// An id that is then empty or holds white space inside is
+    /// [`ScxmlError::InvalidAttribute`] with the value as written, since no
+    /// target or initial could name it. An id that is not an NCName is
+    /// [`ScxmlError::UnsafeIdentifier`]. It names the first character that
+    /// breaks the rule and the state: the state itself for a state id, the
+    /// state that holds the data model for a data id.
+    fn written_id(
+        &self,
+        value: CompactString,
+        element: &'static str,
+        context: Field,
+    ) -> Result<CompactString> {
         let id = value.trim_matches(is_xml_space);
         if id.is_empty() || id.contains(is_xml_space) {
             return Err(ScxmlError::InvalidAttribute {
                 element,
                 attribute: "id",
                 value: value.to_string(),
+            });
+        }
+        if let Some(c) = first_non_ncname_char(id) {
+            return Err(ScxmlError::UnsafeIdentifier {
+                context,
+                state: match context {
+                    Field::StateId => Some(id.to_string()),
+                    _ => self.state_id(),
+                },
+                transition: None,
+                id: id.to_string(),
+                fault: TextFault::Character(c),
             });
         }
         if id.len() == value.len() {
@@ -1926,7 +2141,7 @@ impl<'a> Parser<'a> {
         {
             spans.chart(span);
         }
-        let initial = self.initial_list(&e, "scxml")?.unwrap_or_default();
+        let initial = self.initial_list(&e, "scxml", None)?.unwrap_or_default();
         let name = e.name_attr();
         let datamodel_language = e.attr("datamodel");
         let extensions = e.extensions();
@@ -2231,11 +2446,11 @@ impl<'a> Parser<'a> {
         hint: StateKind,
         depth: usize,
     ) -> Result<Step<State>> {
-        let id = self.id_attr(&mut e, state_element(hint))?;
+        let id = self.state_id_attr(&mut e, state_element(hint))?;
         if hint != StateKind::Compound && e.value("initial").is_some() {
             return Err(ScxmlError::InitialNotAllowed(id.to_string()));
         }
-        let initial_attr = self.initial_list(&e, state_element(hint))?;
+        let initial_attr = self.initial_list(&e, state_element(hint), Some(&id))?;
         let index = self.state_span(&id, &e);
         self.state_ids.push(id.clone());
         let mut frame = StateFrame {
@@ -2307,7 +2522,7 @@ impl<'a> Parser<'a> {
     /// A `<history>`, which the caller has checked against the depth limit
     /// and counted. Its one child the reader reads is a `<transition>`.
     fn open_history(&mut self, mut e: Elem<'a>) -> Result<Step<State>> {
-        let id = self.id_attr(&mut e, "history")?;
+        let id = self.state_id_attr(&mut e, "history")?;
         let kind = match e.value("type") {
             None | Some("shallow") => HistoryKind::Shallow,
             Some("deep") => HistoryKind::Deep,
@@ -2408,6 +2623,7 @@ impl<'a> Parser<'a> {
         if targets.is_empty() {
             return Err(Self::missing("transition", "target"));
         }
+        not_ncname_among(&targets, Field::StateInitial, Some(id), None)?;
         Ok(targets)
     }
 
@@ -2455,8 +2671,15 @@ impl<'a> Parser<'a> {
             delay: e.take("delay"),
             quorum,
             extensions: e.extensions(),
+            children_before: u32::try_from(parts.children.len()).unwrap_or(u32::MAX),
         };
         self.count_targets(transition.targets.len())?;
+        not_ncname_among(
+            &transition.targets,
+            Field::TransitionTarget,
+            self.state_ids.last().map(CompactString::as_str),
+            Some(parts.transitions.len()),
+        )?;
         parts.transition_spans.extend(span);
         if e.empty {
             parts.transitions.push(transition);
@@ -2627,7 +2850,7 @@ impl<'a> Parser<'a> {
             }
             Tag::Cancel => {
                 let sendid = self
-                    .pair(&e, "sendid", "sendidexpr")?
+                    .id_value(self.pair(&e, "sendid", "sendidexpr")?, Field::CancelSendId)?
                     .unwrap_or_else(|| ValueOrExpr::Value(CompactString::default()));
                 self.finish_childless(&e)?;
                 ActionKind::Cancel { sendid }
@@ -2875,6 +3098,32 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// The value form of the `id` of a `<send>` or an `<invoke>`, or of the
+    /// `sendid` of a `<cancel>`, in the field `context`. It is an XML ID or
+    /// IDREF, read without the XML white space around it. One that is then
+    /// empty stays the empty value, which is how the model holds a
+    /// `<cancel>` without either attribute. Any other that is not an NCName
+    /// is [`ScxmlError::UnsafeIdentifier`], naming the state that holds it.
+    fn id_value(&self, pair: Option<ValueOrExpr>, context: Field) -> Result<Option<ValueOrExpr>> {
+        let Some(ValueOrExpr::Value(value)) = pair else {
+            return Ok(pair);
+        };
+        let id = value.trim_matches(is_xml_space);
+        if let Some(c) = first_non_ncname_char(id) {
+            return Err(ScxmlError::UnsafeIdentifier {
+                context,
+                state: self.state_id(),
+                transition: None,
+                id: id.to_string(),
+                fault: TextFault::Character(c),
+            });
+        }
+        if id.len() == value.len() {
+            return Ok(Some(ValueOrExpr::Value(value)));
+        }
+        Ok(Some(ValueOrExpr::Value(CompactString::from(id))))
+    }
+
     /// The ids of a `namelist` attribute, split by XML white space.
     fn namelist(e: &Elem<'_>) -> Option<Vec<CompactString>> {
         e.value("namelist")
@@ -2888,7 +3137,7 @@ impl<'a> Parser<'a> {
         let event = self.pair(e, "event", "eventexpr")?;
         let target = self.pair(e, "target", "targetexpr")?;
         let send_type = self.pair(e, "type", "typeexpr")?;
-        let id = self.pair(e, "id", "idlocation")?;
+        let id = self.id_value(self.pair(e, "id", "idlocation")?, Field::SendId)?;
         let delay = self.pair(e, "delay", "delayexpr")?;
         let namelist = Self::namelist(e);
         let content_allowed = event.is_none() && namelist.is_none();
@@ -2992,7 +3241,7 @@ impl<'a> Parser<'a> {
     fn open_invoke(&mut self, e: &Elem<'a>) -> Result<Step<Invoke>> {
         let invoke_type = self.pair(e, "type", "typeexpr")?;
         let source = self.pair(e, "src", "srcexpr")?.map(InvokeSource::Src);
-        let id = self.pair(e, "id", "idlocation")?;
+        let id = self.id_value(self.pair(e, "id", "idlocation")?, Field::InvokeId)?;
         let autoforward = match e.value("autoforward") {
             None | Some("false") => false,
             Some("true") => true,

@@ -1,6 +1,6 @@
 [package]
 name = "scxml"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "W3C SCXML statechart library: parse, validate, resolve, export, interpret and generate Rust code for Harel statecharts. Framework-agnostic, WASM-ready, rkyv zero-copy."
@@ -42,6 +42,11 @@ exclude = ["fuzz"]
 # unused-dependency job of CI (cargo-machete) covers what the lint does not.
 [workspace.lints.cargo]
 unused_dependencies = "deny"
+
+# `coverage` is set by scripts/ci/coverage.sh (`--cfg coverage`) and read by
+# the tests that compile generated code, which the measurement ignores.
+[workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)"] }
 
 [features]
 default = ["xml", "validate", "export"]
@@ -262,6 +267,26 @@ name = "interpret_reachability"
 required-features = ["interpret", "xml"]
 
 [[test]]
+name = "interpret_hosts"
+required-features = ["interpret", "xml"]
+
+[[test]]
+name = "interpret_fire_available"
+required-features = ["interpret", "xml"]
+
+[[test]]
+name = "interpret_replay"
+required-features = ["interpret", "xml", "json"]
+
+[[test]]
+name = "generated_replay"
+required-features = ["codegen", "interpret", "xml", "json"]
+
+[[test]]
+name = "ir_sources"
+required-features = ["xml", "validate"]
+
+[[test]]
 name = "ir_behaviour"
 required-features = ["xml"]
 
@@ -302,8 +327,20 @@ name = "codegen"
 required-features = ["codegen", "xml", "validate"]
 
 [[example]]
+name = "annotations"
+required-features = ["xml"]
+
+[[example]]
+name = "audit_evidence"
+required-features = ["interpret", "xml"]
+
+[[example]]
 name = "compile_to_dispatcher"
 required-features = ["xml", "validate"]
+
+[[example]]
+name = "resume"
+required-features = ["interpret", "xml"]
 
 [[bench]]
 name = "statechart"

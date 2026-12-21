@@ -54,22 +54,14 @@ def Sourced (ts : List Nat) : Prop := ∀ i ∈ ts, ∃ a, c.InClosure a ∧ i �
 
 theorem restores_ok {r : Record} (hr : c.RecordOk r) {h : Nat} {held : List Nat}
     (he : r.restores h = some held) : ∀ x ∈ held, c.InClosure x := by
-  unfold Record.restores at he
-  cases hg : r.get? h with
-  | none => simp [hg] at he
-  | some l =>
-    cases l with
-    | nil => simp [hg] at he
-    | cons y ys =>
-      simp only [hg, Option.some.injEq] at he
-      subst he
-      unfold Record.get? at hg
-      cases hf : r.find? (fun e => e.1 == h) with
-      | none => simp [hf] at hg
-      | some e =>
-        have h2 : e.2 = y :: ys := by simpa [hf] using hg
-        intro x hx
-        exact hr e (List.mem_of_find?_eq_some hf) x (by rw [h2]; exact hx)
+  unfold Record.restores Record.get? at he
+  cases hf : r.find? (fun e => e.1 == h) with
+  | none => simp [hf] at he
+  | some e =>
+    have : e.2 = held := by
+      simp only [hf, Option.map_some] at he
+      split at he <;> simp_all
+    exact this ▸ hr e (List.mem_of_find?_eq_some hf)
 
 theorem set_ok {r : Record} (hr : c.RecordOk r) (h : Nat) {v : List Nat}
     (hv : ∀ x ∈ v, c.InClosure x) : c.RecordOk (r.set h v) := by
@@ -105,15 +97,11 @@ theorem historyDefault_ok (hwf : c.WF) {h x : Nat} (hh : c.InClosure h)
   unfold historyDefault at hx
   split at hx
   · rename_i ts rs hd
-    exact .written hh (by unfold writtenTargets; simp only [hd]; exact hx)
+    exact .written hh (by simp only [writtenTargets, hd]; exact hx)
   · rename_i hd
     have hbare : c.bareHistory h = true := by
       unfold bareHistory
-      rw [hhist, Bool.true_and]
-      split
-      · rename_i ts rs hd'
-        exact (hd ts rs hd').elim
-      · rfl
+      split <;> simp_all
     unfold parentsDefault at hx
     split at hx
     · simp at hx
@@ -126,22 +114,11 @@ theorem historyDefault_ok (hwf : c.WF) {h x : Nat} (hh : c.InClosure h)
         dsimp only at hx
         split at hx
         · rename_i hany
+          refine .substituted hpc hcomp ?_
           have hmem := (c.parent_facts hwf hlt hp).2.2
-          have hsub : c.substitution p = some x := by
-            unfold substitution
-            rw [ite_eq_left]
-            · unfold firstChild
-              cases hcs : c.childStates p with
-              | nil =>
-                rw [hcs] at hx
-                simp at hx
-              | cons y ys =>
-                rw [hcs] at hx
-                simp at hx
-                simp [hx]
-            · simp only [Bool.and_eq_true]
-              exact ⟨hany, List.any_eq_true.2 ⟨h, hmem, hbare⟩⟩
-          exact .substituted hpc hcomp hsub
+          simp only [substitution, firstChild, Bool.and_eq_true, List.any_eq_true]
+          rw [ite_eq_left ⟨List.any_eq_true.1 hany, h, hmem, hbare⟩]
+          cases hcs : c.childStates p <;> simp_all
         · exact .defaultEntry hpc hcomp hx
 
 theorem addOrd_fold_ok {acc l : List Nat} (hacc : ∀ x ∈ acc, c.InClosure x)
@@ -155,28 +132,23 @@ theorem addOrd_fold_ok {acc l : List Nat} (hacc : ∀ x ∈ acc, c.InClosure x)
 
 theorem effTargetsAux_ok (hwf : c.WF) {r : Record} (hr : c.RecordOk r) :
     ∀ (fuel : Nat) (seen ts : List Nat), (∀ x ∈ ts, c.InClosure x) →
-      ∀ y ∈ c.effTargetsAux r fuel seen ts, c.InClosure y
-  | 0, _, _, _ => by
-    intro y hy
-    simp [effTargetsAux] at hy
-  | fuel + 1, seen, ts, hts => by
+      ∀ y ∈ c.effTargetsAux r fuel seen ts, c.InClosure y := by
+  intro fuel
+  induction fuel with
+  | zero => simp [effTargetsAux]
+  | succ fuel ih =>
+    intro seen ts hts
     rw [effTargetsAux]
     refine foldl_inv (fun acc => ∀ x ∈ acc, c.InClosure x) (by simp) ?_
     intro acc s hs hacc
     split
-    · rename_i hhist
-      split
+    · split
       · exact hacc
       · split
-        · rename_i held hheld
-          exact c.addOrd_fold_ok hacc (c.restores_ok hr hheld)
-        · exact c.addOrd_fold_ok hacc (effTargetsAux_ok hwf hr fuel _ _
-            (fun x hx => c.historyDefault_ok hwf (hts s hs) hhist hx))
-    · intro x hx
-      rcases mem_addOrd hx with hx | hx
-      · exact hacc x hx
-      · subst hx
-        exact hts _ hs
+        · exact c.addOrd_fold_ok hacc (c.restores_ok hr ‹_›)
+        · exact c.addOrd_fold_ok hacc
+            (ih _ _ (fun x hx => c.historyDefault_ok hwf (hts s hs) ‹_› hx))
+    · exact c.addOrd_fold_ok (l := [s]) hacc (by simpa using hts s hs)
 
 theorem effTargets_ok (hwf : c.WF) {r : Record} (hr : c.RecordOk r) {ts : List Nat}
     (hts : ∀ x ∈ ts, c.InClosure x) : ∀ y ∈ c.effTargets r ts, c.InClosure y :=
@@ -185,77 +157,51 @@ theorem effTargets_ok (hwf : c.WF) {r : Record} (hr : c.RecordOk r) {ts : List N
 theorem entry_ok (hwf : c.WF) {r : Record} (hr : c.RecordOk r) (dom : Dom) : ∀ fuel : Nat,
     (∀ s e, c.InClosure s → c.EntryOk e → c.EntryOk (c.addDesc r dom fuel s e)) ∧
     (∀ s stop e, c.InClosure s → c.EntryOk e → c.EntryOk (c.addAnc r dom fuel s stop e))
-  | 0 => ⟨fun _ _ _ he => by rw [addDesc]; exact he,
-          fun _ _ _ _ he => by rw [addAnc]; exact he⟩
+  | 0 => ⟨fun _ _ _ he => by rwa [addDesc], fun _ _ _ _ he => by rwa [addAnc]⟩
   | fuel + 1 => by
     obtain ⟨ihD, ihA⟩ := entry_ok hwf hr dom fuel
+    have hins : ∀ {s} {e : Entering}, c.InClosure s → c.EntryOk e →
+        c.EntryOk { e with states := ins s e.states } := fun hs he x hx => by
+      rcases mem_ins.1 hx with rfl | hx
+      · exact hs
+      · exact he x hx
     have hpar : ∀ a e, c.InClosure a → c.isParallel a = true → c.EntryOk e →
         c.EntryOk ((c.childStates a).foldl (fun e ch =>
           if e.states.any (fun x => c.isDescendant x ch) then e
-          else c.addDesc r dom fuel ch e) e) := by
-      intro a e ha hp he
-      refine foldl_inv c.EntryOk he ?_
-      intro e ch hch he
-      split
-      · exact he
-      · exact ihD ch e (.region ha hp hch) he
-    refine ⟨?_, ?_⟩
-    · intro s e hs he
-      rw [addDesc]
+          else c.addDesc r dom fuel ch e) e) := fun a e ha hp he =>
+      foldl_inv c.EntryOk he fun e ch hch he => by
+        split
+        · exact he
+        · exact ihD ch e (.region ha hp hch) he
+    refine ⟨fun s e hs he => ?_, fun s stop e hs he => ?_⟩
+    · rw [addDesc]
       split
       · exact he
       · dsimp only
-        have he1 : c.EntryOk { e with states := ins s e.states } := by
-          intro x hx
-          rcases mem_ins.1 hx with hx | hx
-          · subst hx
-            exact hs
-          · exact he x hx
         split
-        · rename_i hc
-          have hini : ∀ x ∈ c.effTargets r (c.st s).initial, c.InClosure x :=
-            c.effTargets_ok hwf hr (fun x hx => .defaultEntry hs hc hx)
-          refine foldl_inv c.EntryOk ?_ ?_
-          · refine foldl_inv c.EntryOk he1 ?_
-            intro e x hx he
-            exact ihD x e (hini x hx) he
-          · intro e x hx he
-            exact ihA x _ e (hini x hx) he
+        · have hini := c.effTargets_ok hwf hr (fun x hx => .defaultEntry hs ‹_› hx)
+          exact foldl_inv c.EntryOk (foldl_inv c.EntryOk (hins hs he)
+            fun e x hx he => ihD x e (hini x hx) he) fun e x hx he => ihA x _ e (hini x hx) he
         · split
-          · exact hpar s _ hs ‹_› he1
-          · exact he1
-    · intro s stop e hs he
-      rw [addAnc]
-      refine foldl_inv c.EntryOk he ?_
-      intro e a ha he
-      have hac : c.InClosure a :=
-        c.ancestors_inClosure hs (c.mem_ancestors_of_mem_ancestorsWithin ha)
-      have he1 : c.EntryOk { e with states := ins a e.states } := by
-        intro x hx
-        rcases mem_ins.1 hx with hx | hx
-        · subst hx
-          exact hac
-        · exact he x hx
+          · exact hpar s _ hs ‹_› (hins hs he)
+          · exact hins hs he
+    · rw [addAnc]
+      refine foldl_inv c.EntryOk he fun e a ha he => ?_
+      have hac := c.ancestors_inClosure hs (c.mem_ancestors_of_mem_ancestorsWithin ha)
       dsimp only
       split
-      · exact hpar a _ hac ‹_› he1
-      · exact he1
+      · exact hpar a _ hac ‹_› (hins hac he)
+      · exact hins hac he
 
 theorem entrySet_ok (hwf : c.WF) {r : Record} (hr : c.RecordOk r)
     (ts : List (Transition × Dom)) (hts : ∀ p ∈ ts, ∀ x ∈ p.1.targets, c.InClosure x) :
     c.EntryOk (c.entrySet r ts) := by
-  unfold entrySet
-  refine foldl_inv c.EntryOk (by intro x hx; cases hx) ?_
-  intro e p hp he
-  obtain ⟨t, dom⟩ := p
+  refine foldl_inv c.EntryOk (by intro x hx; cases hx) fun e ⟨t, dom⟩ hp he => ?_
   have ht := c.effTargets_ok hwf hr (hts _ hp)
-  dsimp only
-  refine foldl_inv c.EntryOk ?_ ?_
-  · refine foldl_inv c.EntryOk (show c.EntryOk { e with historyContent := _ } from he) ?_
-    intro e x hx he
-    exact (c.entry_ok hwf hr dom _).1 x e (ht x hx) he
-  · intro e x hx he
-    exact (c.entry_ok hwf hr dom _).2 x dom e (ht x hx) he
+  exact foldl_inv c.EntryOk
+    (foldl_inv c.EntryOk (show c.EntryOk { e with historyContent := _ } from he)
+      fun e x hx he => (c.entry_ok hwf hr dom _).1 x e (ht x hx) he)
+    fun e x hx he => (c.entry_ok hwf hr dom _).2 x dom e (ht x hx) he
 
 /-! ## Exit, entry and the microstep -/
 
@@ -269,21 +215,15 @@ theorem exitStates_ok {run : Run} (h : c.RunOk run) (exit : List Nat) :
 
 theorem enterStates_ok {run : Run} (h : c.RunOk run) {e : Entering} (he : c.EntryOk e) :
     c.RunOk (c.enterStates run e) := by
-  unfold enterStates
   refine foldl_inv c.RunOk (show c.RunOk { run with outOfFuel := run.outOfFuel || e.outOfFuel }
-    from ⟨h.config, h.history, h.trace⟩) ?_
-  intro run s hs hrun
-  have hcfg : ∀ x ∈ ins s run.config, c.InClosure x := by
-    intro x hx
-    rcases mem_ins.1 hx with hx | hx
-    · subst hx
-      exact he _ hs
+    from ⟨h.config, h.history, h.trace⟩) fun run s hs hrun => ?_
+  have hcfg : ∀ x ∈ ins s run.config, c.InClosure x := fun x hx => by
+    rcases mem_ins.1 hx with rfl | hx
+    · exact he _ hs
     · exact hrun.config x hx
   dsimp only
   split
-  · split
-    · exact ⟨hcfg, hrun.history, hrun.trace⟩
-    · exact ⟨hcfg, hrun.history, hrun.trace⟩
+  · split <;> exact ⟨hcfg, hrun.history, hrun.trace⟩
   · exact ⟨hcfg, hrun.history, hrun.trace⟩
 
 theorem finish_ok {R : Run} {E : Entering} (hR : c.RunOk R) (hE : c.EntryOk E) (n : Nat)
@@ -291,13 +231,10 @@ theorem finish_ok {R : Run} {E : Entering} (hR : c.RunOk R) (hE : c.EntryOk E) (
     c.RunOk { c.enterStates R E with microsteps := n,
                                      trace := (c.enterStates R E).trace ++ [mi] } := by
   have h3 := c.enterStates_ok hR hE
-  refine ⟨h3.config, h3.history, ?_⟩
-  intro m hm x hx
+  refine ⟨h3.config, h3.history, fun m hm x hx => ?_⟩
   rcases List.mem_append.1 hm with hm | hm
   · exact h3.trace m hm x hx
-  · rw [List.mem_singleton] at hm
-    subst hm
-    rw [hmi] at hx
+  · rw [List.mem_singleton.1 hm, hmi] at hx
     exact hE x hx
 
 theorem microstepCore_ok (hwf : c.WF) {run : Run} (h : c.RunOk run) (ev : Option String)
@@ -305,24 +242,18 @@ theorem microstepCore_ok (hwf : c.WF) {run : Run} (h : c.RunOk run) (ev : Option
   have h1 := c.exitStates_ok h (c.exitSet run.config run.history (ts.map c.tr))
   unfold microstepCore
   dsimp only
-  refine c.finish_ok ?hR ?hE _ _ ?hmi
+  refine c.finish_ok ?hR ?_ _ _ ?hmi
   case hR => exact ⟨h1.config, h1.history, h1.trace⟩
   case hmi => rfl
-  refine c.entrySet_ok hwf h1.history _ ?_
-  intro p hp x hx
-  rw [List.mem_filterMap] at hp
-  obtain ⟨t, ht, hf⟩ := hp
-  have hxt : x ∈ t.targets := by
-    split at hf
-    · simp at hf
-    · rw [Option.map_eq_some_iff] at hf
-      obtain ⟨d, _, hd⟩ := hf
-      subst hd
-      exact hx
-  rw [List.mem_map] at ht
-  obtain ⟨i, hi, rfl⟩ := ht
+  refine c.entrySet_ok hwf h1.history _ fun p hp x hx => ?_
+  obtain ⟨t, ht, hf⟩ := List.mem_filterMap.1 hp
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.1 ht
   obtain ⟨a, ha, hai⟩ := hts i hi
-  exact .target ha hai hxt
+  refine .target ha hai ?_
+  split at hf
+  · simp at hf
+  · obtain ⟨d, _, rfl⟩ := Option.map_eq_some_iff.1 hf
+    exact hx
 
 theorem microstep_ok (hwf : c.WF) (bound : Nat) {run : Run} (h : c.RunOk run)
     (ev : Option String) {ts : List Nat} (hts : c.Sourced ts) :
@@ -336,31 +267,23 @@ theorem microstep_ok (hwf : c.WF) (bound : Nat) {run : Run} (h : c.RunOk run)
 
 theorem mem_removeConflicting {cfg : List Nat} {r : Record} {ts : List Nat} :
     ∀ i ∈ c.removeConflicting cfg r ts, i ∈ ts := by
-  unfold removeConflicting
-  refine foldl_inv (fun kept => ∀ i ∈ kept, i ∈ ts) (by intro i hi; cases hi) ?_
-  intro kept t1 ht1 hk
+  refine foldl_inv (fun kept => ∀ i ∈ kept, i ∈ ts) (by simp) fun kept t1 ht1 hk => ?_
   split
   · exact hk
-  · intro i hi
-    rw [List.mem_append, List.mem_filter, List.mem_singleton] at hi
-    rcases hi with hi | hi
+  · simp only [List.mem_append, List.mem_filter, List.mem_singleton]
+    rintro i (hi | rfl)
     · exact hk i hi.1
-    · subst hi
-      exact ht1
+    · exact ht1
 
 theorem mem_enabled {g : Guards} {cfg : List Nat} {ev : Option String} :
     ∀ i ∈ c.enabled g cfg ev, ∃ s ∈ cfg, c.firstEnabled g ev s = some i := by
-  unfold enabled
   refine foldl_inv (fun acc => ∀ i ∈ acc, ∃ s ∈ cfg, c.firstEnabled g ev s = some i)
-    (by intro i hi; cases hi) ?_
-  intro acc s hs hacc
+    (by simp) fun acc s hs hacc => ?_
   split
-  · rename_i t ht
-    intro i hi
-    rcases mem_addOrd hi with hi | hi
+  · intro i hi
+    rcases mem_addOrd hi with hi | rfl
     · exact hacc i hi
-    · subst hi
-      exact ⟨s, (List.mem_filter.1 hs).1, ht⟩
+    · exact ⟨s, (List.mem_filter.1 hs).1, ‹_›⟩
   · exact hacc
 
 theorem firstEnabled_source {g : Guards} {ev : Option String} {s i : Nat}
@@ -392,17 +315,11 @@ theorem nextInternal_eq {g : Guards} {cfg : List Nat} {r : Record} :
   | [], _, _, _, h => by simp [nextInternal] at h
   | e' :: q, ts, e, rest, h => by
     simp only [nextInternal] at h
-    cases hs : c.select g cfg r (some e') with
-    | nil =>
-      rw [hs] at h
-      exact nextInternal_eq q h
-    | cons t ts' =>
-      rw [hs] at h
-      simp only [Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨h1, h2, _⟩ := h
-      subst h1
-      subst h2
-      exact hs.symm
+    split at h
+    · exact nextInternal_eq q h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl, _⟩ := h
+      rfl
 
 theorem macrostepAux_ok (hwf : c.WF) (g : Guards) (bound : Nat) :
     ∀ (fuel : Nat) (run : Run), c.RunOk run → c.RunOk (c.macrostepAux g bound fuel run)
@@ -471,17 +388,11 @@ theorem step_ok (hwf : c.WF) (g : Guards) (bound : Nat) {p : Pair}
 theorem runsFrom_ok (hwf : c.WF) (bound : Nat) :
     ∀ (events : List (Guards × String)) (run : Run), c.RunOk run →
       ∀ r ∈ c.runsFrom bound run events, c.RunOk r
-  | [], _, _ => by
-    intro r hr
-    cases hr
+  | [], _, _ => by simp [runsFrom]
   | (g, ev) :: rest, run, h => by
     have hn := c.step_ok hwf g bound (p := run.pair) h.config h.history ev
-    intro r hr
-    rw [runsFrom, List.mem_cons] at hr
-    rcases hr with hr | hr
-    · subst hr
-      exact hn
-    · exact runsFrom_ok hwf bound rest _ hn r hr
+    simp only [runsFrom, List.mem_cons, forall_eq_or_imp]
+    exact ⟨hn, runsFrom_ok hwf bound rest _ hn⟩
 
 theorem reaches_ok (hwf : c.WF) {p : Pair} (h : c.Reaches p) :
     (∀ x ∈ p.config, c.InClosure x) ∧ c.RecordOk p.history := by
@@ -516,19 +427,14 @@ theorem runs_inClosure (hwf : c.WF) (g : Guards) (bound : Nat)
       (∀ s ∈ r.config, c.InClosure s) ∧ ∀ m ∈ r.trace, ∀ s ∈ m.entered, c.InClosure s := by
   intro r hr
   have hok : c.RunOk r := by
-    rcases List.mem_cons.1 hr with hr | hr
-    · subst hr
-      exact c.start_ok hwf g bound
+    rcases List.mem_cons.1 hr with rfl | hr
+    · exact c.start_ok hwf g bound
     · exact c.runsFrom_ok hwf bound events _ (c.start_ok hwf g bound) r hr
   exact ⟨hok.config, hok.trace⟩
 
 /-- The validator never reports as unreachable a state some run enters. -/
 theorem not_mem_unreachable (hwf : c.WF) {s : Nat} (h : c.Enters s) : s ∉ c.unreachable := by
-  intro hu
-  have hc : s ∈ c.closure := (c.mem_closure_iff hwf).2 (c.enters_inClosure hwf h)
-  unfold unreachable at hu
-  rw [List.mem_filter] at hu
-  simp [hc] at hu
+  simp [unreachable, (c.mem_closure_iff hwf).2 (c.enters_inClosure hwf h)]
 
 end Chart
 end ScxmlCore

@@ -1,8 +1,8 @@
 {
   "format": "scxml-ir",
   "layout": 1,
-  "fingerprint_version": 1,
-  "fingerprint": "fcb6f8ca6f2e9de53c2c52978ef6bd7188080e542727922dd0c9401db362ade7",
+  "fingerprint_version": 2,
+  "fingerprint": "46ab4cffdc82a3bad7b365b29570c006ac4defb6f842230bf3e8e5eacc2599e8",
   "chart": {
     "name": "document-lifecycle",
     "binding": "early",

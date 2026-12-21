@@ -1384,11 +1384,11 @@ fn classes() -> Vec<Class> {
             .contains('-'))),
         class!("id with a dot", |c: &Statechart| any_id(c, |s| s
             .contains('.'))),
-        class!("id with a colon", |c: &Statechart| any_id(c, |s| s
-            .contains(':'))),
-        class!("id starting with a digit", |c: &Statechart| any_id(
+        class!("id beyond ASCII", |c: &Statechart| any_id(c, |s| !s
+            .is_ascii())),
+        class!("id starting with an underscore", |c: &Statechart| any_id(
             c,
-            |s| s.starts_with(|ch: char| ch.is_ascii_digit())
+            |s| s.starts_with('_')
         )),
         class!("ids outside the identifier alphabet", |c: &Statechart| {
             !ids_are_identifiers(c)
@@ -1717,7 +1717,9 @@ fn resolve_keeps_the_state_at_the_depth_limit_and_leaves_out_the_one_below() {
 }
 
 /// The IR keeps every field of a generated chart as its rules say. `resolve` accepts every
-/// generated chart, and the full check accepts what it returns.
+/// generated chart, and the full check accepts what it returns, its transitions placed among the
+/// children as the generator draws them (the check's row order refuses no table `resolve`
+/// writes).
 #[test]
 fn resolve_keeps_its_invariants() {
     let mut runner = TestRunner::new(config());
@@ -2645,6 +2647,109 @@ proptest! {
         prop_assert_eq!(&again, &ir, "reformatted as {:#?}", copy);
         prop_assert_eq!(again.fingerprint(), ir.fingerprint());
     }
+
+    /// A chart whose state ids are keys that are no NCName, as the JSON and
+    /// XState readers keep them, resolves to the IR of the chart it was made
+    /// from, but for the ids and the done events named after them:
+    /// `resolve`, and the interpreter and the code generator that run on its
+    /// IR, hold a state id only to being non-empty, unique and free of XML
+    /// white space. The keyed chart reads back from its JSON.
+    #[test]
+    fn keys_that_are_no_ncnames_resolve_as_the_ids_they_stand_for(
+        chart in arb_chart(),
+        pick in 0..KEY_PREFIXES.len(),
+    ) {
+        let ir = resolved(&chart)?;
+        let prefix = KEY_PREFIXES[pick];
+        let copy = keyed(&chart, prefix);
+        let mut again = resolved(&copy)?;
+        prop_assert_eq!(again.states.len(), ir.states.len());
+        // No event of a generated chart starts with `done.state.` and a key
+        // prefix, which no NCName starts with, but the done events `keyed`
+        // wrote; a descriptor may have lost the id's trailing `.`.
+        let unkeyed = |name: &CompactString| -> CompactString {
+            match name
+                .strip_prefix("done.state.")
+                .and_then(|rest| rest.strip_prefix(prefix))
+            {
+                Some(rest) => compact_str::format_compact!("done.state.{rest}"),
+                None => name.clone(),
+            }
+        };
+        for (state, first) in again.states.iter_mut().zip(&ir.states) {
+            prop_assert_eq!(state.id.strip_prefix(prefix), Some(first.id.as_str()));
+            state.id.clone_from(&first.id);
+        }
+        for transition in &mut again.transitions {
+            for descriptor in &mut transition.descriptors {
+                if let EventDescriptor::Prefix(name) = descriptor {
+                    *name = unkeyed(name);
+                }
+            }
+        }
+        for list in [&mut again.events, &mut again.internal_events] {
+            *list = list.iter().map(&unkeyed).collect();
+            list.sort();
+        }
+        prop_assert_eq!(&again, &ir, "keyed as {:#?}", copy);
+        #[cfg(feature = "json")]
+        {
+            let text = json::to_json_string(&copy).unwrap();
+            let back = parse_json(&text)
+                .map_err(|e| TestCaseError::fail(format!("parse_json refused the export: {e}\n{text}")))?;
+            prop_assert_eq!(&copy, &back, "exported as\n{}", &text);
+        }
+    }
+}
+
+/// What a key that is no NCName starts with: a digit, `-`, `.`, or a colon
+/// before the id or after a letter.
+const KEY_PREFIXES: [&str; 6] = ["-", ".", "0", "9.", ":", "a:"];
+
+/// `chart` with each state id, each id that names a state in an initial
+/// list or a target, and each event token that is the done event of a
+/// state, `done.state.<id>`, behind `prefix`. Prefixing keeps the ids
+/// distinct and in the same order, and keeps what each descriptor matches.
+fn keyed(chart: &Statechart, prefix: &str) -> Statechart {
+    fn behind(ids: &mut [CompactString], prefix: &str) {
+        for id in ids {
+            *id = compact_str::format_compact!("{prefix}{id}");
+        }
+    }
+    let mut ids: BTreeSet<CompactString> = BTreeSet::new();
+    let mut stack: Vec<&State> = chart.states.iter().collect();
+    while let Some(state) = stack.pop() {
+        ids.insert(state.id.clone());
+        stack.extend(state.children.iter());
+    }
+    let done = |token: &str| -> String {
+        match token.strip_prefix("done.state.") {
+            Some(id) if ids.contains(id) => format!("done.state.{prefix}{id}"),
+            _ => token.to_string(),
+        }
+    };
+    let mut copy = chart.clone();
+    behind(&mut copy.initial, prefix);
+    let mut stack: Vec<&mut State> = copy.states.iter_mut().collect();
+    while let Some(state) = stack.pop() {
+        state.id = compact_str::format_compact!("{prefix}{}", state.id);
+        behind(&mut state.initial, prefix);
+        for transition in &mut state.transitions {
+            behind(&mut transition.targets, prefix);
+            if let Some(event) = &mut transition.event {
+                let tokens: Vec<String> = event
+                    .split([' ', '\t', '\n', '\r'])
+                    .filter(|t| !t.is_empty())
+                    .map(done)
+                    .collect();
+                if tokens.iter().any(|t| t.starts_with("done.state.")) {
+                    *event = tokens.join(" ").into();
+                }
+            }
+        }
+        stack.extend(state.children.iter_mut());
+    }
+    copy
 }
 
 /// Every copy of a generated IR with one leaf of its chart changed differs from it, and so does
@@ -2931,6 +3036,54 @@ fn xml_round_trip_keeps_the_whole_chart() {
     assert!(
         written > refused,
         "{written} charts written, {refused} refused"
+    );
+}
+
+/// The span table of a written chart numbers the rows as `resolve` does: the span table orders
+/// the `<transition>` elements by their offsets in the text, `resolve` by the places the chart
+/// gives them among the children, and both give each transition the same row.
+#[test]
+fn the_rows_of_a_written_chart_are_the_rows_of_its_span_table() {
+    use scxml::parse::xml::{XmlOptions, parse_xml_with};
+    let placed = std::cell::Cell::new(0usize);
+    let mut runner = TestRunner::new(config());
+    let result = runner.run(&arb_chart(), |chart| {
+        let Ok(text) = xml::to_xml(&chart) else {
+            return Ok(());
+        };
+        let parsed = parse_xml_with(&text, &XmlOptions::default()).map_err(|e| {
+            TestCaseError::fail(format!("parse_xml refused the export: {e}\n{text}"))
+        })?;
+        let ir = resolve(&parsed.chart)
+            .map_err(|e| TestCaseError::fail(format!("resolve refused a valid chart: {e}")))?;
+        for row in 0..ir.transitions.len() {
+            let id = scxml::TransitionId::new(u32::try_from(row).unwrap_or(u32::MAX));
+            let (state, index) = ir
+                .transition_origin(id)
+                .ok_or_else(|| TestCaseError::fail(format!("row {row} has no origin")))?;
+            prop_assert_eq!(
+                parsed.spans.transition_of(state, index),
+                Some(id),
+                "row {} in\n{}",
+                row,
+                &text
+            );
+        }
+        fn places(state: &State) -> bool {
+            state.transitions.iter().any(|t| t.children_before > 0)
+                || state.children.iter().any(places)
+        }
+        if chart.states.iter().any(places) {
+            placed.set(placed.get() + 1);
+        }
+        Ok(())
+    });
+    if let Err(e) = result {
+        panic!("{e}");
+    }
+    assert!(
+        placed.get() > 0,
+        "no generated chart placed a transition after a child"
     );
 }
 

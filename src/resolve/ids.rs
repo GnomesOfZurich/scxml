@@ -31,8 +31,7 @@ impl fmt::Display for StateId {
     }
 }
 
-/// The position of a transition in document order of its source and its own index, counted
-/// from 0.
+/// The position of a transition in document order, counted from 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(
     feature = "rkyv",

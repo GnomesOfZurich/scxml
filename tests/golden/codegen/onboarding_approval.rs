@@ -2,7 +2,7 @@
 //
 // chart:       onboarding-approval
 // source:      onboarding_approval.scxml
-// fingerprint: 559a9d053316fb0ab454384adc11fcf0ca2fd8decfbe8bf0fe89f41c76140fc9 (layout version 1)
+// fingerprint: 7a13524fda9e56e49ca4f2230ff167b325d85e1a97164fb1937554320350b429 (layout version 2)
 // transition:  omitted (parallel or history states, or a transition entering several leaves); Config::step is the engine
 // rust:        1.85.0 or later, edition 2021 or 2024; the standard library only
 
@@ -10,11 +10,11 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// The fingerprint of the IR this module was generated from.
 #[allow(dead_code)]
-pub const FINGERPRINT: &str = "559a9d053316fb0ab454384adc11fcf0ca2fd8decfbe8bf0fe89f41c76140fc9";
+pub const FINGERPRINT: &str = "7a13524fda9e56e49ca4f2230ff167b325d85e1a97164fb1937554320350b429";
 
 /// The layout version of that fingerprint.
 #[allow(dead_code)]
-pub const FINGERPRINT_VERSION: u8 = 1;
+pub const FINGERPRINT_VERSION: u8 = 2;
 
 /// The default bound on the microsteps of one call, `Limits::max_microsteps`:
 /// one for each microstep taken, the external event's and every eventless and
@@ -412,27 +412,27 @@ pub enum Transition {
     T0,
     /// `TransitionId(1)`: from `intake`, on `cancel`, to `rejected`.
     T1,
-    /// `TransitionId(2)`: from `parallel_checks`, on `checks_complete`, to `committee_review`.
+    /// `TransitionId(2)`: from `kyc_pending`, on `kyc_pass`, to `kyc_ok`.
     T2,
-    /// `TransitionId(3)`: from `parallel_checks`, on `checks_failed`, to `rejected`.
+    /// `TransitionId(3)`: from `kyc_pending`, on `kyc_fail`, to `kyc_rejected`.
     T3,
-    /// `TransitionId(4)`: from `parallel_checks`, on `timeout`, to `rejected`.
+    /// `TransitionId(4)`: from `credit_pending`, on `credit_pass`, to `credit_ok`.
     T4,
-    /// `TransitionId(5)`: from `kyc_pending`, on `kyc_pass`, to `kyc_ok`.
+    /// `TransitionId(5)`: from `credit_pending`, on `credit_fail`, to `credit_rejected`.
     T5,
-    /// `TransitionId(6)`: from `kyc_pending`, on `kyc_fail`, to `kyc_rejected`.
+    /// `TransitionId(6)`: from `aml_pending`, on `aml_clear`, to `aml_ok`.
     T6,
-    /// `TransitionId(7)`: from `credit_pending`, on `credit_pass`, to `credit_ok`.
+    /// `TransitionId(7)`: from `aml_pending`, on `aml_flag`, to `aml_review`.
     T7,
-    /// `TransitionId(8)`: from `credit_pending`, on `credit_fail`, to `credit_rejected`.
+    /// `TransitionId(8)`: from `aml_review`, on `aml_clear`, to `aml_ok`.
     T8,
-    /// `TransitionId(9)`: from `aml_pending`, on `aml_clear`, to `aml_ok`.
+    /// `TransitionId(9)`: from `aml_review`, on `aml_reject`, to `aml_rejected`.
     T9,
-    /// `TransitionId(10)`: from `aml_pending`, on `aml_flag`, to `aml_review`.
+    /// `TransitionId(10)`: from `parallel_checks`, on `checks_complete`, to `committee_review`.
     T10,
-    /// `TransitionId(11)`: from `aml_review`, on `aml_clear`, to `aml_ok`.
+    /// `TransitionId(11)`: from `parallel_checks`, on `checks_failed`, to `rejected`.
     T11,
-    /// `TransitionId(12)`: from `aml_review`, on `aml_reject`, to `aml_rejected`.
+    /// `TransitionId(12)`: from `parallel_checks`, on `timeout`, to `rejected`.
     T12,
     /// `TransitionId(13)`: from `committee_review`, on `approve`, to `approved`.
     T13,
@@ -483,7 +483,7 @@ impl Transition {
     }
 
     /// The position of the source of each variant, in the order of `ALL`.
-    const SOURCE_OF: &[usize] = &[0, 0, 1, 1, 1, 3, 3, 7, 7, 11, 11, 12, 12, 15, 15, 16];
+    const SOURCE_OF: &[usize] = &[0, 0, 3, 3, 7, 7, 11, 11, 12, 12, 1, 1, 1, 15, 15, 16];
 
     /// The id of the state that defines the transition.
     pub const fn source_id(self) -> &'static str {
@@ -1371,7 +1371,7 @@ fn timers_of(i: usize) -> &'static [usize] {
 #[allow(dead_code)]
 pub const TIMERS: &[Timer] = &[Timer {
     state: "parallel_checks",
-    transition: Transition::T4,
+    transition: Transition::T12,
     delay: Delay {
         years: 0,
         months: 0,
@@ -1401,33 +1401,6 @@ const ROWS: &[Row] = &[
         any: false,
         guard: None,
         source: 0,
-        domain: ROOT,
-        actions: &[],
-        entry: &[18],
-    },
-    Row {
-        events: &["checks_complete"],
-        any: false,
-        guard: Some(Guard::ApprovalAllChecksPassed),
-        source: 1,
-        domain: ROOT,
-        actions: &[],
-        entry: &[15],
-    },
-    Row {
-        events: &["checks_failed"],
-        any: false,
-        guard: None,
-        source: 1,
-        domain: ROOT,
-        actions: &[],
-        entry: &[18],
-    },
-    Row {
-        events: &["timeout"],
-        any: false,
-        guard: None,
-        source: 1,
         domain: ROOT,
         actions: &[],
         entry: &[18],
@@ -1505,6 +1478,33 @@ const ROWS: &[Row] = &[
         entry: &[14],
     },
     Row {
+        events: &["checks_complete"],
+        any: false,
+        guard: Some(Guard::ApprovalAllChecksPassed),
+        source: 1,
+        domain: ROOT,
+        actions: &[],
+        entry: &[15],
+    },
+    Row {
+        events: &["checks_failed"],
+        any: false,
+        guard: None,
+        source: 1,
+        domain: ROOT,
+        actions: &[],
+        entry: &[18],
+    },
+    Row {
+        events: &["timeout"],
+        any: false,
+        guard: None,
+        source: 1,
+        domain: ROOT,
+        actions: &[],
+        entry: &[18],
+    },
+    Row {
         events: &["approve"],
         any: false,
         guard: Some(Guard::ApprovalCommittee),
@@ -1535,8 +1535,8 @@ const ROWS: &[Row] = &[
 
 /// The rows each state of `State` tries, in priority order, one list after another.
 const LEAF_ROWS: &[usize] = &[
-    0, 1, 5, 6, 2, 3, 4, 2, 3, 4, 2, 3, 4, 7, 8, 2, 3, 4, 2, 3, 4, 2, 3, 4, 9, 10, 2, 3, 4, 11, 12,
-    2, 3, 4, 2, 3, 4, 2, 3, 4, 13, 14, 15,
+    0, 1, 2, 3, 10, 11, 12, 10, 11, 12, 10, 11, 12, 4, 5, 10, 11, 12, 10, 11, 12, 10, 11, 12, 6, 7,
+    10, 11, 12, 8, 9, 10, 11, 12, 10, 11, 12, 10, 11, 12, 13, 14, 15,
 ];
 /// Where each list of `LEAF_ROWS` starts, and where the last ends.
 const LEAF_ROWS_AT: &[usize] = &[0, 2, 7, 10, 13, 18, 21, 24, 29, 34, 37, 40, 42, 43, 43, 43];
@@ -1789,6 +1789,16 @@ pub enum StepError<E> {
         /// The index of the action in the chart's action table.
         action: usize,
     },
+    /// A microstep would enter a configuration that is not legal, because the records or
+    /// defaults that replace the history states of a list give a state the wrong active
+    /// children. `resolve` admits such a list when some records make it legal. The
+    /// microstep enters nothing.
+    IllegalEntry {
+        /// The transitions of the microstep; none for the chart's first entry.
+        transitions: Vec<Transition>,
+        /// What is wrong with the configuration.
+        error: ConfigError,
+    },
 }
 
 impl<E: std::fmt::Display> std::fmt::Display for StepError<E> {
@@ -1836,6 +1846,15 @@ impl<E: std::fmt::Display> std::fmt::Display for StepError<E> {
                     "action {action} raises events only the caller sees; {how}"
                 )
             }
+            StepError::IllegalEntry { transitions, error } => {
+                let ids: Vec<String> = transitions.iter().map(|t| t.id().to_string()).collect();
+                let what = "a configuration that is not legal";
+                if ids.is_empty() {
+                    write!(f, "the first entry enters {what}: {error}")
+                } else {
+                    write!(f, "transitions {} enter {what}: {error}", ids.join(" "))
+                }
+            }
         }
     }
 }
@@ -1844,6 +1863,7 @@ impl<E: std::error::Error + 'static> std::error::Error for StepError<E> {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             StepError::Guard { error, .. } => Some(error),
+            StepError::IllegalEntry { error, .. } => Some(error),
             _ => None,
         }
     }
@@ -1898,8 +1918,8 @@ pub struct Microstep {
     /// The event, `None` for eventless transitions and for the chart's first
     /// entry.
     pub event: Option<String>,
-    /// The transitions taken, in selection order; empty for the chart's
-    /// first entry.
+    /// The transitions taken, in selection order. Their actions run in the order
+    /// of their rows, which is document order. Empty for the chart's first entry.
     pub transitions: Vec<Transition>,
     /// The states exited, in exit order (innermost first, reverse document
     /// order); when the microstep halts the machine, every state then
@@ -3917,6 +3937,7 @@ impl<'g, G: Guards> Run<'g, G> {
     fn first_entry(&mut self) -> Result<(), StepError<G::Error>> {
         let mut enter = Enter::default();
         enter.stored(&self.config.history, INITIAL_ENTRY, INITIAL_DEFAULTS, ROOT);
+        self.check_entry(&[], true, &enter.set)?;
         self.microsteps.push(Microstep {
             event: None,
             transitions: Vec::new(),
@@ -4290,7 +4311,18 @@ impl<'g, G: Guards> Run<'g, G> {
             self.config.active.remove(&s);
         }
 
-        for c in cands {
+        // The transitions' content in their document order (section 3.13), the order of
+        // their rows; the other steps keep the selection order. The two differ only when a
+        // state's transition is taken with one of a state below it, so only then are the
+        // candidates copied.
+        let by_row: std::borrow::Cow<'_, [Cand]> = if cands.is_sorted_by_key(|c| c.row) {
+            std::borrow::Cow::Borrowed(cands)
+        } else {
+            let mut copy = cands.to_vec();
+            copy.sort_by_key(|c| c.row);
+            std::borrow::Cow::Owned(copy)
+        };
+        for c in by_row.iter() {
             let row = &ROWS[c.row];
             self.push_actions(row.actions, Phase::Transition, row.source)?;
         }
@@ -4302,6 +4334,7 @@ impl<'g, G: Guards> Run<'g, G> {
             let row = ROWS[c.row].entry;
             enter.stored(&self.config.history, row, by_default(c.row), c.domain);
         }
+        self.check_entry(cands, false, &enter.set)?;
         if self.records {
             self.microsteps.push(Microstep {
                 event: event_name.map(String::from),
@@ -4312,6 +4345,100 @@ impl<'g, G: Guards> Run<'g, G> {
         }
         self.enter_states(enter)?;
         self.exit_if_halted()
+    }
+
+    /// Refuse the microstep of `cands` as `StepError::IllegalEntry` when the states it enters,
+    /// `set`, with the active states its exits left, are not a configuration of the chart
+    /// (`entry_fault`). `start` marks the chart's first entry, which has no candidate.
+    fn check_entry(
+        &self,
+        cands: &[Cand],
+        start: bool,
+        set: &BTreeSet<usize>,
+    ) -> Result<(), StepError<G::Error>> {
+        let refuse = |error: ConfigError| StepError::IllegalEntry {
+            transitions: cands.iter().map(|c| Transition::ALL[c.row]).collect(),
+            error,
+        };
+        self.entry_fault(cands, start, set).map_err(refuse)
+    }
+
+    /// What `check_entry` refuses. The configuration before the microstep is legal, so only
+    /// the states whose children change are read, in this order: the domain of each
+    /// candidate, the chart when it is a domain or `start` holds, then each entered state in
+    /// document order. The chart and a compound state need one active child, a parallel
+    /// state every region, an entered state an active parent. The active states below a
+    /// state are one range of each set (`below`), so a compound state costs two lookups,
+    /// the work is linear in the states entered and their regions, and nothing is allocated.
+    fn entry_fault(
+        &self,
+        cands: &[Cand],
+        start: bool,
+        set: &BTreeSet<usize>,
+    ) -> Result<(), ConfigError> {
+        let active = &self.config.active;
+        let holds = |s: usize| active.contains(&s) || set.contains(&s);
+        let next_in = |span: std::ops::Range<usize>| {
+            let a = active.range(span.clone()).next().copied();
+            let b = set.range(span).next().copied();
+            a.into_iter().chain(b).min()
+        };
+        let kids = |s: usize| -> Result<(), ConfigError> {
+            match kind(s) {
+                Kind::Compound => {
+                    let (span, state) = (below(s), state_id(s));
+                    let Some(c) = next_in(span.clone()) else {
+                        return Err(ConfigError::NoActiveChild { state });
+                    };
+                    if let Some(d) = next_in(below(c).end..span.end) {
+                        let (first, second) = (state_id(c), state_id(d));
+                        return Err(ConfigError::TwoActiveChildren {
+                            state,
+                            first,
+                            second,
+                        });
+                    }
+                }
+                Kind::Parallel => {
+                    if let Some(r) = real_kids(s).find(|&r| !holds(r)) {
+                        let (state, region) = (state_id(s), state_id(r));
+                        return Err(ConfigError::MissingRegion { state, region });
+                    }
+                }
+                _ => {}
+            }
+            Ok(())
+        };
+        let mut top = start;
+        for c in cands {
+            if c.domain == ROOT {
+                top = true;
+            } else if c.domain != TARGETLESS && active.contains(&c.domain) {
+                kids(c.domain)?;
+            }
+        }
+        if top {
+            let end = END.len();
+            let Some(s) = next_in(0..end) else {
+                return Err(ConfigError::Empty);
+            };
+            if let Some(t) = next_in(below(s).end..end) {
+                let (first, second) = (state_id(s), state_id(t));
+                return Err(ConfigError::TwoActiveChildren {
+                    state: "",
+                    first,
+                    second,
+                });
+            }
+        }
+        for &s in set {
+            if let Some(p) = parent(s).filter(|&p| !holds(p)) {
+                let (state, parent) = (state_id(s), state_id(p));
+                return Err(ConfigError::ParentNotActive { state, parent });
+            }
+            kids(s)?;
+        }
+        Ok(())
     }
 
     /// Enter the states of `enter` in document order, as Appendix D's `enterStates` does:

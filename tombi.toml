@@ -1,0 +1,7 @@
+# The lint rules of tombi, the TOML linter CI runs at the release
+# scripts/ci/install-tombi.sh pins, over every tracked TOML file. A table or
+# a dotted key written apart from the rest of its group is an error, so the
+# manifests stay grouped by kind.
+[lint.rules]
+dotted-keys-out-of-order = "error"
+tables-out-of-order = "error"

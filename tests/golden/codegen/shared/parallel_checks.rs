@@ -2,7 +2,7 @@
 //
 // chart:       payment-release-screening
 // source:      parallel_checks.scxml
-// fingerprint: 8acc7085cceb8a4baa1f2a0bd20ec1eeda6d3c12274656afe8e14efdab1cc8c9 (layout version 1)
+// fingerprint: 79b05641012edec84a89bf44b9b1260c8f2f0474fe522e0c9d8c563f84ce98f6 (layout version 2)
 // transition:  omitted (parallel or history states, or a transition entering several leaves); Config::step is the engine
 // engine:      shared, at super::engine
 // rust:        1.85.0 or later, edition 2021 or 2024; the standard library only
@@ -13,11 +13,11 @@ use super::engine;
 
 /// The fingerprint of the IR this module was generated from.
 #[allow(dead_code)]
-pub const FINGERPRINT: &str = "8acc7085cceb8a4baa1f2a0bd20ec1eeda6d3c12274656afe8e14efdab1cc8c9";
+pub const FINGERPRINT: &str = "79b05641012edec84a89bf44b9b1260c8f2f0474fe522e0c9d8c563f84ce98f6";
 
 /// The layout version of that fingerprint.
 #[allow(dead_code)]
-pub const FINGERPRINT_VERSION: u8 = 1;
+pub const FINGERPRINT_VERSION: u8 = 2;
 
 /// The default bound on the microsteps of one call, `Limits::max_microsteps`:
 /// one for each microstep taken, the external event's and every eventless and
@@ -343,27 +343,27 @@ impl Guard {
 #[allow(clippy::upper_case_acronyms)]
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Transition {
-    /// `TransitionId(0)`: from `screening`, on `checks_complete`, to `ready_to_release`.
+    /// `TransitionId(0)`: from `sanctions_pending`, on `sanctions_clear`, to `sanctions_passed`.
     T0,
-    /// `TransitionId(1)`: from `screening`, on `check_failed`, to `blocked`.
+    /// `TransitionId(1)`: from `sanctions_pending`, on `sanctions_hit`, to `sanctions_escalated`.
     T1,
-    /// `TransitionId(2)`: from `screening`, on `timeout`, to `blocked`.
+    /// `TransitionId(2)`: from `sanctions_escalated`, on `false_positive`, to `sanctions_passed`.
     T2,
-    /// `TransitionId(3)`: from `sanctions_pending`, on `sanctions_clear`, to `sanctions_passed`.
+    /// `TransitionId(3)`: from `sanctions_escalated`, on `confirm_match`, to `sanctions_blocked`.
     T3,
-    /// `TransitionId(4)`: from `sanctions_pending`, on `sanctions_hit`, to `sanctions_escalated`.
+    /// `TransitionId(4)`: from `fraud_pending`, on `risk_low`, to `fraud_passed`.
     T4,
-    /// `TransitionId(5)`: from `sanctions_escalated`, on `false_positive`, to `sanctions_passed`.
+    /// `TransitionId(5)`: from `fraud_pending`, on `risk_high`, to `fraud_manual_review`.
     T5,
-    /// `TransitionId(6)`: from `sanctions_escalated`, on `confirm_match`, to `sanctions_blocked`.
+    /// `TransitionId(6)`: from `fraud_manual_review`, on `analyst_clear`, to `fraud_passed`.
     T6,
-    /// `TransitionId(7)`: from `fraud_pending`, on `risk_low`, to `fraud_passed`.
+    /// `TransitionId(7)`: from `fraud_manual_review`, on `analyst_block`, to `fraud_blocked`.
     T7,
-    /// `TransitionId(8)`: from `fraud_pending`, on `risk_high`, to `fraud_manual_review`.
+    /// `TransitionId(8)`: from `screening`, on `checks_complete`, to `ready_to_release`.
     T8,
-    /// `TransitionId(9)`: from `fraud_manual_review`, on `analyst_clear`, to `fraud_passed`.
+    /// `TransitionId(9)`: from `screening`, on `check_failed`, to `blocked`.
     T9,
-    /// `TransitionId(10)`: from `fraud_manual_review`, on `analyst_block`, to `fraud_blocked`.
+    /// `TransitionId(10)`: from `screening`, on `timeout`, to `blocked`.
     T10,
     /// `TransitionId(11)`: from `ready_to_release`, on `release`, to `released`.
     T11,
@@ -405,7 +405,7 @@ impl Transition {
     }
 
     /// The position of the source of each variant, in the order of `ALL`.
-    const SOURCE_OF: &[usize] = &[0, 0, 0, 2, 2, 3, 3, 7, 7, 8, 8, 11];
+    const SOURCE_OF: &[usize] = &[2, 2, 3, 3, 7, 7, 8, 8, 0, 0, 0, 11];
 
     /// The id of the state that defines the transition.
     pub const fn source_id(self) -> &'static str {
@@ -1166,7 +1166,7 @@ fn timers_of(i: usize) -> &'static [usize] {
 #[allow(dead_code)]
 pub const TIMERS: &[Timer] = &[Timer {
     state: "screening",
-    transition: Transition::T2,
+    transition: Transition::T10,
     delay: Delay {
         years: 0,
         months: 0,
@@ -1182,33 +1182,6 @@ pub const TIMERS: &[Timer] = &[Timer {
 }];
 
 const ROWS: &[Row] = &[
-    Row {
-        events: &["checks_complete"],
-        any: false,
-        guard: Some(Guard::OpsAllClear),
-        source: 0,
-        domain: engine::ROOT,
-        actions: &[],
-        entry: &[11],
-    },
-    Row {
-        events: &["check_failed"],
-        any: false,
-        guard: None,
-        source: 0,
-        domain: engine::ROOT,
-        actions: &[],
-        entry: &[13],
-    },
-    Row {
-        events: &["timeout"],
-        any: false,
-        guard: None,
-        source: 0,
-        domain: engine::ROOT,
-        actions: &[],
-        entry: &[13],
-    },
     Row {
         events: &["sanctions_clear"],
         any: false,
@@ -1282,6 +1255,33 @@ const ROWS: &[Row] = &[
         entry: &[10],
     },
     Row {
+        events: &["checks_complete"],
+        any: false,
+        guard: Some(Guard::OpsAllClear),
+        source: 0,
+        domain: engine::ROOT,
+        actions: &[],
+        entry: &[11],
+    },
+    Row {
+        events: &["check_failed"],
+        any: false,
+        guard: None,
+        source: 0,
+        domain: engine::ROOT,
+        actions: &[],
+        entry: &[13],
+    },
+    Row {
+        events: &["timeout"],
+        any: false,
+        guard: None,
+        source: 0,
+        domain: engine::ROOT,
+        actions: &[],
+        entry: &[13],
+    },
+    Row {
         events: &["release"],
         any: false,
         guard: None,
@@ -1294,8 +1294,8 @@ const ROWS: &[Row] = &[
 
 /// The rows each state of `State` tries, in priority order, one list after another.
 const LEAF_ROWS: &[usize] = &[
-    3, 4, 0, 1, 2, 5, 6, 0, 1, 2, 0, 1, 2, 0, 1, 2, 7, 8, 0, 1, 2, 9, 10, 0, 1, 2, 0, 1, 2, 0, 1,
-    2, 11,
+    0, 1, 8, 9, 10, 2, 3, 8, 9, 10, 8, 9, 10, 8, 9, 10, 4, 5, 8, 9, 10, 6, 7, 8, 9, 10, 8, 9, 10,
+    8, 9, 10, 11,
 ];
 /// Where each list of `LEAF_ROWS` starts, and where the last ends.
 const LEAF_ROWS_AT: &[usize] = &[0, 5, 10, 13, 16, 21, 26, 29, 32, 33, 33, 33];

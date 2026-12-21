@@ -2,7 +2,7 @@
 
 ## Why SCXML
 
-The point is the statechart semantics, not XML: hierarchical states, parallel regions, history, guards and event-driven transitions. Crates such as `statig`, `rust-fsm`, `finny` and `sm` define machines in code. This crate treats SCXML as an interchange format, handled outside the compiler.
+The point is the statechart semantics, not XML: hierarchical states, parallel regions, history, guards and event-driven transitions. This crate treats SCXML as an interchange format, handled outside the compiler, rather than defining machines in code.
 
 The architecture has two speeds and a cache:
 
@@ -110,7 +110,8 @@ src/
   model/              - Statechart, State, Transition, actions, data model, invocations
   parse/              - XML (quick-xml) and JSON (serde) readers, and sanitize: the untrusted entries and checks
   validate/           - structural, liveness and semantic checks, warnings, ValidationReport
-  resolve/            - ResolvedChart: the executable IR (transition table, exit and entry sets, canonical form, check, JSON, fingerprint)
+  resolve/            - ResolvedChart: the executable IR (transition table, exit and entry sets, canonical form, check, JSON, fingerprint, SourceMap, MoveMap)
+  compose.rs          - charts as the regions of one parallel state
   interpret/          - reference interpreter over ResolvedChart (feature `interpret`)
   codegen/            - Rust source generation from ResolvedChart (feature `codegen`)
   simulate.rs         - Simulator, a client of the interpreter (feature `interpret`)
@@ -123,19 +124,10 @@ src/
 wasm/                 - the crate scxml-wasm: the Chart class of the npm package
 schema/               - JSON schemas of the resolved chart, the state graph and the interpreter configuration
 tests/                - roundtrip, W3C subset, properties, IR, interpreter, code generator, XState, edge cases, examples
-examples/             - SCXML examples, compile_to_dispatcher.rs (a minimal dispatcher) and codegen.rs (the code generator on the command line)
+examples/             - SCXML examples and five Rust examples: annotations.rs, audit_evidence.rs, compile_to_dispatcher.rs, codegen.rs and resume.rs
 benches/              - criterion benchmarks for parse, validate, export, rkyv, the IR and a step of each engine
 fuzz/                 - fuzz targets (a workspace of its own)
-lean/                 - a Lean 4 model of the interpretation algorithm, its proof and the oracle the tests compare with (not packaged)
+lean/                 - a Lean 4 model of the interpretation algorithm, its proofs and the oracle the tests compare with (not packaged)
 docs/                 - reference pages: capabilities, architecture, performance, FAQ, where the crate differs from Appendix D
 demo/                 - single-page HTML live editor + simulator
 ```
-
-## Prior art
-
-| Library | Language | What we took | What we avoided |
-|---------|----------|-------------|-----------------|
-| **Qt SCXML** | C++ | Compiled (AOT) mode is ~100x faster than interpreted | SCXML interpretation as the production execution path |
-| **XState v5** | TypeScript | Guards as named string references | Coupling definitions to a specific language runtime |
-| **Apache Commons SCXML** | Java | None | Embedding ECMAScript inside the statechart library |
-| **statig** | Rust | Ergonomic builder API patterns | No serialization or interchange format |

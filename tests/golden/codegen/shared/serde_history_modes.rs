@@ -2,7 +2,7 @@
 //
 // chart:       case-handling
 // source:      history_modes.scxml
-// fingerprint: b200ba3b161b2f23ad86faf9757736d85a8da986b8b30d4f99c65fd585bafa71 (layout version 1)
+// fingerprint: 186b585c4b717560881e4709a78a382b79f8c4a4fef56315b93b0948d7ee9f60 (layout version 2)
 // transition:  omitted (parallel or history states, or a transition entering several leaves); Config::step is the engine
 // engine:      shared, at super::engine
 // rust:        1.85.0 or later, edition 2021 or 2024; the standard library and serde with its derive feature
@@ -13,11 +13,11 @@ use super::engine;
 
 /// The fingerprint of the IR this module was generated from.
 #[allow(dead_code)]
-pub const FINGERPRINT: &str = "b200ba3b161b2f23ad86faf9757736d85a8da986b8b30d4f99c65fd585bafa71";
+pub const FINGERPRINT: &str = "186b585c4b717560881e4709a78a382b79f8c4a4fef56315b93b0948d7ee9f60";
 
 /// The layout version of that fingerprint.
 #[allow(dead_code)]
-pub const FINGERPRINT_VERSION: u8 = 1;
+pub const FINGERPRINT_VERSION: u8 = 2;
 
 /// The default bound on the microsteps of one call, `Limits::max_microsteps`:
 /// one for each microstep taken, the external event's and every eventless and
@@ -265,15 +265,15 @@ impl Guard {
 #[allow(clippy::upper_case_acronyms)]
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Transition {
-    /// `TransitionId(0)`: from `working`, on `interrupt`, to `paused`.
+    /// `TransitionId(0)`: from `triage`, on `assign`, to `investigation`.
     T0,
-    /// `TransitionId(1)`: from `triage`, on `assign`, to `investigation`.
+    /// `TransitionId(1)`: from `gathering`, on `evidence_complete`, to `analysis`.
     T1,
-    /// `TransitionId(2)`: from `gathering`, on `evidence_complete`, to `analysis`.
+    /// `TransitionId(2)`: from `analysis`, on `conclude`, to `resolved`.
     T2,
-    /// `TransitionId(3)`: from `analysis`, on `conclude`, to `resolved`.
+    /// `TransitionId(3)`: from `resolved`, on `archive`, to `closed`.
     T3,
-    /// `TransitionId(4)`: from `resolved`, on `archive`, to `closed`.
+    /// `TransitionId(4)`: from `working`, on `interrupt`, to `paused`.
     T4,
     /// `TransitionId(5)`: from `paused`, on `resume_shallow`, to `recent`.
     T5,
@@ -313,7 +313,7 @@ impl Transition {
     }
 
     /// The position of the source of each variant, in the order of `ALL`.
-    const SOURCE_OF: &[usize] = &[0, 3, 5, 6, 7, 8, 8, 8];
+    const SOURCE_OF: &[usize] = &[3, 5, 6, 7, 0, 8, 8, 8];
 
     /// The id of the state that defines the transition.
     pub const fn source_id(self) -> &'static str {
@@ -990,7 +990,7 @@ fn initial_content(_i: usize) -> &'static [usize] {
 /// The compound states each row enters by default, by row, one list after another.
 const BY_DEFAULT: &[usize] = &[4];
 /// Where each list of `BY_DEFAULT` starts, and where the last ends.
-const BY_DEFAULT_AT: &[usize] = &[0, 0, 1, 1, 1, 1, 1, 1, 1];
+const BY_DEFAULT_AT: &[usize] = &[0, 1, 1, 1, 1, 1, 1, 1, 1];
 
 fn by_default(id: usize) -> &'static [usize] {
     match BY_DEFAULT_AT.get(id..id.saturating_add(2)) {
@@ -1064,15 +1064,6 @@ pub const TIMERS: &[Timer] = &[];
 
 const ROWS: &[Row] = &[
     Row {
-        events: &["interrupt"],
-        any: false,
-        guard: None,
-        source: 0,
-        domain: engine::ROOT,
-        actions: &[],
-        entry: &[8],
-    },
-    Row {
         events: &["assign"],
         any: false,
         guard: None,
@@ -1109,6 +1100,15 @@ const ROWS: &[Row] = &[
         entry: &[9],
     },
     Row {
+        events: &["interrupt"],
+        any: false,
+        guard: None,
+        source: 0,
+        domain: engine::ROOT,
+        actions: &[],
+        entry: &[8],
+    },
+    Row {
         events: &["resume_shallow"],
         any: false,
         guard: None,
@@ -1138,7 +1138,7 @@ const ROWS: &[Row] = &[
 ];
 
 /// The rows each state of `State` tries, in priority order, one list after another.
-const LEAF_ROWS: &[usize] = &[1, 0, 2, 0, 3, 0, 4, 0, 5, 6, 7];
+const LEAF_ROWS: &[usize] = &[0, 4, 1, 4, 2, 4, 3, 4, 5, 6, 7];
 /// Where each list of `LEAF_ROWS` starts, and where the last ends.
 const LEAF_ROWS_AT: &[usize] = &[0, 2, 4, 6, 8, 11, 11];
 

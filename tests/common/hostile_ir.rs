@@ -444,6 +444,11 @@ fn structural() -> Vec<(&'static str, ResolvedChart, IrError)> {
             IrError::EmptyId { state: sid(3) },
         ),
         (
+            "an id that holds XML white space",
+            edit(|c| c.states[3].id = "f\tg".into()),
+            IrError::WhiteSpaceInId { state: sid(3) },
+        ),
+        (
             "a repeated id",
             edit(|c| c.states[2].id = "a".into()),
             IrError::DuplicateId {
@@ -596,6 +601,23 @@ fn full() -> Vec<(&'static str, ResolvedChart, IrError)> {
             }),
             IrError::TargetsNotCanonical {
                 transition: tid(row(&base, "reset")),
+            },
+        ),
+        (
+            "rows out of document order",
+            edit(&|c| {
+                let (go, done) = (row(c, "go"), row(c, "done"));
+                c.transitions.swap(go, done);
+                for t in c.states.iter_mut().flat_map(|s| s.transitions.iter_mut()) {
+                    if t.index() == go {
+                        *t = tid(done);
+                    } else if t.index() == done {
+                        *t = tid(go);
+                    }
+                }
+            }),
+            IrError::RowOrder {
+                transition: tid(row(&base, "hist")),
             },
         ),
         (

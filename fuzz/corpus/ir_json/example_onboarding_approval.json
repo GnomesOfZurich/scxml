@@ -1,8 +1,8 @@
 {
   "format": "scxml-ir",
   "layout": 1,
-  "fingerprint_version": 1,
-  "fingerprint": "559a9d053316fb0ab454384adc11fcf0ca2fd8decfbe8bf0fe89f41c76140fc9",
+  "fingerprint_version": 2,
+  "fingerprint": "7a13524fda9e56e49ca4f2230ff167b325d85e1a97164fb1937554320350b429",
   "chart": {
     "name": "onboarding-approval",
     "binding": "early",
@@ -74,9 +74,9 @@
         "on_entry_ids": [],
         "on_exit_ids": [],
         "transitions": [
-          2,
-          3,
-          4
+          10,
+          11,
+          12
         ],
         "history_default": null,
         "datamodel": {
@@ -135,8 +135,8 @@
         "on_entry_ids": [],
         "on_exit_ids": [],
         "transitions": [
-          5,
-          6
+          2,
+          3
         ],
         "history_default": null,
         "datamodel": {
@@ -237,8 +237,8 @@
         "on_entry_ids": [],
         "on_exit_ids": [],
         "transitions": [
-          7,
-          8
+          4,
+          5
         ],
         "history_default": null,
         "datamodel": {
@@ -340,8 +340,8 @@
         "on_entry_ids": [],
         "on_exit_ids": [],
         "transitions": [
-          9,
-          10
+          6,
+          7
         ],
         "history_default": null,
         "datamodel": {
@@ -364,8 +364,8 @@
         "on_entry_ids": [],
         "on_exit_ids": [],
         "transitions": [
-          11,
-          12
+          8,
+          9
         ],
         "history_default": null,
         "datamodel": {
@@ -554,90 +554,6 @@
         "transition_type": "external",
         "action_ids": [],
         "delay": null,
-        "quorum": null,
-        "exit_entry": {
-          "domain": {
-            "kind": "root"
-          },
-          "entry": [
-            18
-          ],
-          "history": []
-        }
-      },
-      {
-        "source": 1,
-        "descriptors": [
-          {
-            "prefix": "checks_complete"
-          }
-        ],
-        "guard_id": 1,
-        "targets": [
-          15
-        ],
-        "transition_type": "external",
-        "action_ids": [],
-        "delay": null,
-        "quorum": null,
-        "exit_entry": {
-          "domain": {
-            "kind": "root"
-          },
-          "entry": [
-            15
-          ],
-          "history": []
-        }
-      },
-      {
-        "source": 1,
-        "descriptors": [
-          {
-            "prefix": "checks_failed"
-          }
-        ],
-        "guard_id": null,
-        "targets": [
-          18
-        ],
-        "transition_type": "external",
-        "action_ids": [],
-        "delay": null,
-        "quorum": null,
-        "exit_entry": {
-          "domain": {
-            "kind": "root"
-          },
-          "entry": [
-            18
-          ],
-          "history": []
-        }
-      },
-      {
-        "source": 1,
-        "descriptors": [
-          {
-            "prefix": "timeout"
-          }
-        ],
-        "guard_id": null,
-        "targets": [
-          18
-        ],
-        "transition_type": "external",
-        "action_ids": [],
-        "delay": {
-          "years": 0,
-          "months": 0,
-          "weeks": 0,
-          "days": 14,
-          "hours": 0,
-          "minutes": 0,
-          "seconds": 0,
-          "nanos": 0
-        },
         "quorum": null,
         "exit_entry": {
           "domain": {
@@ -853,6 +769,90 @@
           },
           "entry": [
             14
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 1,
+        "descriptors": [
+          {
+            "prefix": "checks_complete"
+          }
+        ],
+        "guard_id": 1,
+        "targets": [
+          15
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            15
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 1,
+        "descriptors": [
+          {
+            "prefix": "checks_failed"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          18
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            18
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 1,
+        "descriptors": [
+          {
+            "prefix": "timeout"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          18
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": {
+          "years": 0,
+          "months": 0,
+          "weeks": 0,
+          "days": 14,
+          "hours": 0,
+          "minutes": 0,
+          "seconds": 0,
+          "nanos": 0
+        },
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            18
           ],
           "history": []
         }

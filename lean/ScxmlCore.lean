@@ -1,5 +1,6 @@
 import ScxmlCore.Chart
 import ScxmlCore.WellFormed
+import ScxmlCore.Tree
 import ScxmlCore.Algorithm
 import ScxmlCore.Run
 import ScxmlCore.Closure
@@ -8,3 +9,8 @@ import ScxmlCore.Examples
 import ScxmlCore.Lemmas
 import ScxmlCore.Search
 import ScxmlCore.Soundness
+import ScxmlCore.Selection
+import ScxmlCore.Legal
+import ScxmlCore.Targets
+import ScxmlCore.Entry
+import ScxmlCore.Configuration

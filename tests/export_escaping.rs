@@ -4976,6 +4976,7 @@ fn every_text_field() -> (Statechart, usize) {
             delay: Some(s("PT1S")),
             quorum: Some(2),
             extensions: vec![extension("m54", "m55")],
+            children_before: 0,
         }],
         on_entry: vec![],
         on_exit: vec![],
@@ -5370,9 +5371,11 @@ fn name_of(chart: &Statechart, marker: &str) -> Option<String> {
     Some(name.to_string())
 }
 
-/// The markers of `every_text_field` that are ids of the XML type ID.
+/// The markers of `every_text_field` that are ids of the XML type ID or
+/// IDREF, which the reader reads without the white space around them: the
+/// cancel's send id (m21) and the invocation's id (m29) among them.
 #[cfg(feature = "json")]
-const ID_MARKERS: [&str; 5] = ["m02", "m10", "m13", "m03", "m43"];
+const ID_MARKERS: [&str; 7] = ["m02", "m10", "m13", "m03", "m43", "m21", "m29"];
 
 /// The markers of `every_text_field` that are names of extension
 /// attributes, which XML writes as the names of attributes: as they are, a
@@ -5448,6 +5451,11 @@ fn texts_with(field: &str, v: &str) -> (String, String) {
     }
 }
 
+/// The untrusted JSON and XML entries accept the same text, but for an id
+/// or an id reference that is no NCName (such as `--` or `a:b`), which the
+/// JSON entry keeps, as `parse_json` does, and the XML entry refuses as the
+/// Recommendation types ids. The XML writer refuses the chart the JSON
+/// entry read then, so no such id reaches an XML document.
 #[cfg(feature = "json")]
 #[test]
 fn the_json_and_xml_entries_accept_the_same_text() {
@@ -5470,6 +5478,8 @@ fn the_json_and_xml_entries_accept_the_same_text() {
 
     let mut differences: Vec<String> = Vec::new();
     let mut untested: Vec<String> = Vec::new();
+    // The ids that are no NCName, which only the JSON entry kept.
+    let mut kept_keys = 0usize;
     // For each name, the padded strings both entries accepted.
     let mut trimmed_names: Vec<(&str, usize)> = NAME_MARKERS.iter().map(|m| (*m, 0)).collect();
     for (position, fields) in POSITIONS {
@@ -5532,6 +5542,23 @@ fn the_json_and_xml_entries_accept_the_same_text() {
                         }
                     }
                     (Err(_), Err(_)) => both_refuse = true,
+                    (Ok(mut read), Err(scxml::ScxmlError::UnsafeIdentifier { id, .. }))
+                        if id == v.trim_matches([' ', '\t', '\n', '\r']) =>
+                    {
+                        // The writer writes only the SCXML namespace.
+                        read.xmlns = SCXML_NS.into();
+                        match to_xml(&read) {
+                            Err(scxml::ScxmlError::UnsafeIdentifier { id: written, .. })
+                                if written == id =>
+                            {
+                                kept_keys += 1;
+                            }
+                            other => differences.push(format!(
+                                "{position} {field} {v:?}: json kept {id:?}, the writer gave {:?}",
+                                other.map(drop)
+                            )),
+                        }
+                    }
                     (json, xml) => differences.push(format!(
                         "{position} {field} {v:?}: json {:?}, xml {:?}",
                         json.map(|_| ()),
@@ -5547,6 +5574,7 @@ fn the_json_and_xml_entries_accept_the_same_text() {
         }
     }
     assert!(differences.is_empty(), "{differences:#?}");
+    assert!(kept_keys > 0, "no id that is no NCName met");
     // Every field meets a string both entries accept and one both refuse,
     // so the check above compares text in each of them.
     assert!(untested.is_empty(), "{untested:#?}");

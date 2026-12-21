@@ -22,7 +22,7 @@ The rows Parse XML, Validate and the three exports are from the comparison with 
 
 ## Compared with 0.2.3
 
-0.2.3 and 0.3.0 ran on the same machine and toolchain, in two interleaved rounds of `cargo bench --bench statechart` (criterion, 1 s warm-up, 3 s measurement). Other builds kept the machine's load average near 45, so a ratio can move by about 0.7 from one run to the next. The XML export, whose code did not change between the two runs, measured 1.09 times 0.2.3 at 500 states in an earlier run of the same comparison, made before the savings in the reader, validation and the DOT export, and measures 1.81 here. Each figure is the lower of the two rounds' medians.
+0.2.3 and 0.3.0 ran on the same machine and toolchain, in two interleaved rounds of `cargo bench --bench statechart` (criterion, 1 s warm-up, 3 s measurement), with other builds holding the load average near 45, so a ratio can move by about 0.7 between runs. Each figure is the lower of the two rounds' medians.
 
 | Operation | 0.2.3, 500 states | 0.3.0, 500 states | 0.3.0 / 0.2.3 at 5, 10, 50 and 500 states |
 |-----------|-----------|-----------|-----------|
@@ -32,7 +32,7 @@ The rows Parse XML, Validate and the three exports are from the comparison with 
 | Export XML | 134 µs | 242 µs | 0.83, 0.35, 0.78, 1.81 |
 | Export JSON | 512 µs | 776 µs | 1.01, 1.76, 1.96, 1.52 |
 
-On large charts 0.3.0 takes longer than 0.2.3 to parse (about 2.4 times at 500 states), to export DOT (about 2.5 times) and to export JSON (about 1.5 times). These three ratios at 500 states were 1.5 or more in both runs: 2.74, 2.40 and 1.72 in the earlier one. The XML export's was not (1.09 in the earlier run), and it takes about as long as in 0.2.3. So does validation: its ratio at 500 states fell from 2.71 in the earlier run to 1.23 with its savings, and it is 1.07 or less at the smaller sizes. The cost buys:
+At 500 states 0.3.0 takes about 2.4 times as long as 0.2.3 to parse, 2.5 times to export DOT and 1.5 times to export JSON, and each of these ratios was 1.5 or more in an earlier run too. Validation takes about as long as in 0.2.3: 1.23 at 500 states, 1.07 or less at smaller sizes. The XML export's code did not change, and an earlier run measured it at 1.09, so its 1.81 here is load. The cost buys:
 
 - **Parse.** Input limits, bounded stacks, the W3C rules on attributes and namespaces, typed errors with a position, and every field of the chart read.
 - **Export DOT.** A styled node and a labelled edge for every state, every level of nesting and every initial target, with repeated ids drawn apart.

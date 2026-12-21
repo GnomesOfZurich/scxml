@@ -377,6 +377,42 @@ impl<'a> Oracle<'a> {
             .collect()
     }
 
+    /// Where a row stands in document order, as a key that sorts the rows so: it stands
+    /// inside its source, after the first `p` of the source's children, `p` the largest
+    /// `children_before` of the row and the rows written before it, at most the children. So it
+    /// stands right after the last state of the subtree of child `p - 1` (after the source's own
+    /// start tag when `p` is 0), and of the rows right after one state the innermost source's
+    /// come first, as the end tags close innermost first; then a source's rows in the order
+    /// written.
+    fn document_place(&self, t: &Trans<'_>) -> (usize, std::cmp::Reverse<usize>, usize) {
+        let row = t.row.unwrap_or(0);
+        let node = &self.nodes[t.source];
+        let place = node.state.map_or(0, |state| {
+            let reach = state
+                .transitions
+                .iter()
+                .take(row + 1)
+                .map(|t| t.children_before)
+                .max()
+                .unwrap_or(0);
+            (reach as usize).min(node.children.len())
+        });
+        let mut after = t.source;
+        if place > 0 {
+            after = node.children[place - 1];
+            while let Some(&last) = self.nodes[after].children.last() {
+                after = last;
+            }
+        }
+        let mut depth = 0;
+        let mut at = node.parent;
+        while let Some(p) = at {
+            depth += 1;
+            at = self.nodes[p].parent;
+        }
+        (after, std::cmp::Reverse(depth), row)
+    }
+
     fn row(&self, source: usize, index: usize) -> Option<Trans<'a>> {
         self.rows(source).into_iter().nth(index)
     }
@@ -1220,8 +1256,12 @@ impl<'a> Run<'_, 'a> {
         self.microsteps += 1;
         let before = self.history.clone();
         self.exit_states(&enabled);
-        for t in &enabled {
-            // Appendix D, executeTransitionContent.
+        // Appendix D, executeTransitionContent, in the order section 3.13 gives: "execute the
+        // executable content contained in the transitions in document order". The pseudocode
+        // runs it in the order of `enabled`, the order of selection.
+        let mut in_document_order: Vec<&Trans<'a>> = enabled.iter().collect();
+        in_document_order.sort_by_key(|t| self.oracle.document_place(t));
+        for t in in_document_order {
             let owner = self.oracle.nodes[t.source].id;
             self.execute_content(Phase::Transition, owner, t.actions, false);
         }

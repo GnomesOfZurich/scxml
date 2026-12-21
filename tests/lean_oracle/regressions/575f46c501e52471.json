@@ -653,8 +653,8 @@
         }
       ]
     },
-    "fingerprint": "454a11b128aabcc2d908d69bb50db4d34e21bfd3f31a13153716b1f1db967c81",
-    "fingerprint_version": 1,
+    "fingerprint": "e75bfdcd387de6367263bc176f276a0599fb6d1b343dacdb714197c8c8c5ec77",
+    "fingerprint_version": 2,
     "format": "scxml-ir",
     "layout": 1
   },

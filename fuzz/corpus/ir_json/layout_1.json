@@ -1,8 +1,8 @@
 {
   "format": "scxml-ir",
   "layout": 1,
-  "fingerprint_version": 1,
-  "fingerprint": "23deb901ece6aec2bb7d06c00ef4422ce67ca83fef268b6e495619859511c0a7",
+  "fingerprint_version": 2,
+  "fingerprint": "301da477411f45ba45a4fcbe63ecb63ae44ebf59a45805e5f42d40e677ef6515",
   "chart": {
     "name": "every form",
     "binding": "late",

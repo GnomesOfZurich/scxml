@@ -51,6 +51,27 @@ pub struct Transition {
     /// [`Extension`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extensions: Vec<Extension>,
+
+    /// How many of the source state's [`children`](super::State::children)
+    /// are written before this transition: its place among them in document
+    /// order. 0, the default, places it before every child. The XML reader
+    /// counts the child states written before the `<transition>`.
+    ///
+    /// Section 3.13 runs the content of a microstep's transitions in
+    /// document order, so the place decides whose content runs first when a
+    /// state's transition is taken with one of a descendant. For example, a
+    /// `<parallel>`'s targetless transition written before its first region
+    /// runs its content before a transition inside that region. A transition
+    /// is placed no earlier than the one written before it, and a count above
+    /// the number of children places it after the last.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub children_before: u32,
+}
+
+/// Whether a count is 0, so that serde writes no `children_before` for a
+/// transition placed before every child.
+fn is_zero(count: &u32) -> bool {
+    *count == 0
 }
 
 /// Whether a transition exits the source state.
@@ -85,6 +106,7 @@ impl Transition {
             delay: None,
             quorum: None,
             extensions: Vec::new(),
+            children_before: 0,
         }
     }
 
@@ -99,6 +121,7 @@ impl Transition {
             delay: None,
             quorum: None,
             extensions: Vec::new(),
+            children_before: 0,
         }
     }
 
@@ -129,6 +152,13 @@ impl Transition {
     /// Set a quorum requirement for this transition.
     pub fn with_quorum(mut self, quorum: u32) -> Self {
         self.quorum = Some(quorum);
+        self
+    }
+
+    /// Place this transition after the first `children` child states of its
+    /// source ([`children_before`](Self::children_before)).
+    pub fn with_children_before(mut self, children: u32) -> Self {
+        self.children_before = children;
         self
     }
 

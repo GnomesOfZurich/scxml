@@ -343,6 +343,7 @@ fn code_is_not_generated_for_a_target_beside_its_parallel_ancestor() {
 /// generated text: its driver never returns, and the harness kills it at its
 /// deadline and names the chart.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_driver_that_never_returns_is_killed_at_its_deadline_and_named() {
     let ir = from_xml("livelock", LIVELOCK);
     let bounded = gen_source("livelock", &ir);
@@ -419,6 +420,7 @@ fn generated_source_is_rustfmt_clean_as_emitted() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn generated_source_compiles_without_warnings_as_a_library() {
     let mut compiled = 0;
     let every_form = golden_charts().pop().expect("the chart of every form");
@@ -514,6 +516,7 @@ fn a_chart_that_cannot_be_generated_is_refused_by_name() {
 /// transition: the generated module starts in `h`'s parent and its default
 /// entry, as Appendix D's addDescendantStatesToEnter replaces `h`.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_chart_that_starts_in_a_history_state_generates_and_enters_its_default() {
     let ir = from_xml(
         "history_start",
@@ -569,6 +572,7 @@ fn every_transition_is_written_once() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn event_variants_are_the_names_of_the_descriptors_and_each_fires_its_row() {
     let ir = from_xml(
         "events",
@@ -659,6 +663,7 @@ fn paused_chart(name: &str, history: &str) -> scxml::ResolvedChart {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_history_state_without_a_default_enters_its_parents_default_entry() {
     for (name, history) in [
         ("shallow", r#"<history id="hist"/>"#),
@@ -678,6 +683,7 @@ fn a_history_state_without_a_default_enters_its_parents_default_entry() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_history_default_enters_its_targets_and_runs_its_content_once() {
     let ir = paused_chart(
         "defaulted",
@@ -706,6 +712,7 @@ fn a_history_default_enters_its_targets_and_runs_its_content_once() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn every_initial_target_is_entered() {
     let region = |id: &str, first: &str, second: &str| {
         State::compound(id, first, vec![State::atomic(first), State::atomic(second)])
@@ -921,6 +928,7 @@ fn guarded_rows(swapped: bool) -> scxml::ResolvedChart {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn an_override_keeps_a_variant_bound_to_its_text_when_rows_swap() {
     let named = CodegenOptions::default()
         .with_guard_name("ready", "Ready")
@@ -1103,14 +1111,17 @@ fn eighteen_thousand_punctuation_names_are_refused_at_the_first() {
 // ── Escaping ─────────────────────────────────────────────────────────────────
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn chart_text_in_comments_and_literals_is_escaped_and_compiles() {
     // A backtick, the end of a block comment, a quote, a backslash, CR, LF,
     // the line separator and the right-to-left override, in the chart's
-    // name, the source label, a state id and a guard text; the event name,
-    // which white space would split, holds all but the three breaks.
+    // name, the source label and a guard text; the state id, which `resolve`
+    // refuses with XML white space, holds all but CR and LF, and the event
+    // name, which white space would split, all but the three breaks.
     let odd = "a`b*/\"c\\d\re\nf\u{2028}g\u{202e}h";
+    let odd_id = "a`b*/\"c\\d\u{2028}g\u{202e}h";
     let odd_event = "a`b*/\"c\\d\u{202e}h";
-    let state = format!("s{odd}");
+    let state = format!("s{odd_id}");
     let guard = format!("g{odd}");
     let event = format!("e{odd_event}");
     let mut first = State::atomic(state.as_str());
@@ -1134,8 +1145,8 @@ fn chart_text_in_comments_and_literals_is_escaped_and_compiles() {
         assert_eq!(line.matches('`').count() % 2, 0, "{line}");
         assert!(!line.contains('\r'), "{line}");
     }
-    assert!(source.contains(r#"/// The state `sa\u{60}b*/\"c\\d\u{d}e\u{a}f\u{2028}g\u{202e}h`."#));
-    assert!(source.contains(r#""sa\u{60}b*/\"c\\d\u{d}e\u{a}f\u{2028}g\u{202e}h""#));
+    assert!(source.contains(r#"/// The state `sa\u{60}b*/\"c\\d\u{2028}g\u{202e}h`."#));
+    assert!(source.contains(r#""sa\u{60}b*/\"c\\d\u{2028}g\u{202e}h""#));
 
     let dir = work_dir(ESCAPE_TEST, "odd");
     let file = write_into(&dir, "chart.rs", &source);
@@ -1370,6 +1381,7 @@ fn succeeds(command: &mut Command, what: &str) {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_module_wrapped_by_the_option_compiles_under_deny_warnings() {
     for (name, ir) in every_chart() {
         let opts = CodegenOptions::default()
@@ -1449,6 +1461,7 @@ fn the_header_of_a_module_deriving_serde_names_serde() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn generated_source_compiles_under_deny_warnings_in_both_editions() {
     let mut compiled = 0;
     for (name, ir) in every_chart() {
@@ -1595,6 +1608,7 @@ const CITED: &str = r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1
 </scxml>"#;
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_transition_cites_the_line_it_was_read_from() {
     use scxml::parse::xml::{XmlOptions, parse_xml_with};
 
@@ -1853,6 +1867,7 @@ const DESCRIBED: &str = r##"<scxml xmlns="http://www.w3.org/2005/07/scxml" xmlns
 </scxml>"##;
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn each_action_carries_the_descriptor_of_its_ir_action() {
     let ir = from_xml("described", DESCRIBED);
     assert!(ir.actions.len() >= 8, "{} actions", ir.actions.len());
@@ -1885,6 +1900,7 @@ fn each_action_carries_the_descriptor_of_its_ir_action() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_custom_action_keeps_its_descriptor_when_an_action_is_inserted_before_it() {
     let chart = |before: bool| {
         let mut a = State::atomic("a");
@@ -1908,6 +1924,7 @@ fn a_custom_action_keeps_its_descriptor_when_an_action_is_inserted_before_it() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn an_if_descriptor_carries_the_guard_of_its_condition() {
     let ir = from_xml("described", DESCRIBED);
     let source = gen_source("described", &ir);
@@ -1934,6 +1951,7 @@ fn an_if_descriptor_carries_the_guard_of_its_condition() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn every_raised_name_has_an_event_variant() {
     // `noted` is raised and no row takes it; `p` completes when `f` is
     // entered, which queues `done.state.p`, and no row names that either.
@@ -1970,6 +1988,7 @@ fn every_raised_name_has_an_event_variant() {
 // ── Transitions ──────────────────────────────────────────────────────────────
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn every_row_has_one_transition_value_documented_with_its_source_event_and_targets() {
     let mut rows = 0;
     for (name, ir) in charts() {
@@ -2036,6 +2055,7 @@ fn every_row_has_one_transition_value_documented_with_its_source_event_and_targe
 // ── The step's error ─────────────────────────────────────────────────────────
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_step_error_is_a_std_error() {
     let ir = from_xml("one_row", harness::ONE_ROW);
     let main = "fn is_error<E: std::error::Error>(_: &E) {}\n\n\
@@ -2065,6 +2085,7 @@ fn the_generated_step_error_is_a_std_error() {
 // ── Quorums ──────────────────────────────────────────────────────────────────
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_type_without_quorum_met_does_not_implement_the_generated_guards() {
     let ir = from_xml("one_row", harness::ONE_ROW);
     let dir = work_dir(NO_QUORUM_TEST, "one_row");
@@ -2094,6 +2115,7 @@ fn a_type_without_quorum_met_does_not_implement_the_generated_guards() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_module_of_new_product_approval_exposes_quorum_three_for_its_row() {
     let ir = examples::resolved("new_product_approval");
     let rows: Vec<usize> = ir
@@ -2121,6 +2143,7 @@ fn the_module_of_new_product_approval_exposes_quorum_three_for_its_row() {
 // ── Restore and the typed view ───────────────────────────────────────────────
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn every_state_reads_back_from_its_id() {
     let main = "fn main() {\n    for s in State::ALL {\n        \
                 assert_eq!(State::from_id(s.id()), Some(*s));\n    }\n    \
@@ -2142,6 +2165,7 @@ fn every_state_reads_back_from_its_id() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn each_illegal_configuration_is_refused_by_name() {
     let ir = from_xml("synthetic", harness::SYNTHETIC);
     let main = r#"fn main() {
@@ -2205,6 +2229,7 @@ fn the_generated_config_has_no_public_default_and_a_parallel_chart_no_of_leaf() 
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn an_illegal_region_combination_has_no_typed_value() {
     let ir = from_xml("synthetic", harness::SYNTHETIC);
     let at = |id: &str| ir.state_id(id).expect("a state").index();
@@ -2234,6 +2259,7 @@ fn an_illegal_region_combination_has_no_typed_value() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_consumer_matches_the_typed_configuration_of_parallel_checks_exhaustively() {
     let ir = examples::resolved("parallel_checks");
     let main = r#"fn describe(typed: &Typed) -> String {
@@ -2382,6 +2408,7 @@ fn an_engine_path_that_is_not_a_rust_path_is_refused_by_name() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_chart_module_whose_engine_is_its_own_child_compiles() {
     // The engine module inside each chart module, reached as `self::engine` and as
     // `engine`: the chart module names it without a `use`, which would import the name
@@ -2480,6 +2507,7 @@ fn shared_mode_output_is_rustfmt_clean_as_emitted() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn shared_mode_output_compiles_without_warnings_as_a_library() {
     let dir = work_dir(SHARED_COMPILE_TEST, "all");
     let mut modules = vec![("engine".to_string(), gen_engine())];
@@ -2522,6 +2550,7 @@ fn shared_mode_output_compiles_without_warnings_as_a_library() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_shared_engine_and_its_modules_compile_at_the_floor_in_both_editions() {
     // The goldens without the snapshot form, as one crate; the gate compiles the same
     // crate with the floor's own compiler.
@@ -2552,6 +2581,7 @@ fn the_shared_engine_and_its_modules_compile_at_the_floor_in_both_editions() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_chart_module_and_an_engine_of_different_snapshot_forms_do_not_compile_together() {
     let ir = examples::resolved(SHARED_SERDE_EXAMPLE);
     for module_serde in [true, false] {
@@ -2597,6 +2627,7 @@ fn a_chart_module_and_an_engine_of_different_snapshot_forms_do_not_compile_toget
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn two_charts_generated_in_shared_mode_step_through_one_generic_function() {
     let mut modules = vec![("engine".to_string(), gen_engine())];
     let mut scripts = Vec::new();

@@ -4,6 +4,55 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-21
+
+### Breaking
+
+- `parse_xml`, `parse_xml_with` and `parse_untrusted` refuse an id or id reference that is not an NCName, such as `2`, `-a` or `a:b`, as `ScxmlError::UnsafeIdentifier`; rename the id and every reference to it ([migration](MIGRATION.md#ids)).
+- `validate`, `validate_all`, `validate_report`, `StatechartBuilder::try_build` and `sanitize::check` refuse a state or data id, or a non-empty send id, invoke id or `sendid` value, that is not an NCName, as `ScxmlError::UnsafeIdentifier`; rename the id ([migration](MIGRATION.md#ids)).
+- `to_xml` and `write_xml` refuse an id, id reference, or non-empty send id, invoke id or `sendid` that is not an NCName, such as `2` in a chart read from JSON or XState; rename the id before writing ([migration](MIGRATION.md#ids)).
+- `resolve`, `resolve_with` and the structural pass of `validate` refuse a state id that holds XML white space, as `UnsafeIdentifier` of `Field::StateId`; rename the state ([migration](MIGRATION.md#ids)).
+- The XML reader trims white space around the `id` of `<send>` and `<invoke>` and the `sendid` of `<cancel>`; compare with the trimmed text ([migration](MIGRATION.md#ids)).
+- `Transition` and `ArchivedTransition` gain `children_before`, the number of the state's children written before the transition; add `children_before: 0` to struct literals and archive charts again ([migration](MIGRATION.md#transition-order-and-fingerprints)).
+- The interpreter and the generated engine run a microstep's transition content in document order (section 3.13), not selection order; where a state's transition is taken with one of a state below it, place the outer transition before or after the child that holds the inner one to pick the order ([migration](MIGRATION.md#transition-order-and-fingerprints)).
+- The resolved transition table follows document order, with each state's transitions among its children; where a chart writes a transition after a child state, its `TransitionId`s, generated `Transition` variants, span table rows and state graph edges change; re-key data stored by row or edge ([migration](MIGRATION.md#transition-order-and-fingerprints)).
+- `FINGERPRINT_VERSION` is 2, so every fingerprint changes and interpreter snapshots, generated-module snapshots and IR JSON envelopes of version 1 are refused; resolve the chart again, regenerate its modules and take new snapshots ([migration](MIGRATION.md#transition-order-and-fingerprints)).
+- `IrError` gains `WhiteSpaceInId`, for a state id that holds XML white space, and `RowOrder`, for a transition table out of document order; add their arms to an exhaustive `match` ([migration](MIGRATION.md#error-variants-and-refused-microsteps)).
+- `interpret::StepError` gains `IllegalEntry { transitions, reason, state }` and a generated module's `StepError` gains `IllegalEntry { transitions, error }`; add an arm to an exhaustive `match` ([migration](MIGRATION.md#error-variants-and-refused-microsteps)).
+
+### Fixed
+
+- Every interpreter and generated-module call that takes a microstep refuses an entry that would give a state the wrong active children, as `StepError::IllegalEntry`, where 0.3.0 returned that configuration ([migration](MIGRATION.md#error-variants-and-refused-microsteps)).
+- README limits the Lean proof of the Unreachable rule to charts that meet `Chart.WF`, and says that tests, not proofs, check that the charts `resolve` accepts meet it.
+- README lists the untrusted readers' ASCII rule for identifiers as a departure from the Recommendation, since it refuses valid ids such as `état`.
+- Docs: `docs/appendix-d.md` and `lean/README.md` say that a history list `resolve` admits can lead to a configuration that is not legal, and that both engines refuse the microstep that would enter it.
+
+### Changed
+
+- The XML reader names a `<state>`, `<parallel>`, `<final>` or `<history>` without an `id` the id `_state1`, `_state2` and so on (section 3.14), where 0.3.0 refused it as `MissingAttribute` ([migration](MIGRATION.md#ids)).
+- The XML writer writes each transition at its place among its state's children.
+- Chart JSON writes `children_before` when it is not 0.
+- `diff` and `is_equivalent` compare `children_before` by the place it gives the transition.
+- `to_xstate` writes no `children_before`, so the chart read back places every transition before its state's children.
+- `schema/resolved-chart.layout-1.schema.json` admits any `fingerprint_version` from 1, where it admitted only 1.
+- npm: a refusal can carry the kinds `WhiteSpaceInId`, `RowOrder` and `IllegalEntry`.
+- npm: chart JSON can carry `children_before`.
+- Lean model: `executeTransitionContent` runs a microstep's raises in document order (`Chart.documentOrder`).
+- The crate is passively maintained from this release: releases bring security and bug fixes, not new features.
+
+### Added
+
+- `SourceMap` and `ResolvedChart::transition_origin` map a resolved row back to the transition as written, with its extension attributes.
+- `ResolvedChart::moves` returns a `MoveMap` of the rows by source and target state, by event name (`rows_matching`) and by offering state (`offered`, `offers`).
+- `Statechart::extension_names` lists the extension attribute names of a chart, its states and its transitions.
+- `Transition::with_children_before` sets a transition's place among its state's children.
+- `compose::compose` joins charts as the regions of one parallel state, prefixing each state id with the part's name, and returns `ComposeError` for parts it cannot join.
+- `interpret::configuration_graph` returns the configurations and moves `reachable` visits as a `ConfigurationGraph`, in which every microstep of a run is a path, targetless transitions first, when `is_complete` holds.
+- Examples: `annotations` reads a chart's extension attributes, `audit_evidence` records the guard and quorum verdicts a step relied on, and `resume` restores a run from a stored snapshot and finishes it.
+- Lean model: `Chart.reaches_legal` proves every configuration a run reaches legal (section 3.11) on charts that meet `Chart.WF` and `Chart.HistorySeparated`.
+- Lean model: `ScxmlCore/Examples.lean` gives six well-formed charts whose runs reach illegal configurations.
+- Lean model: `Chart.select_spec` proves that, on charts that meet `Chart.WF`, selection is free of conflict and takes every enabled transition that no selected one preempts.
+
 ## [0.3.0] - 2026-12-19
 
 ### Breaking
@@ -280,6 +329,7 @@ First public release. A W3C SCXML statechart library for Rust that parses, valid
 - **Benchmarks**: criterion benchmarks for parse, validate, export (DOT/XML/JSON), flatten, stats, diff, and rkyv (serialize/access/deserialize).
 - **Examples**: NPA approval, document lifecycle, settlement, parallel compliance checks.
 
+[0.4.0]: https://github.com/GnomesOfZurich/scxml/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/GnomesOfZurich/scxml/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/GnomesOfZurich/scxml/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/GnomesOfZurich/scxml/compare/v0.2.1...v0.2.2

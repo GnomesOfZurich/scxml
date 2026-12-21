@@ -90,6 +90,8 @@ export interface TransitionJson {
   delay?: string;
   quorum?: number;
   extensions?: ExtensionJson[];
+  /** How many of the state's children are written before the transition; absent for 0. */
+  children_before?: number;
 }
 
 /** The kind of a state. */

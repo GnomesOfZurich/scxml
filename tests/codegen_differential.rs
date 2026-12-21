@@ -58,6 +58,8 @@ const BESIDE_REGION_TEST: &str =
     "the_generated_engine_enters_only_what_a_history_state_restores_beside_a_region";
 const LIST_FORMS_TEST: &str =
     "the_generated_engine_replaces_two_history_states_in_every_list_form_and_order";
+const ILLEGAL_ENTRY_TEST: &str =
+    "a_microstep_into_an_illegal_configuration_is_refused_by_both_engines";
 const ACTIONS_TEST: &str = "transition_with_actions_returns_the_first_microsteps_actions";
 const FAILING_TEST: &str = "a_failing_guard_refuses_the_step_in_both_engines";
 const LIVELOCK_TEST: &str = "the_livelock_chart_reports_its_bound_on_both_sides";
@@ -199,6 +201,8 @@ const NESTED_JOIN_TEST: &str =
     "a_generated_parallel_state_completes_whichever_region_reaches_its_final_state_last";
 const ONE_REGION_JOIN_TEST: &str =
     "a_generated_parallel_state_of_one_region_completes_when_its_parallel_region_does";
+const CONTENT_ORDER_TEST: &str =
+    "the_content_of_a_microsteps_transitions_runs_in_document_order_in_both_engines";
 
 /// Script lines asking `transition` for every leaf and event, three seeds each.
 fn transition_script(ir: &ResolvedChart) -> String {
@@ -282,6 +286,7 @@ fn interpreter_transitions(ir: &ResolvedChart, script: &str) -> Vec<String> {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_code_agrees_with_the_interpreter_on_every_chart() {
     let mut total = Counts::default();
     let mut transition_total = 0;
@@ -449,6 +454,7 @@ fn the_generated_code_agrees_with_the_interpreter_on_every_chart() {
 /// A generated machine that is deliberately wrong must be noticed: the
 /// differential compares real output, not just that both sides ran.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_differential_notices_a_generated_machine_that_differs() {
     let ir = from_xml(
         "broken",
@@ -488,6 +494,7 @@ fn both_engines(test: &str, name: &str, ir: &ResolvedChart, script: &str) -> Vec
 /// configuration is `h0`'s default, `a` with every region, and `p` entered
 /// again restores `h0`'s record.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_first_configuration_substitutes_a_history_state_the_initial_names() {
     let ir = from_xml("initial_history", INITIAL_HISTORY);
     let every = "p,a,r0,c0,r1,c1,r2,c2,r3,c3";
@@ -506,6 +513,7 @@ fn the_generated_first_configuration_substitutes_a_history_state_the_initial_nam
 /// whose initial names `ph`: either way `q` enters its other region, and
 /// `ph`'s record restores both.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_completes_the_regions_a_written_default_leaves_out() {
     let ir = from_xml("region_default", &region_default(2));
     assert_eq!(
@@ -527,6 +535,7 @@ fn the_generated_engine_completes_the_regions_a_written_default_leaves_out() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_completes_them_at_two_thousand_regions() {
     let ir = from_xml("region_default_wide", &region_default(2_000));
     let regions: Vec<String> = (1..=2_000).map(|i| format!("r{i}")).collect();
@@ -553,6 +562,7 @@ fn log_action(ir: &ResolvedChart, label: &str) -> usize {
 /// history state `h2`: both defaults are taken, with their actions, and
 /// `back` then `go` restore both records.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_substitutes_on_a_default_path() {
     let ir = from_xml("default_path", DEFAULT_PATH);
     let (h1, h2) = (log_action(&ir, "h1"), log_action(&ir, "h2"));
@@ -601,6 +611,7 @@ const RESTORED_RECORD: &str = r#"
 /// initial names `hq`, the deep history child of the parallel state `Q`,
 /// which recorded `r1b` and `r2b`: both records are restored.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_restores_a_record_met_inside_a_restored_state() {
     let ir = from_xml("restored_record", RESTORED_RECORD);
     let recorded = "hP:A;hq:r1b,r2b";
@@ -625,6 +636,7 @@ fn the_generated_engine_restores_a_record_met_inside_a_restored_state() {
 /// from `P` meets `hq` and restores that record alone, and no region takes
 /// its default leaf beside it.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_enters_only_the_record_met_below_a_target() {
     let ir = from_xml("record_below_target", RESTORED_RECORD);
     let recorded = "hP:A;hq:r1b,r2b";
@@ -670,6 +682,7 @@ const TWO_REGION_DEFAULTS: &str = r#"
 /// is completed once and `r1` holds `x2` alone; then their records restore
 /// the configuration `P` left.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_replaces_two_history_states_before_it_completes_their_parallel_state() {
     let ir = from_xml("two_region_defaults", TWO_REGION_DEFAULTS);
     let recorded = "h1:x1,r2;h2:x1,r2";
@@ -721,6 +734,7 @@ const BESIDE_REGIONS: &str = r#"
 </scxml>"#;
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_enters_only_what_a_history_state_restores_beside_a_region() {
     let ir = from_xml("beside_regions", BESIDE_REGIONS);
     let lines = both_engines(
@@ -737,6 +751,73 @@ fn the_generated_engine_enters_only_what_a_history_state_restores_beside_a_regio
         "OK active=P,a,r1,x2,r2,q2,r3,X,s1,t1,s2 history= actions="
     );
     assert_eq!(lines.len(), 8);
+}
+
+/// `w` names the deep history state `h1` of `P` beside `q1`. With no
+/// record, `h1` stands for `q2`, its default's default, so `Q` would hold
+/// `q1` and `q2`.
+const PINNED_DEFAULT: &str = r#"<state id="o"><transition event="go" target="P"/></state>
+<parallel id="P">
+  <history id="h1" type="deep"><transition target="hq"/></history>
+  <state id="Q" initial="q1">
+    <history id="hq"><transition target="q2"/></history>
+    <state id="q1"><transition event="w" target="h1 q1"/></state>
+    <state id="q2"/>
+  </state>
+  <state id="b"/>
+</parallel>"#;
+
+/// After `re`, `hq` records `q1`, so `w` from `q2`, which names `h1` and
+/// `h2`, would enter `q1` and `q2`.
+const KEPT_DEFAULT: &str = r#"<state id="o"><transition event="go" target="P"/></state>
+<state id="P" initial="Q">
+  <history id="h1" type="deep"><transition target="hq"/></history>
+  <history id="h2" type="deep"><transition target="q2"/></history>
+  <state id="Q" initial="q1">
+    <history id="hq"><transition target="q2"/></history>
+    <state id="q1"><transition event="re" target="Q"/><transition event="n" target="q2"/></state>
+    <state id="q2"><transition event="w" target="h1 h2"/></state>
+  </state>
+</state>"#;
+
+/// `resolve` admits both rows. Both engines refuse the microstep that would
+/// give `Q` two active children, and keep the configuration they were given.
+#[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
+fn a_microstep_into_an_illegal_configuration_is_refused_by_both_engines() {
+    let row_of = |ir: &ResolvedChart, source: &str| {
+        ir.transitions
+            .iter()
+            .position(|t| ir.states[t.source.index()].id == source)
+            .expect("the row of w")
+    };
+    let ir = lowered("pinned_default", "o", PINNED_DEFAULT);
+    let script = "RUN 0\ngo\nw\nw\n";
+    let lines = both_engines(ILLEGAL_ENTRY_TEST, "pinned_default", &ir, script);
+    let refused = format!("ERR illegal-entry {} Q", row_of(&ir, "q1"));
+    assert_eq!(
+        lines,
+        [
+            "OK active=o history= actions=",
+            "OK active=P,Q,q1,b history= actions=",
+            refused.as_str(),
+            refused.as_str(),
+        ]
+    );
+    let ir = lowered("kept_default", "o", KEPT_DEFAULT);
+    let script = "RUN 0\ngo\nre\nn\nw\n";
+    let lines = both_engines(ILLEGAL_ENTRY_TEST, "kept_default", &ir, script);
+    let refused = format!("ERR illegal-entry {} Q", row_of(&ir, "q2"));
+    assert_eq!(
+        lines,
+        [
+            "OK active=o history= actions=",
+            "OK active=P,Q,q1 history= actions=",
+            "OK active=P,Q,q1 history=hq:q1 actions=",
+            "OK active=P,Q,q2 history=hq:q1 actions=",
+            refused.as_str(),
+        ]
+    );
 }
 
 /// How the history states of a pair are named: by two rows of `m` that
@@ -817,6 +898,7 @@ fn history_pair(p: &str, swapped: bool, beside: bool, named: Named) -> (String, 
 /// replace the history states before they build the entry set, so each
 /// region takes the state its default names, in every form and order.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_replaces_two_history_states_in_every_list_form_and_order() {
     let (m, _, first) = history_pair("m", false, false, Named::Row);
     let mut states = String::new();
@@ -904,6 +986,7 @@ fn first_script(ir: &ResolvedChart) -> String {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn transition_with_actions_returns_the_first_microsteps_actions() {
     let mut charts = charts();
     charts.push((
@@ -951,6 +1034,7 @@ fn agreed(test: &str, name: &str, ir: &ResolvedChart, script: &str) -> Vec<Strin
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_failing_guard_refuses_the_step_in_both_engines() {
     // An approval row whose guard fails, beside an unguarded fallback that
     // a false guard would let fire.
@@ -981,6 +1065,7 @@ fn a_failing_guard_refuses_the_step_in_both_engines() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_livelock_chart_reports_its_bound_on_both_sides() {
     let ir = from_xml("livelock", LIVELOCK);
     let lines = agreed(
@@ -1024,6 +1109,7 @@ fn chain_of_microsteps(k: usize) -> ResolvedChart {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_step_of_k_microsteps_passes_with_bound_k_and_fails_with_k_minus_one() {
     for k in [1, 2, 5] {
         let ir = chain_of_microsteps(k);
@@ -1044,6 +1130,7 @@ fn a_generated_step_of_k_microsteps_passes_with_bound_k_and_fails_with_k_minus_o
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_bound_one_takes_one_microstep_and_an_ignored_event() {
     let ir = chain_of_microsteps(1);
     let lines = agreed(
@@ -1064,6 +1151,7 @@ fn the_generated_bound_one_takes_one_microstep_and_an_ignored_event() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn two_thousand_done_events_settle_in_both_engines() {
     // A parallel state of 2,000 regions, each entering its final state at
     // once: 2,000 `done.state` events and the parallel state's own, which
@@ -1085,6 +1173,7 @@ fn two_thousand_done_events_settle_in_both_engines() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_code_agrees_with_the_interpreter_at_a_bound_of_ten() {
     let mut refused = 0;
     for (n, (name, ir)) in charts().into_iter().enumerate() {
@@ -1107,6 +1196,7 @@ fn the_generated_code_agrees_with_the_interpreter_at_a_bound_of_ten() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_raise_storm_stops_at_the_action_bound_as_the_interpreter_does() {
     let raises = r#"<raise event="e"/>"#.repeat(1_000);
     let ir = from_xml(
@@ -1120,6 +1210,7 @@ fn a_generated_raise_storm_stops_at_the_action_bound_as_the_interpreter_does() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_queue_past_its_bound_is_refused_as_the_interpreter_does() {
     let raises = r#"<raise event="e"/>"#.repeat(4);
     let ir = from_xml(
@@ -1139,6 +1230,7 @@ fn a_generated_queue_past_its_bound_is_refused_as_the_interpreter_does() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_cycle_of_raised_events_is_refused_at_the_same_bound_by_both_engines() {
     // Each microstep raises the event the next one takes.
     let ir = from_xml(
@@ -1187,6 +1279,7 @@ const HALTING: &str = r#"
 </scxml>"#;
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn reaching_a_top_level_final_state_runs_every_exit_action_in_both_engines() {
     let ir = from_xml("halting", HALTING);
     let done_out = log_action(&ir, "done out");
@@ -1216,6 +1309,7 @@ fn reaching_a_top_level_final_state_runs_every_exit_action_in_both_engines() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_halted_configuration_answers_halted() {
     let ir = from_xml("halting", HALTING);
     let lines = agreed(
@@ -1234,6 +1328,7 @@ fn a_generated_halted_configuration_answers_halted() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_chart_that_starts_final_is_halted() {
     let ir = from_xml(
         "starts_final",
@@ -1259,6 +1354,7 @@ fn a_generated_chart_that_starts_final_is_halted() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_tells_an_ignored_event_from_a_targetless_transition() {
     let ir = from_xml(
         "noop",
@@ -1283,6 +1379,7 @@ fn the_generated_engine_tells_an_ignored_event_from_a_targetless_transition() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn generated_traces_match_the_interpreters_on_every_chart() {
     let mut micro = 0;
     for (n, (name, ir)) in charts().into_iter().enumerate() {
@@ -1322,6 +1419,7 @@ fn with_quorums(name: &str, body: &str, initial: &str) -> ResolvedChart {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn one_guard_text_on_two_rows_is_asked_with_each_rows_quorum_in_both_engines() {
     let ir = with_quorums(
         "quorum_rows",
@@ -1352,6 +1450,7 @@ fn one_guard_text_on_two_rows_is_asked_with_each_rows_quorum_in_both_engines() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_quorum_without_a_guard_blocks_when_not_met_in_both_engines() {
     let ir = with_quorums(
         "quorum_alone",
@@ -1380,6 +1479,7 @@ fn a_quorum_without_a_guard_blocks_when_not_met_in_both_engines() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_asks_an_inherited_guard_once_per_selection() {
     let ir = from_xml(
         "inherited",
@@ -1406,6 +1506,7 @@ fn the_generated_engine_asks_an_inherited_guard_once_per_selection() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_asks_the_table_text_of_each_guard() {
     let mut asks = 0;
     for (n, (name, ir)) in charts().into_iter().enumerate() {
@@ -1438,6 +1539,7 @@ fn the_generated_engine_asks_the_table_text_of_each_guard() {
 // ── Available and fire ───────────────────────────────────────────────────────
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_available_lists_every_row_of_every_active_leaf_in_priority_order() {
     let mut rows = 0;
     let mut kinds = [0; 4];
@@ -1478,6 +1580,7 @@ fn the_generated_available_lists_every_row_of_every_active_leaf_in_priority_orde
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_candidates_ask_no_guard() {
     let ir = examples::resolved("parallel_checks");
     let lines = agreed(
@@ -1491,6 +1594,7 @@ fn the_generated_candidates_ask_no_guard() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn firing_an_enabled_row_equals_stepping_its_event_in_both_engines() {
     let ir = examples::resolved("document_lifecycle");
     // The row of `submit`, which no other row of `draft` takes.
@@ -1513,6 +1617,7 @@ fn firing_an_enabled_row_equals_stepping_its_event_in_both_engines() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_fire_refuses_by_name() {
     let ir = from_xml(
         "fire",
@@ -1543,6 +1648,7 @@ fn the_generated_fire_refuses_by_name() {
 // ── Begin and resume ─────────────────────────────────────────────────────────
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_host_that_runs_actions_between_microsteps_sees_their_effect() {
     // `load` assigns `ready`, which the eventless row of `b` asks.
     let ir = from_xml(
@@ -1568,6 +1674,7 @@ fn a_generated_host_that_runs_actions_between_microsteps_sees_their_effect() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_step_equals_its_begin_resume_loop() {
     for (n, (name, ir)) in charts().into_iter().enumerate() {
         // A step refuses the content of a chart the caller must run; such a
@@ -1597,6 +1704,7 @@ fn the_generated_step_equals_its_begin_resume_loop() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_code_agrees_with_the_interpreter_microstep_by_microstep() {
     let mut micros = 0;
     for (n, (name, ir)) in charts().into_iter().enumerate() {
@@ -1622,6 +1730,7 @@ fn the_generated_code_agrees_with_the_interpreter_microstep_by_microstep() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn transition_equals_the_first_microstep_on_a_chart_with_follow_ups() {
     // `go` enters `b`, whose eventless row the step then takes to `c`.
     let ir = from_xml(
@@ -1729,6 +1838,7 @@ fn work_of_a_wide_step(n: usize) -> usize {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_wide_parallel_step_stays_within_its_budget() {
     let small = work_of_a_wide_step(1_000);
     let large = work_of_a_wide_step(3_000);
@@ -1978,6 +2088,7 @@ fn assert_linear(what: &str, small: (u64, u64), large: (u64, u64)) {
 /// that grows with the chart in a form whose lowering recurses once per arm,
 /// as a `match` on `&str` does.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_module_of_eighteen_thousand_states_compiles_on_the_default_stack() {
     let ir = wide_with_histories_and_finals(3_000);
     assert_eq!(ir.states.len(), 18_002);
@@ -2005,6 +2116,7 @@ fn a_generated_module_of_eighteen_thousand_states_compiles_on_the_default_stack(
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_wide_chart_stays_within_its_budget_at_every_step() {
     // The exit sets read the active states below each domain, each history
     // child of a region records the active states below its region, and
@@ -2041,6 +2153,7 @@ fn a_generated_wide_chart_stays_within_its_budget_at_every_step() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_long_region_short_of_its_final_state_is_read_once_per_test() {
     // Each region reaching its final state asks whether `p` is final, and
     // each test stops at `z`, the last region, which is not. Whether `z` is
@@ -2102,6 +2215,7 @@ fn two_chains_below_a_history(d: usize) -> ResolvedChart {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_domain_walk_stays_linear_in_the_depth_of_the_chart() {
     // The walk from `l{d}` up to `s1` steps over `d` states, and asks at each
     // whether it holds `rx` by comparing positions with the end of its
@@ -2143,6 +2257,7 @@ fn one_wide_level(n: usize) -> ResolvedChart {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_deep_record_reads_its_active_states_without_their_children() {
     // The record of `h` keeps the one active leaf below `p`: it reads `c`
     // and the leaf, and tells that `c` is not a leaf from the active state
@@ -2171,6 +2286,7 @@ fn a_generated_deep_record_reads_its_active_states_without_their_children() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_done_event_no_row_takes_reads_no_row() {
     // `finish` takes each region's row to its final state, one row read
     // for each, and queues the done event of each region and then that of
@@ -2186,6 +2302,7 @@ fn a_generated_done_event_no_row_takes_reads_no_row() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_available_call_stays_within_its_budget() {
     // Each row `available` lists after `go` is asked at most once, and its
     // verdict is found again among those asked by reading one slot of a
@@ -2204,6 +2321,7 @@ fn a_generated_available_call_stays_within_its_budget() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_available_call_on_rows_that_share_a_first_name_stays_within_its_budget() {
     // Each row of `s` is `a.b x{j}`, whose names in canonical order start
     // with `a.b`: every one holds and is kept under `a.b`, and none covers
@@ -2237,6 +2355,7 @@ fn a_generated_available_call_on_rows_that_share_a_first_name_stays_within_its_b
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_shadow_tests_of_both_engines_agree_on_every_three_rows_of_a_state() {
     // Each region of `p` is one state of three targetless rows, each with
     // an event attribute of `LISTS`, one region for each ordered choice of
@@ -2286,6 +2405,7 @@ fn the_shadow_tests_of_both_engines_agree_on_every_three_rows_of_a_state() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn selection_reads_only_active_atomic_and_final_states_in_both_engines() {
     // A compound state whose initial names a history state, and history
     // states without a default: no history state is ever active, and no
@@ -2310,6 +2430,7 @@ fn selection_reads_only_active_atomic_and_final_states_in_both_engines() {
 // ── Restore and the typed view ───────────────────────────────────────────────
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_configuration_rebuilt_from_its_ids_continues_as_the_uninterrupted_run() {
     let mut rebuilt = 0;
     for name in ["parallel_checks", "history_modes"] {
@@ -2347,6 +2468,7 @@ fn a_configuration_rebuilt_from_its_ids_continues_as_the_uninterrupted_run() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn every_reached_configuration_converts_to_the_typed_view_and_back() {
     let mut converted = 0;
     for (n, (name, ir)) in charts().into_iter().enumerate() {
@@ -2457,6 +2579,7 @@ fn drop_list(source: &str, name: &str, at: usize) -> String {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_differential_notices_each_listed_mutation() {
     let ir = from_xml("mutated", MUTATED);
     let at = |id: &str| ir.state_id(id).expect("a state").index();
@@ -2672,6 +2795,7 @@ fn drawn_script(ir: &ResolvedChart, seed: u64) -> String {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_code_agrees_with_the_interpreter_on_generated_charts() {
     const N: usize = DRAWN;
     let drawn = drawn_charts();
@@ -2748,6 +2872,7 @@ fn the_generated_code_agrees_with_the_interpreter_on_generated_charts() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_constants_and_accessors_agree_with_the_ir() {
     for (name, ir) in charts() {
         let source = gen_source(&name, &ir);
@@ -2923,6 +3048,7 @@ fn expect_line(
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_exits_and_enters_only_below_the_restored_states_domain() {
     let ir = restored_below("restored_below", "");
     let lines = both_engines(
@@ -2942,6 +3068,7 @@ fn the_generated_engine_exits_and_enters_only_below_the_restored_states_domain()
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_takes_the_domain_of_a_default_with_no_record() {
     let ir = restored_below("default_below", r#"<transition target="y"/>"#);
     let lines = both_engines(DEFAULT_BELOW_TEST, "default_below", &ir, "RUN 0\ne\n");
@@ -2952,6 +3079,7 @@ fn the_generated_engine_takes_the_domain_of_a_default_with_no_record() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_keeps_the_compound_source_of_an_internal_history_row() {
     let ir = chart(
         "internal_history_row",
@@ -2985,6 +3113,7 @@ fn the_generated_engine_keeps_the_compound_source_of_an_internal_history_row() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_leaves_the_sources_parent_active_below_a_default() {
     let ir = chart(
         "default_below_parent",
@@ -3012,6 +3141,7 @@ fn the_generated_engine_leaves_the_sources_parent_active_below_a_default() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_fires_a_history_row_in_one_region_beside_a_row_in_another() {
     let ir = chart(
         "history_beside_region",
@@ -3040,6 +3170,7 @@ fn the_generated_engine_fires_a_history_row_in_one_region_beside_a_row_in_anothe
 /// and both engines then take `done.state.r` and `done.state.p` in that
 /// order.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_parallel_state_of_one_region_completes_when_its_region_is_final() {
     let ir = chart(
         "one_region",
@@ -3065,6 +3196,7 @@ fn a_generated_parallel_state_of_one_region_completes_when_its_region_is_final()
 /// targets `h`, and the domain lies above `p`: both engines exit `p`,
 /// recording `a1`, and enter it again at `a1`.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_history_row_inside_a_parallel_state_of_one_region_exits_and_enters_it() {
     let ir = chart(
         "one_region_history",
@@ -3135,6 +3267,7 @@ fn appendix_d_chart(name: &str) -> ResolvedChart {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_enters_no_state_outside_the_domain_of_the_appendix_d_chart() {
     let ir = appendix_d_chart("appendix_d");
     let lines = both_engines(APPENDIX_D_TEST, "appendix_d", &ir, "RUN 0\ngo\nagain\n");
@@ -3149,6 +3282,7 @@ fn the_generated_engine_enters_no_state_outside_the_domain_of_the_appendix_d_cha
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_enters_no_state_outside_the_domain_with_a_record() {
     let ir = appendix_d_chart("appendix_d_record");
     // After `next`, the record of `a1` and `b2` that an exit of `P` would
@@ -3188,6 +3322,7 @@ fn the_generated_engine_enters_no_state_outside_the_domain_with_a_record() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_engine_keeps_the_upper_domain_when_the_restored_states_lie_beside_the_source() {
     let ir = chart(
         "restored_beside",
@@ -3322,6 +3457,7 @@ fn domain_steps(n: usize, every: bool) -> usize {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_effective_domain_is_linear_in_the_restored_states() {
     let small = domain_steps(1_000, false);
     let large = domain_steps(3_000, false);
@@ -3334,6 +3470,7 @@ fn a_generated_effective_domain_is_linear_in_the_restored_states() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_effective_domains_of_rows_through_one_history_state_are_linear_in_the_rows() {
     // Every region's first state has a row on `back` into `hw`, whose
     // record holds one leaf of each region: each of the `n` domains reads
@@ -3409,6 +3546,7 @@ fn ids_read_by_in_guards(n: usize) -> (u64, usize) {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_guard_that_asks_whether_a_state_is_active_reads_no_other_state() {
     // Each of the `n` rows asks whether its source is active. The answer
     // is one lookup of the id among the positions and one probe of the
@@ -3445,6 +3583,7 @@ fn paused_first(name: &str, kind: &str, default: &str) -> ResolvedChart {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_first_resume_into_a_history_without_a_default_enters_the_parents_initial_child() {
     for kind in ["shallow", "deep"] {
         let name = format!("first_resume_{kind}");
@@ -3455,6 +3594,7 @@ fn a_generated_first_resume_into_a_history_without_a_default_enters_the_parents_
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_written_history_default_is_entered_and_its_content_runs_once() {
     for kind in ["shallow", "deep"] {
         let name = format!("written_default_{kind}");
@@ -3471,6 +3611,7 @@ fn a_generated_written_history_default_is_entered_and_its_content_runs_once() {
 
 #[cfg(feature = "xstate")]
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn an_imported_xstate_history_resumes_in_generated_code_as_in_the_interpreter() {
     for kind in ["shallow", "deep"] {
         for (target, entered) in [("", "a"), (r#","target":"b""#, "b")] {
@@ -3497,6 +3638,7 @@ fn an_imported_xstate_history_resumes_in_generated_code_as_in_the_interpreter() 
 // ── A failing quorum ─────────────────────────────────────────────────────────
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_failing_quorum_names_no_guard_in_both_engines() {
     // A row with a quorum and no guard, and a row with both.
     let ir = with_quorums(
@@ -3548,6 +3690,7 @@ const ERRORS_TAKEN: &str = r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" ver
    </scxml>"#;
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_failing_guard_counts_as_false_in_both_engines_in_the_standard_mode() {
     let ir = from_xml("errors_taken", ERRORS_TAKEN);
     let lines = agreed(
@@ -3589,6 +3732,7 @@ fn a_failing_guard_counts_as_false_in_both_engines_in_the_standard_mode() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_guard_error_comes_before_the_events_of_the_chosen_microstep_in_both_engines() {
     // The chosen row raises `r` and enters `p` straight into its final
     // child, queuing `done.state.p`; the error is taken first. The same
@@ -3631,6 +3775,7 @@ fn a_guard_error_comes_before_the_events_of_the_chosen_microstep_in_both_engines
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_guard_that_keeps_failing_is_refused_at_the_bound_by_both_engines() {
     // An eventless row whose guard fails at every selection, and an error
     // row whose own guard fails at every error.
@@ -3671,6 +3816,7 @@ const WAITING: &str = r#"<state id="w">
    <final id="expired"/>"#;
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_eventless_delayed_row_waits_for_its_timer() {
     let ir = chart("waiting", "w", WAITING);
     let lines = both_engines(WAITS_TEST, "waiting", &ir, "RUN 0\nTIMERS\nFIRE 0\n");
@@ -3685,6 +3831,7 @@ fn a_generated_eventless_delayed_row_waits_for_its_timer() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_delayed_row_whose_state_has_left_is_refused_when_fired() {
     let ir = chart("waiting_left", "w", WAITING);
     let lines = both_engines(LEFT_TEST, "waiting_left", &ir, "RUN 0\nleave\nFIRE 0\n");
@@ -3693,6 +3840,7 @@ fn a_generated_delayed_row_whose_state_has_left_is_refused_when_fired() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_delayed_row_whose_guard_is_false_is_blocked_when_fired() {
     let ir = chart(
         "late",
@@ -3713,6 +3861,7 @@ fn a_generated_delayed_row_whose_guard_is_false_is_blocked_when_fired() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_delayed_row_with_an_event_is_taken_by_fire_and_by_its_event() {
     let ir = chart(
         "delayed_event",
@@ -3732,6 +3881,7 @@ fn a_generated_delayed_row_with_an_event_is_taken_by_fire_and_by_its_event() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_eventless_delayed_row_shadows_no_row() {
     let ir = chart(
         "shadowless",
@@ -3753,6 +3903,7 @@ fn a_generated_eventless_delayed_row_shadows_no_row() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_timers_of_settlement_equal_the_interpreters() {
     let ir = examples::resolved("settlement");
     let row = ir
@@ -3794,6 +3945,7 @@ const TIMED: &str = r#"<state id="a">
    <state id="c"/>"#;
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_self_transition_cancels_and_restarts_its_timer() {
     let ir = chart("timed", "a", TIMED);
     let lines = both_engines(
@@ -3811,6 +3963,7 @@ fn a_generated_self_transition_cancels_and_restarts_its_timer() {
 
 #[cfg(feature = "xstate")]
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn an_xstate_machine_with_two_delays_yields_two_generated_timers() {
     let machine = scxml::parse_xstate(
         r#"{"id":"m","initial":"a","states":{"a":{"after":{"1500":"x","5000":"y"}},
@@ -3856,6 +4009,7 @@ fn first_entry_action(ir: &ResolvedChart, id: &str) -> usize {
 const RAISE_IN_IF: &str = r#"<if cond="c"><raise event="go"/></if>"#;
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_raise_inside_an_if_is_refused_naming_its_action() {
     let ir = raising("raise_in_if", RAISE_IN_IF);
     let lines = both_engines(RAISE_IF_TEST, "raise_in_if", &ir, "RUN 0\nstart\n");
@@ -3864,6 +4018,7 @@ fn a_generated_raise_inside_an_if_is_refused_naming_its_action() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_raise_two_levels_deep_is_marked() {
     let ir = raising(
         "raise_two_deep",
@@ -3875,6 +4030,7 @@ fn a_generated_raise_two_levels_deep_is_marked() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn generated_begin_and_resume_take_the_transition_of_a_raise_the_caller_reports() {
     let ir = raising("raise_reported", RAISE_IN_IF);
     let lines = both_engines(
@@ -3894,6 +4050,7 @@ fn generated_begin_and_resume_take_the_transition_of_a_raise_the_caller_reports(
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_chart_whose_first_entry_raises_inside_an_if_starts_through_begin() {
     let ir = chart(
         "first_entry_raises",
@@ -3913,6 +4070,7 @@ fn a_generated_chart_whose_first_entry_raises_inside_an_if_starts_through_begin(
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_internal_send_is_queued_like_a_raise() {
     let ir = raising(
         "internal_send",
@@ -3936,6 +4094,7 @@ fn a_generated_internal_send_is_queued_like_a_raise() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_delayed_or_external_send_is_not_queued() {
     for (n, body) in [
         r##"<send event="go" target="#_internal" delay="1s"/>"##,
@@ -3986,6 +4145,7 @@ const NESTED_JOIN: &str = r#"<parallel id="outer">
 /// finishes in one microstep, both engines take `done.state.checks` once and
 /// then `done.state.outer` once.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_parallel_state_completes_whichever_region_reaches_its_final_state_last() {
     let ir = chart("nested_join", "outer", NESTED_JOIN);
     let lines = both_engines(
@@ -4075,6 +4235,7 @@ const ONE_REGION_JOIN: &str = r#"<parallel id="outer">
 /// When both regions of `inner` finish, both engines take
 /// `done.state.inner` once and then `done.state.outer` once.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_parallel_state_of_one_region_completes_when_its_parallel_region_does() {
     let ir = chart("one_region_join", "outer", ONE_REGION_JOIN);
     let lines = both_engines(ONE_REGION_JOIN_TEST, "one_region_join", &ir, "RUN 0\ngo\n");
@@ -4102,6 +4263,7 @@ const HISTORY_CONTENT: &str = r#"<state id="out"><transition event="go" target="
    </state>"#;
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn generated_default_history_content_runs_after_its_parents_entry_and_before_its_childs() {
     let ir = chart("history_content", "out", HISTORY_CONTENT);
     let lines = both_engines(HISTORY_ORDER_TEST, "history_content", &ir, "RUN 0\ngo\n");
@@ -4117,6 +4279,7 @@ fn generated_default_history_content_runs_after_its_parents_entry_and_before_its
 /// other order, both without a record: both engines run each default's
 /// content, in the document order of the history states.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn two_history_states_of_one_parent_each_run_their_default_content_in_both_engines() {
     let ir = chart(
         "two_defaults",
@@ -4152,6 +4315,7 @@ const CHAINED_DEFAULTS: &str = r#"<state id="out"><transition event="go" target=
 /// `h1`'s, in the document order of the history states, so `b` is raised
 /// first and takes `p1` to `y`.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_history_default_that_names_an_earlier_history_state_runs_its_content_after_it_in_both_engines()
 {
     let ir = chart("chained_defaults", "out", CHAINED_DEFAULTS);
@@ -4178,6 +4342,7 @@ fn a_history_default_that_names_an_earlier_history_state_runs_its_content_after_
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn an_event_raised_by_generated_default_history_content_is_dequeued_before_the_childs_raise() {
     let ir = chart(
         "history_raises",
@@ -4212,6 +4377,7 @@ fn an_event_raised_by_generated_default_history_content_is_dequeued_before_the_c
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn generated_default_history_content_does_not_run_when_a_record_exists() {
     let ir = chart("history_recorded", "out", HISTORY_CONTENT);
     let lines = both_engines(
@@ -4225,6 +4391,7 @@ fn generated_default_history_content_does_not_run_when_a_record_exists() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn generated_default_history_content_does_not_run_when_the_parent_is_not_entered() {
     let ir = chart("history_inside", "p", HISTORY_CONTENT);
     let lines = both_engines(HISTORY_INSIDE_TEST, "history_inside", &ir, "RUN 0\nback\n");
@@ -4249,6 +4416,7 @@ const INITIAL_CONTENT: &str = r#"<state id="out">
    </state>"#;
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn generated_initial_content_runs_after_the_parents_entry_and_before_the_childs() {
     let ir = chart("initial_content", "out", INITIAL_CONTENT);
     let lines = both_engines(
@@ -4271,6 +4439,7 @@ fn generated_initial_content_runs_after_the_parents_entry_and_before_the_childs(
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_compound_whose_initial_names_its_history_runs_initial_then_history_content() {
     let ir = chart(
         "initial_history_content",
@@ -4299,6 +4468,7 @@ fn a_generated_compound_whose_initial_names_its_history_runs_initial_then_histor
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_generated_compound_initial_list_of_two_regions_enters_both_leaves() {
     let ir = chart(
         "initial_two_regions",
@@ -4378,6 +4548,7 @@ fn oracle_lines(ir: &ResolvedChart, model: &scxml::Statechart, events: &[&str]) 
 /// content does not run; `again` enters `both` as a target, which enters
 /// `left` by default, and then it runs.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_region_entered_as_an_ancestor_of_an_initial_target_runs_no_initial_content_in_either_engine() {
     let (ir, model) = chart_and_model(
         "ancestor_region",
@@ -4415,6 +4586,7 @@ fn a_region_entered_as_an_ancestor_of_an_initial_target_runs_no_initial_content_
 /// `left` of the parallel `both`: `inner` is entered by default, so its
 /// `<initial>` content runs, while `left` is entered as its ancestor.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_compound_state_an_initial_list_names_below_a_parallel_state_runs_its_initial_content() {
     let (ir, model) = chart_and_model(
         "named_below",
@@ -4448,6 +4620,7 @@ fn a_compound_state_an_initial_list_names_below_a_parallel_state_runs_its_initia
 /// `outer` writes no initial, so its first child `first` is entered by
 /// default and its `<initial>` content runs.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_first_child_entered_by_default_runs_its_initial_content() {
     let (ir, model) = chart_and_model(
         "first_child",
@@ -4477,6 +4650,7 @@ fn a_first_child_entered_by_default_runs_its_initial_content() {
 /// enabled, an event that enables nothing: `begin` takes no microstep, and
 /// the microstep `resume` then takes carries `begin`'s outcome.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_resumed_microstep_carries_the_outcome_of_begin_in_both_engines() {
     let ir = chart(
         "resumed_outcome",
@@ -4924,6 +5098,7 @@ fn same_lines(name: &str, expected: &[String], actual: &[String]) {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_code_agrees_with_the_interpreter_in_shared_mode() {
     let charts = charts();
     let mut sources = Vec::new();
@@ -4975,6 +5150,7 @@ fn the_generated_code_agrees_with_the_interpreter_in_shared_mode() {
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_drawn_charts_agree_with_the_interpreter_in_shared_mode() {
     let drawn = drawn_charts();
     let sources: Vec<String> = drawn
@@ -5020,6 +5196,7 @@ const NESTED_EXITS: &str = r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" ver
 </scxml>"#;
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_differential_notices_a_mutation_of_the_shared_engine() {
     let ir = from_xml("nested_exits", NESTED_EXITS);
     let script = "RUN 0\ngo\nback\ngo\n".to_string();
@@ -5074,6 +5251,7 @@ fn chain_beside_out(last: usize) -> scxml::Statechart {
 /// was resolved with the generator writes a module that compiles and steps as
 /// the interpreter does under the same limits.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn a_chart_resolved_past_the_default_depth_is_generated_under_its_limits() {
     use harness::interpreter::show;
     use scxml::codegen::{CodegenError, generate_with};
@@ -5106,4 +5284,78 @@ fn a_chart_resolved_past_the_default_depth_is_generated_under_its_limits() {
         run_source(DEPTH_TEST, "depth_100", &source, "RUN 0\ngo\nback\n"),
         expected
     );
+}
+
+// ── The order of the content of the transitions one microstep takes ─────────
+
+/// A parallel state `P` whose targetless `go` is written before its regions
+/// `a` and `b`, or after them: `a1` takes its own `go` with `P`'s, which `b1`
+/// selects. Each transition logs the name of its source.
+fn content_order_chart(before: bool) -> String {
+    let own = r#"<transition event="go"><log label="P"/></transition>"#;
+    let (first, last) = if before { (own, "") } else { ("", own) };
+    format!(
+        r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="P">
+  <parallel id="P">
+    {first}
+    <state id="a"><state id="a1"><transition event="go"><log label="a"/></transition></state></state>
+    <state id="b"><state id="b1"/></state>
+    {last}
+  </parallel>
+</scxml>"#
+    )
+}
+
+/// The mirror: `a1` has no `go` and selects `P`'s, written after both
+/// regions, before `b1` selects its own.
+const CONTENT_ORDER_MIRROR: &str = r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="P">
+  <parallel id="P">
+    <state id="a"><state id="a1"/></state>
+    <state id="b"><state id="b1"><transition event="go"><log label="b"/></transition></state></state>
+    <transition event="go"><log label="P"/></transition>
+  </parallel>
+</scxml>"#;
+
+/// Section 3.13 runs the content of the transitions in document order: `P`'s
+/// first when it is written before the regions, `a1`'s first when it is
+/// written after them, though `a1` selects first either way; and `b1`'s
+/// first when `P`'s, written after it, is selected first.
+#[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
+fn the_content_of_a_microsteps_transitions_runs_in_document_order_in_both_engines() {
+    // Each action as its phase, its position in the action table and the state that owns it.
+    for (name, source, order) in [
+        (
+            "content_before_regions",
+            content_order_chart(true),
+            [("P", "P"), ("a", "a1")],
+        ),
+        (
+            "content_after_regions",
+            content_order_chart(false),
+            [("a", "a1"), ("P", "P")],
+        ),
+        (
+            "content_mirror",
+            CONTENT_ORDER_MIRROR.to_string(),
+            [("b", "b1"), ("P", "P")],
+        ),
+    ] {
+        let ir = from_xml(name, &source);
+        let actions: Vec<String> = order
+            .iter()
+            .map(|(label, owner)| format!("transition:{}:{owner}", log_action(&ir, label)))
+            .collect();
+        assert_eq!(
+            both_engines(CONTENT_ORDER_TEST, name, &ir, "RUN 0\ngo\n"),
+            [
+                "OK active=P,a,a1,b,b1 history= actions=".to_string(),
+                format!(
+                    "OK active=P,a,a1,b,b1 history= actions={}",
+                    actions.join(";")
+                ),
+            ],
+            "{name}"
+        );
+    }
 }

@@ -918,7 +918,6 @@ fn resolved_and_model_types_are_eq_and_hash() {
 #[test]
 fn the_crate_version_is_exported() {
     assert_eq!(scxml::VERSION, env!("CARGO_PKG_VERSION"));
-    assert_eq!(scxml::VERSION, "0.3.0");
 }
 
 #[test]
@@ -988,19 +987,19 @@ fn transition_ids_run_in_document_order() {
         sources,
         [
             (0, "one".to_string()),
-            (0, "four".to_string()),
             (1, "two".to_string()),
             (1, "three".to_string()),
+            (0, "four".to_string()),
             (3, "five".to_string()),
-        ]
+        ],
+        "the rows in the document order of the transitions: `four` is written after a's children"
     );
-    let mut next = 0;
-    for s in &ir.states {
-        let ids: Vec<TransitionId> = (next..next + s.transitions.len() as u32)
+    for (i, s) in ir.states.iter().enumerate() {
+        let ids: Vec<TransitionId> = (0..ir.transitions.len() as u32)
             .map(TransitionId::new)
+            .filter(|t| ir.transitions[t.index()].source.index() == i)
             .collect();
         assert_eq!(s.transitions, ids, "{}", s.id);
-        next += s.transitions.len() as u32;
     }
     assert_eq!(ir.states[3].id, "b");
     assert_eq!(ir.transitions[4].targets, [StateId::new(0)]);
@@ -4042,6 +4041,7 @@ fn the_interpreter_enters_every_region_through_the_parents_default() {
 
 #[cfg(all(feature = "codegen", feature = "interpret", feature = "xml"))]
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_code_enters_every_region_through_the_parents_default() {
     use codegen_harness::{BARE_HISTORY, charts, run_generated};
     use scxml::resolve::HistoryDefaultTargets;
@@ -4186,6 +4186,7 @@ fn the_interpreter_enters_the_substituted_child_of_a_compound_parent() {
 
 #[cfg(all(feature = "codegen", feature = "interpret", feature = "xml"))]
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_generated_code_enters_the_substituted_child_of_a_compound_parent() {
     use codegen_harness::run_generated;
 

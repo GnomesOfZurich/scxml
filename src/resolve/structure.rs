@@ -5,11 +5,11 @@
 use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 
-use crate::error::{Result, ScxmlError};
+use crate::error::{Field, Result, ScxmlError, TextFault};
 use crate::model::action::nested_lists;
 use crate::model::transition::TransitionType;
 use crate::model::{
-    Action, ActionKind, DoneData, HistoryKind, State, StateKind, Statechart, Visit,
+    Action, ActionKind, DoneData, HistoryKind, State, StateKind, Statechart, Visit, is_xml_space,
 };
 
 // ── Error sink ─────────────────────────────────────────────────────────────────
@@ -1720,10 +1720,21 @@ pub(crate) fn check_structure(
     max_depth: usize,
     sink: &mut Sink,
 ) -> std::result::Result<(), Stop> {
-    // Empty ids, each, and duplicate ids: every occurrence after the first.
+    // Per state in pre-order: an empty id, an id that holds XML white space
+    // (the readers split targets and initial lists at white space, so none
+    // can name it), and each repeat of an id after its first.
     for (i, node) in order.nodes.iter().enumerate() {
         if node.state.id.is_empty() {
             sink.push(ScxmlError::EmptyStateId { index: i })?;
+        }
+        if let Some(c) = node.state.id.chars().find(|&c| is_xml_space(c)) {
+            sink.push(ScxmlError::UnsafeIdentifier {
+                context: Field::StateId,
+                state: Some(node.state.id.to_string()),
+                transition: None,
+                id: node.state.id.to_string(),
+                fault: TextFault::Character(c),
+            })?;
         }
         if order.first_index(&node.state.id) != Some(i) {
             sink.push(ScxmlError::DuplicateStateId {
