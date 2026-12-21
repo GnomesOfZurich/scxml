@@ -114,17 +114,27 @@ def enterStates (run : Run) (e : Entering) : Run :=
           { run with queue := run.queue ++ (c.doneEvent p :: c.doneWalk cfg (c.ancestors p)) })
     else run) { run with outOfFuel := run.outOfFuel || e.outOfFuel }
 
+/-- The transitions `ts` in document order, the order of their positions in
+the table. -/
+def documentOrder (ts : List Nat) : List Nat := ts.mergeSort (fun a b => decide (a ≤ b))
+
+/-- Appendix D, executeTransitionContent, in the order section 3.13 gives
+(reading "Document order"): appends the raises of the transitions `ts` to
+the queue `q` in document order, whatever order the selection gave them. -/
+def executeTransitionContent (q : List String) (ts : List Nat) : List String :=
+  (documentOrder ts).foldl (fun q t => q ++ (c.tr t).raises) q
+
 /-- Appendix D, microstep, without the bound: the domains of the transitions
 taken from the record before the exits (reading "The domain is taken before
-the exits"), then exitStates, the transitions' raises in order, and
-enterStates. -/
+the exits"), then exitStates, the transitions' raises in document order, and
+enterStates. The trace lists the transitions in selection order. -/
 def microstepCore (run : Run) (ev : Option String) (ts : List Nat) : Run :=
   let trs := ts.map c.tr
   let doms := trs.filterMap (fun t =>
     if t.targets.isEmpty then none else (c.domain run.history t).map (t, ·))
   let exit := c.exitSet run.config run.history trs
   let run := c.exitStates run exit
-  let run := { run with queue := trs.foldl (fun q t => q ++ t.raises) run.queue }
+  let run := { run with queue := c.executeTransitionContent run.queue ts }
   let e := c.entrySet run.history doms
   let run := c.enterStates run e
   { run with

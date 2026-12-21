@@ -99,7 +99,9 @@ structure State where
 
 /-- A resolved chart: the states it enters first (its `initial` list, else
 its first top-level state, in document order), every state in document
-order, and the transition table in document order of the source. -/
+order, and the transition table in document order, each state's
+transitions in the order written and placed among its children as written,
+so that a position orders the content of a microstep's transitions. -/
 structure Chart where
   initial : List Nat
   states : Array State

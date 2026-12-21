@@ -8,7 +8,8 @@ declarations in document order, each naming its parent, turned into the
 positions of `Chart` as `resolve` would lower it. Names that name no state
 are dropped. A compound state with no declared `initial` enters its first
 child that is not a history state. Targets and initial lists are put in
-document order without repeats.
+document order without repeats. Each state's transitions are read as
+written before its children.
 -/
 
 namespace ScxmlCore
@@ -70,7 +71,8 @@ def build (initial : List String) (decls : List StateDecl) : Chart :=
   let children (i : Nat) : List Nat :=
     (List.range n).filter (fun j => parents[j]? == some (some i))
   -- The transition table: every declared transition, in document order of
-  -- the source and of its transitions.
+  -- the source and of its transitions, which is the document order of a
+  -- chart that writes each state's transitions before its children.
   let rows : List (Nat × TransitionDecl) :=
     (List.range n).flatMap (fun i =>
       match decls[i]? with

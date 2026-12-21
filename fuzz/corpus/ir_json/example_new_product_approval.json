@@ -1,8 +1,8 @@
 {
   "format": "scxml-ir",
   "layout": 1,
-  "fingerprint_version": 1,
-  "fingerprint": "3e36996479b54bc755f95c5a9c8ab06df32a9cd82d4176200e5a9389c37ebacf",
+  "fingerprint_version": 2,
+  "fingerprint": "479ad6234551d357a471a7a41ffcd285fb0bcd56ae58d8c7bd78d87d224cc80e",
   "chart": {
     "name": "new-product-approval",
     "binding": "early",

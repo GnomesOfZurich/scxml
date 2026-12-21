@@ -81,9 +81,11 @@
 //!   (`Taken`, `NoTransition` or `Halted`), the active top-level final state of
 //!   a halted configuration, and each microstep: its event, its transitions,
 //!   and the states it exited and entered.
-//! * `StepError` names a guard that failed with the caller's error `E`, or the
+//! * `StepError` names a guard that failed with the caller's error `E`, the
 //!   bound a call passed: microsteps (`Livelock`), actions (`TooManyActions`)
-//!   or queued internal events (`TooManyQueuedEvents`).
+//!   or queued internal events (`TooManyQueuedEvents`), or a microstep whose
+//!   entry would leave a configuration that is not legal (`IllegalEntry`,
+//!   with the `ConfigError` that says why).
 //! * `Limits::default()` holds `MAX_MICROSTEPS`, `MAX_ACTIONS` and
 //!   `MAX_QUEUED_EVENTS`: the interpreter's defaults unless
 //!   [`CodegenOptions::with_max_microsteps`],

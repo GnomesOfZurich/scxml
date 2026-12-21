@@ -79,7 +79,14 @@
 #     the wasm-bindgen CLI at the version Cargo.lock locks (cargo install
 #     --locked wasm-bindgen-cli@X.Y.Z), so wasm-pack downloads no prebuilt one;
 #   - sets no lint suppression (`-A`, `--allow`, `--cap-lints`) in RUSTFLAGS
-#     and does not set RUSTUP_TOOLCHAIN.
+#     and does not set RUSTUP_TOOLCHAIN;
+#   - when the tree has scripts/ci/install-tombi.sh, runs tombi only in a job
+#     that ran that script in an earlier step, and installs or fetches tombi
+#     no other way (cargo, pip, pipx, uv, uvx, npm, npx, brew, a download,
+#     an action whose name holds tombi);
+#     the script pins one exact release (TOMBI_VERSION=X.Y.Z) and the SHA-256
+#     of its archive (TOMBI_SHA256=<64 hex digits>) and checks the archive
+#     with sha256sum --check, and ci.yml runs `tombi lint`.
 # ci.yml also:
 #   - calls cargo's build, test, lint and doc commands only through the
 #     scripts under scripts/gates/, so CI and a local run are the same steps;
@@ -93,7 +100,14 @@
 #     on Linux, test-all-features, doctest-all-features and
 #     test-wasm-crate-xstate on macOS and Windows, a step that has parts
 #     (test-all-features.<part>) as its parts. A step left out, run in two
-#     rows or not one of the system's steps fails.
+#     rows or not one of the system's steps fails;
+#   - when the tree has scripts/ci/coverage.sh, measures the coverage in a
+#     job of parts whose matrix rows pass their `part` to coverage.sh --part
+#     and together measure each part `coverage.sh --parts` names once, and
+#     merges them in the one job named "Coverage" (the required check), which
+#     needs the job of parts, runs `if: always()`, refuses unless the parts'
+#     result is success and runs coverage.sh --merge. A part left out, run
+#     twice or not one of the script's parts fails.
 # release.yml publishes the npm package only after the crate (publish-npm
 # needs publish-crate) and signs nothing before the independent npm build
 # has given the same bytes (attest needs rebuild-npm), where those jobs exist.
@@ -405,13 +419,13 @@ PY
   deny=$deny_exact; perms=$oidc; steps='      - run: cargo publish --locked'; case_ fail "a cargo publish that builds in a job that may ask for an OIDC token" "may ask for an OIDC token"
   deny=$deny_exact; perms=$oidc; steps='      - run: cargo +1.100.1 publish --locked --no-verify'; case_ pass "a cargo publish without the build"
   deny=$deny_exact; perms=$oidc; steps='      - run: npm install -g npm@11.5.1'; case_ fail "an npm install in a job that may ask for an OIDC token" "may ask for an OIDC token"
-  deny=$deny_exact; perms=$oidc; steps='      - run: cargo install --locked cargo-deny@0.20.2'; case_ fail "a cargo install in a job that may ask for an OIDC token" "may ask for an OIDC token"
+  deny=$deny_exact; perms=$oidc; steps='      - run: cargo install --locked cargo-deny@0.22.3'; case_ fail "a cargo install in a job that may ask for an OIDC token" "may ask for an OIDC token"
   deny=$deny_exact; perms=$oidc; steps='      - run: cargo test --locked'; case_ fail "a cargo test in a job that may ask for an OIDC token" "may ask for an OIDC token"
   deny=$deny_exact; perms=$oidc; steps='      - run: pip install requests'; case_ fail "a pip install in a job that may ask for an OIDC token" "may ask for an OIDC token"
   deny=$deny_exact; perms=$oidc; steps='      - run: npx some-tool'; case_ fail "npx in a job that may ask for an OIDC token" "npx"
   deny=$deny_exact; perms=$oidc; steps='      - run: wasm-pack build'; case_ fail "wasm-pack in a job that may ask for an OIDC token" "may ask for an OIDC token"
   deny=$deny_exact; perms=$oidc; steps='      - run: bash scripts/ci/ok.sh && npm publish ./attested/x.tgz'; case_ pass "a job that may ask for an OIDC token and only publishes"
-  steps='      - run: cargo install --locked cargo-deny@0.20.2'; case_ pass "a cargo install in a job with no OIDC grant"
+  steps='      - run: cargo install --locked cargo-deny@0.22.3'; case_ pass "a cargo install in a job with no OIDC grant"
 
   # A job that can mint a credential or publish names an exact release
   # (+X.Y.Z, or a variable the workflow writes at that run) for every
@@ -704,6 +718,83 @@ PY
   parts_run='bash scripts/gates/matrix.sh "$RUNNER_TEMP/r" @tests'; parts fail "a job that does not run its rows" "job 'test-parts-ubuntu' has no step that runs scripts/gates/matrix.sh with \$GATES"
   list_exit=3; parts fail "a matrix.sh whose --list fails" "scripts/gates/matrix.sh --list exits 3"
   only_systems="none"; listing=$'@tests test-default'; parts pass "no parts of @tests listed and no job of parts"
+
+  # The coverage parts: a coverage.sh whose --parts names the parts, a job of
+  # parts whose rows measure each once, and the job named Coverage that
+  # waits for them, refuses unless they all passed and merges them.
+  local c_rows c_part_run c_name c_needs c_if c_result c_merge c_parts c_exit
+  cov_reset() {
+    c_rows='[default, all, bindings]'
+    c_part_run='bash scripts/ci/coverage.sh --part "$PART" "$RUNNER_TEMP/p"'
+    c_name='Coverage'
+    c_needs='coverage-parts'
+    c_if='always()'
+    c_result="\${{ needs.coverage-parts.result }}"
+    c_merge='bash scripts/ci/coverage.sh --merge "$RUNNER_TEMP/c" "$RUNNER_TEMP"/parts/*'
+    c_parts=$'default\nall\nbindings'
+    c_exit=0
+  }
+  # cov <pass|fail> <name> [fragment]: the coverage jobs, rendered and judged.
+  cov() {
+    put
+    printf '#!/usr/bin/env bash\ncat << '"'"'LIST'"'"'\n%s\nLIST\nexit %s\n' "$c_parts" "$c_exit" > "$dir/root/scripts/ci/coverage.sh"
+    {
+      printf '%s\n' '  coverage-parts:' '    runs-on: ubuntu-latest' "$timeout" "$perms" '    strategy:' '      matrix:' "        part: $c_rows"
+      printf '%s\n' '    steps:' '      - env:' "          PART: \${{ matrix.part }}" "        run: $c_part_run"
+      printf '%s\n' '  coverage:' "    name: $c_name"
+      [[ -n "$c_needs" ]] && printf '%s\n' "    needs: $c_needs"
+      [[ -n "$c_if" ]] && printf '%s\n' "    if: $c_if"
+      printf '%s\n' '    runs-on: ubuntu-latest' "$timeout" "$perms" '    steps:'
+      printf '%s\n' '      - env:' "          RESULT: $c_result" '        run: test "$RESULT" = success'
+      printf '%s\n' "      - run: $c_merge"
+    } >> "$dir/root/.github/workflows/ci.yml"
+    verdict "$@"
+    cov_reset
+  }
+  cov_reset
+  cov pass "coverage parts that measure each part once and a Coverage job that merges them"
+  c_rows='[default, all]'; cov fail "a coverage part dropped" "job 'coverage-parts' does not measure the part 'bindings'"
+  c_rows='[default, all, all, bindings]'; cov fail "a coverage part measured twice" "job 'coverage-parts' measures the part 'all' in 2 rows"
+  c_rows='[default, all, bindings, docs]'; cov fail "a coverage part coverage.sh does not name" "measures the part 'docs', which scripts/ci/coverage.sh --parts does not name"
+  c_part_run='bash scripts/ci/coverage.sh --part default "$RUNNER_TEMP/p"'; cov fail "a job of coverage parts that does not measure its rows" "has no step that runs scripts/ci/coverage.sh --part with \$PART set to \${{ matrix.part }}"
+  c_name='Coverage (merged)'; cov fail "no job named Coverage" "no job is named 'Coverage'"
+  c_needs=''; cov fail "a Coverage job that does not wait for the parts" "job 'coverage' (Coverage) does not wait for the parts"
+  c_if=''; cov fail "a Coverage job skipped when a part fails" "job 'coverage' (Coverage) has no if: always()"
+  c_result='success'; cov fail "a Coverage job that does not read the parts' result" "job 'coverage' (Coverage) has no step that reads \${{ needs.coverage-parts.result }}"
+  c_merge='bash scripts/ci/coverage.sh "$RUNNER_TEMP/c"'; cov fail "a Coverage job that does not merge" "job 'coverage' (Coverage) does not run scripts/ci/coverage.sh --merge"
+  c_exit=3; cov fail "a coverage.sh whose --parts fails" "scripts/ci/coverage.sh --parts exits 3"
+
+  # tombi: the pinned binary of scripts/ci/install-tombi.sh, installed in an
+  # earlier step of each job that runs it, and the lint in ci.yml.
+  local t_steps t_version t_sha t_check
+  tombi_reset() {
+    t_steps=$'      - run: bash scripts/ci/install-tombi.sh "$RUNNER_TEMP/tombi"\n      - run: git ls-files -z -- \'*.toml\' | xargs -0 tombi lint --offline'
+    t_version='TOMBI_VERSION=1.12.0'
+    t_sha="TOMBI_SHA256=$(printf '%064d' 0)"
+    t_check='echo "$TOMBI_SHA256  $WORK/tombi.tar.gz" | sha256sum --check --strict -'
+  }
+  # tombi_case <pass|fail> <name> [fragment]: the installer and ci.yml's steps, rendered and judged.
+  tombi_case() {
+    put
+    printf '%s\n' '#!/usr/bin/env bash' "$t_version" "$t_sha" "$t_check" > "$dir/root/scripts/ci/install-tombi.sh"
+    steps=$t_steps
+    render CI > "$dir/root/.github/workflows/ci.yml"
+    verdict "$@"
+    reset
+    tombi_reset
+  }
+  tombi_reset
+  tombi_case pass "tombi installed by the pinned script and run in a later step"
+  t_steps=$'      - run: tombi lint --offline Cargo.toml'; tombi_case fail "tombi run without the pinned script" "runs tombi without installing it with scripts/ci/install-tombi.sh in an earlier step"
+  t_steps=$'      - run: tombi lint --offline Cargo.toml\n      - run: bash scripts/ci/install-tombi.sh "$RUNNER_TEMP/tombi"'; tombi_case fail "tombi run before the pinned script" "runs tombi without installing it with scripts/ci/install-tombi.sh in an earlier step"
+  t_steps=$'      - run: cargo install --locked tombi-cli@1.12.0\n      - run: tombi lint --offline Cargo.toml'; tombi_case fail "tombi installed by cargo" "installs tombi other than with scripts/ci/install-tombi.sh"
+  t_steps=$'      - run: pip install tombi\n      - run: bash scripts/ci/install-tombi.sh "$RUNNER_TEMP/tombi"\n      - run: tombi lint --offline Cargo.toml'; tombi_case fail "tombi installed by pip" "installs tombi other than with scripts/ci/install-tombi.sh"
+  t_steps=$'      - run: bash scripts/ci/install-tombi.sh "$RUNNER_TEMP/tombi"\n      - run: uvx tombi lint Cargo.toml'; tombi_case fail "tombi run by uvx" "installs tombi other than with scripts/ci/install-tombi.sh"
+  t_steps=$'      - uses: tombi-toml/setup-tombi@'"$sha"$' # v1.0.0\n      - run: bash scripts/ci/install-tombi.sh "$RUNNER_TEMP/tombi"\n      - run: tombi lint --offline Cargo.toml'; tombi_case fail "tombi installed by an action" "installs tombi other than with scripts/ci/install-tombi.sh"
+  t_steps=$'      - run: bash scripts/gates/matrix.sh r.txt @lint'; tombi_case fail "ci.yml without the tombi lint" "ci.yml runs no tombi lint"
+  t_version='TOMBI_VERSION=latest'; tombi_case fail "an installer that pins no exact version" "pins no exact tombi version"
+  t_sha='TOMBI_SHA256=abc'; tombi_case fail "an installer that pins no SHA-256" "pins no SHA-256 of the archive"
+  t_check='tar -xzf "$WORK/tombi.tar.gz"'; tombi_case fail "an installer that does not check the archive" "does not check the archive with sha256sum --check"
 
   # dependabot.
   put

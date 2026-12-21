@@ -306,6 +306,7 @@ fn differences(
 }
 
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn generated_modules_agree_with_the_interpreter_on_generated_charts() {
     const TEST: &str = "generated_modules_agree_with_the_interpreter_on_generated_charts";
     let count = cases();
@@ -355,6 +356,7 @@ fn generated_modules_agree_with_the_interpreter_on_generated_charts() {
 /// odd cases keep the rule and must agree, so that each mode is shown to run
 /// its own engine and nothing else.
 #[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
 fn the_property_notices_a_generated_module_that_differs() {
     const TEST: &str = "the_property_notices_a_generated_module_that_differs";
     const RULE: &str = "exit.iter().rev().copied().collect()";

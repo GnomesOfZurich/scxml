@@ -1,8 +1,8 @@
 {
   "format": "scxml-ir",
   "layout": 1,
-  "fingerprint_version": 1,
-  "fingerprint": "a4d784ae0b35cfeec80c327de443fec3215eea6402292a65687f5dc5c030c9fe",
+  "fingerprint_version": 2,
+  "fingerprint": "49aa8b9da51866685d6df7083e78ffe252d2937c73c8c3cd2687bf756b333f7a",
   "chart": {
     "name": "onboarding-approval",
     "binding": "early",

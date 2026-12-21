@@ -16,7 +16,6 @@ all-features = true
 # Every advisory fails the check unless it is listed below with its reason:
 # a vulnerability, a notice that a crate is unmaintained or unsound (in any
 # crate of the tree, not only a direct dependency), and a yanked version.
-db-path = "~/.cargo/advisory-db"
 yanked = "deny"
 unmaintained = "all"
 unsound = "all"

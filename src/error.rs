@@ -165,7 +165,30 @@ pub enum ScxmlError {
         actual: usize,
     },
 
-    /// A string in an identifier position is refused by the sanitiser, by validate's id rule or by the XML writer. The XML writer refuses an id that is empty, holds XML white space (which the reader trims, splits or refuses) or holds a character XML 1.0 cannot hold (U+0000 to U+001F but tab, line feed and carriage return; U+FFFE; U+FFFF). The XML parser refuses an over-long one earlier as `LimitExceeded`, and an empty or spaced `id` attribute as `InvalidAttribute`.
+    /// A string in an identifier position is refused.
+    ///
+    /// The sanitiser refuses an identifier that is empty, over its length bound or outside its
+    /// ASCII identifier set.
+    ///
+    /// `validate` refuses a state or data id that is not an NCName, and a send id, invoke id or
+    /// `sendid` written as a non-empty value that is not one. It leaves the ids an initial list or
+    /// a target names to the rule that each names a state. Its structural pass, and `resolve`,
+    /// refuse a state id that holds XML white space.
+    ///
+    /// The XML reader refuses the same ids, and an initial or target id reference that is not an
+    /// NCName. It trims the white space around a send id, invoke id or `sendid`, keeps one that is
+    /// then empty as the empty value, and refuses one with white space inside. It refuses an
+    /// over-long id earlier as `LimitExceeded`, and a state or data `id` that is empty or holds
+    /// white space inside as `InvalidAttribute`.
+    ///
+    /// The XML writer refuses the ids and id references the reader refuses, and an id that is
+    /// empty, holds XML white space or holds a character XML 1.0 cannot hold (U+0000 to U+001F
+    /// except tab, line feed and carriage return; U+FFFE; U+FFFF).
+    ///
+    /// An NCName is an XML name without a colon, the type the Recommendation gives ids.
+    /// [`TextFault::Character`] names the first character that breaks the rule: one that cannot
+    /// start a name (a digit, `-`, `.`, U+00B7, a combining mark), or one a name cannot hold (such
+    /// as a colon or `@`).
     #[error("{} '{}' {}", .context, bounded(.id), .fault)]
     UnsafeIdentifier {
         /// The field of the model the string stands in.
@@ -180,7 +203,7 @@ pub enum ScxmlError {
         fault: TextFault,
     },
 
-    /// A string in a free-text position is refused by the sanitiser, or holds a character XML 1.0 cannot hold (U+0000 to U+001F but tab, line feed and carriage return; U+FFFE; U+FFFF), which the XML writer refuses; the XML parser refuses an over-long attribute earlier as `LimitExceeded`. The XML writer also refuses, as [`TextFault::NotElementContent`], inline content that is not well-formed element content where it stands or does not read back as itself there. The XML and JSON writers refuse, as [`TextFault::WhiteSpaceAtEnd`], a chart name, a param name, a custom action name or a custom action param name that begins or ends with XML white space, which every reader of the crate reads without it.
+    /// A string in a free-text position is refused by the sanitiser, or holds a character XML 1.0 cannot hold (U+0000 to U+001F except tab, line feed and carriage return; U+FFFE; U+FFFF), which the XML writer refuses; the XML parser refuses an over-long attribute earlier as `LimitExceeded`. The XML writer also refuses, as [`TextFault::NotElementContent`], inline content that is not well-formed element content where it stands or does not read back as itself there. The XML and JSON writers refuse, as [`TextFault::WhiteSpaceAtEnd`], a chart name, a param name, a custom action name or a custom action param name that begins or ends with XML white space, which every reader of the crate reads without it.
     #[error("{} '{}' {}", .context, bounded(.text), .fault)]
     UnsafeText {
         /// The field of the model the string stands in.

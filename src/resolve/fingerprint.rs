@@ -29,7 +29,12 @@ use crate::model::{
 /// byte layout changes, and when `resolve` derives a field of the IR
 /// differently from the same chart. So a fingerprint is comparable across
 /// releases of this crate exactly when their versions are equal.
-pub const FINGERPRINT_VERSION: u8 = 1;
+///
+/// Version 2 keeps the layout of version 1 and holds the transition table in
+/// document order, where version 1 held it by source state, so the table
+/// records each transition's place among its state's children. The crate
+/// refuses a fingerprint, snapshot or JSON envelope of version 1.
+pub const FINGERPRINT_VERSION: u8 = 2;
 
 const MAGIC: &[u8] = b"scxml-ir\0";
 
@@ -219,7 +224,8 @@ impl ResolvedChart {
     /// whenever these bytes can change for some chart, whether the layout
     /// below changes or `resolve` derives a field differently.
     ///
-    /// Layout, version 1. Integers are little-endian; a *count* or a string
+    /// Layout, version 2, which is the layout of version 1. Integers are
+    /// little-endian; a *count* or a string
     /// length is a `u64`; an *id* (a position in a table) or a number is a
     /// `u32`; a string is its length then its UTF-8 bytes; a list is its count
     /// then its items; an optional value is a `0` byte, or a `1` byte then the

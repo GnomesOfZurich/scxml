@@ -2,7 +2,7 @@
 //! layout 1, its writer and its readers.
 //!
 //! The envelope is `{ "format": "scxml-ir", "layout": 1,
-//! "fingerprint_version": 1, "fingerprint": "<64 hex digits>", "chart": {..} }`.
+//! "fingerprint_version": 2, "fingerprint": "<64 hex digits>", "chart": {..} }`.
 //! [`RESOLVED_CHART_SCHEMA`] describes it, closed at every level.
 
 use std::collections::HashMap;

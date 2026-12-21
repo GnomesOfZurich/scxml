@@ -703,8 +703,8 @@
         }
       ]
     },
-    "fingerprint": "4dc0c9f53498b3b2a966c487f7545d7c48e42b48f6c09e87168d494d64679568",
-    "fingerprint_version": 1,
+    "fingerprint": "14c1c397748b28cb52ed7b22090e3e164d0c25f3a2087d85f2e6f5e56b3399ff",
+    "fingerprint_version": 2,
     "format": "scxml-ir",
     "layout": 1
   },

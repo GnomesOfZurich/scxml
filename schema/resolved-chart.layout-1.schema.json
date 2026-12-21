@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/GnomesOfZurich/scxml/schema/resolved-chart.layout-1.schema.json",
   "title": "scxml ResolvedChart, layout 1",
-  "description": "The JSON form of scxml::ResolvedChart, layout 1, as written by ResolvedChart::to_json: an envelope that names the format, the layout, the fingerprint version and the chart's fingerprint, with the chart under chart. Every property listed is always present, optional values are null when absent, and no other property is allowed at any level. The form evolves by one rule: each layout has one closed schema, and the schema of a released layout is never edited. A field added, removed or retyped makes a new layout, and ResolvedChart::from_json keeps reading every released layout. A change in how the fields are derived, with the same fields, moves the fingerprint version and not the layout.",
+  "description": "The JSON form of scxml::ResolvedChart, layout 1, as written by ResolvedChart::to_json: an envelope that names the format, the layout, the fingerprint version and the chart's fingerprint, with the chart under chart. Every property listed is always present, optional values are null when absent, and no other property is allowed at any level. The form evolves by one rule: each layout has one closed schema, and the schema of a released layout is never edited to change its fields. A field added, removed or retyped makes a new layout, and ResolvedChart::from_json keeps reading every released layout, at the current fingerprint version. A change in how the fields are derived, with the same fields, moves the fingerprint version and not the layout: version 2 orders the transitions in document order, where version 1 ordered them by source state. The fingerprint version is a value the reader checks, as it checks the fingerprint, so the schema admits any version from 1. ResolvedChart::from_json reads a document of layout 1 and refuses, by the version it names, a fingerprint version other than its own (FINGERPRINT_VERSION), whose derivation the chart and its fingerprint would not follow: such a document is written again by resolving its source chart. The schema of layout 1 as first released pinned the fingerprint version to 1; admitting any version from 1 is the one edit made to it since, and it accepts every document the first form accepted.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "layout", "fingerprint_version", "fingerprint", "chart"],
   "properties": {
     "format": { "const": "scxml-ir" },
     "layout": { "const": 1 },
-    "fingerprint_version": { "const": 1 },
+    "fingerprint_version": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
     "fingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "chart": { "$ref": "#/$defs/chart" }
   },

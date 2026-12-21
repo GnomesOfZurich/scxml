@@ -25,6 +25,7 @@ use crate::model::statechart::Statechart;
 use crate::model::transition::{Transition, TransitionType};
 use crate::model::{Content, Invoke, InvokeData, InvokeSource, Param, ParamValue, ValueOrExpr};
 use crate::parse::sanitize::{Events, InputLimits, check_input_bytes, check_with};
+use crate::validate::IdRule;
 
 use super::export::step;
 use super::json::{Json, Object};
@@ -344,7 +345,10 @@ fn read_value(value: serde_json::Value, limit: usize) -> Result<(Statechart, Vec
 ///    [`crate::xstate::to_xstate`] refuses it;
 /// 8. the checks of [`check`](crate::parse::sanitize::check) on the converted
 ///    chart: the limits, validation, identifiers and text, with an event
-///    read as one identifier and not as a list of descriptors. The
+///    read as one identifier and not as a list of descriptors, and without
+///    validation's NCName rule. A state key is a JavaScript property name,
+///    such as `0` or `10`, which the entry keeps as the state's id, as
+///    [`parse_xstate`] does; `validate` and `to_xml` refuse such an id. The
 ///    identifier check allows only ASCII letters, digits, `_`, `-`, `.` and
 ///    `:` in an event name, so the key `*` is refused there, and with it
 ///    every `*` transition; a wildcard key `a.*` is read as the descriptor
@@ -394,7 +398,7 @@ pub fn parse_xstate_untrusted(json: &str, limits: &InputLimits) -> Result<Statec
     let tree = read_text(json, limit)?;
     limits_first(&tree, limits)?;
     let (chart, _) = convert(&tree, Mode::Strict, limit)?;
-    check_with(&chart, limits, Events::Identifier)?;
+    check_with(&chart, limits, Events::Identifier, IdRule::Key)?;
     Ok(chart)
 }
 
@@ -3084,6 +3088,7 @@ impl<'a> Machine<'a> {
             delay: None,
             quorum: None,
             extensions: Vec::new(),
+            children_before: 0,
         }))
     }
 
@@ -3130,6 +3135,7 @@ impl<'a> Machine<'a> {
                 delay: None,
                 quorum: None,
                 extensions: Vec::new(),
+                children_before: 0,
             }));
         };
         let targets = match self.nodes[parent].kind {
@@ -3157,6 +3163,7 @@ impl<'a> Machine<'a> {
             delay: None,
             quorum: None,
             extensions: Vec::new(),
+            children_before: 0,
         }))
     }
 
@@ -3895,6 +3902,7 @@ impl<'a> Machine<'a> {
             delay: delay.map(CompactString::from),
             quorum: None,
             extensions: Vec::new(),
+            children_before: 0,
         })
     }
 

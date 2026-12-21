@@ -148,6 +148,18 @@ jobs:
         run: |
           shellcheck --version
           git ls-files -z -- '*.sh' | xargs -0 shellcheck --severity=warning
+      # tombi 1.12.0, installed with scripts/ci/install-tombi.sh, over every
+      # tracked TOML file, offline: tombi.toml makes a table or a dotted key
+      # written apart from the rest of its group an error, so the manifests
+      # stay grouped.
+      - name: Install tombi 1.12.0 with scripts/ci/install-tombi.sh
+        run: |
+          bash scripts/ci/install-tombi.sh "$RUNNER_TEMP/tombi"
+          echo "$RUNNER_TEMP/tombi" >> "$GITHUB_PATH"
+      - name: Every tracked TOML file passes tombi lint
+        run: |
+          tombi --version
+          git ls-files -z -- '*.toml' | xargs -0 tombi lint --offline
       - name: release/next holds every commit of main
         if: github.event_name == 'pull_request' && github.base_ref == 'release/next'
         run: |
@@ -587,12 +599,24 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.wall_clock
         run: bash scripts/gates/matrix.sh "$RUNNER_TEMP/bench.results" bench-wall-clock
 
-  coverage:
-    name: Coverage
+  # Coverage, measured in parts on runners of their own (the library's tests
+  # with the default features, with all features, and the bindings' native
+  # tests), each part keeping its profile and its test executables for the
+  # merge. The job named "Coverage" is the required check: it waits for the
+  # parts, fails unless every part ran and passed, merges their profiles with
+  # llvm-profdata into one report and fails under the threshold.
+  # scripts/ci/check-workflows.sh checks that the rows run each part
+  # scripts/ci/coverage.sh --parts names once.
+  coverage-parts:
+    name: Coverage (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [default, all, bindings]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -611,11 +635,64 @@ jobs:
         run: rustup toolchain install
       # Instrumented tests, measured with the llvm-tools of the stable
       # toolchain (no further tool to install).
-      - name: Measure, and fail under the threshold
-        run: bash scripts/ci/coverage.sh "$RUNNER_TEMP/coverage"
+      - name: Measure the part
+        env:
+          PART: ${{ matrix.part }}
+        run: bash scripts/ci/coverage.sh --part "$PART" "$RUNNER_TEMP/coverage-part"
+      - name: Keep the part for the merge
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/coverage-part/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  coverage:
+    name: Coverage
+    needs: coverage-parts
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Every part ran and passed
+        env:
+          RESULT: ${{ needs.coverage-parts.result }}
+        run: |
+          set -eu
+          if [ "$RESULT" != success ]; then
+            echo "::error::refused: the parts of the coverage ended '${RESULT}', not success"
+            exit 1
+          fi
+          echo "OK: every part of the coverage ran and passed"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref }}
+      - name: The checkout is the commit the caller asked for
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          if [ -n "$REF" ] && [ "$(git rev-parse HEAD)" != "$REF" ]; then
+            echo "::error::refused: the checkout is $(git rev-parse HEAD), not the commit $REF the caller asked for"
+            exit 1
+          fi
+      - name: Install the toolchain rust-toolchain.toml names
+        run: rustup toolchain install
+      # Each part in a folder of its own, named after its artifact.
+      - name: Gather the parts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-part-*
+          path: ${{ runner.temp }}/coverage-parts
+      - name: Merge the parts, and fail under the threshold
+        run: bash scripts/ci/coverage.sh --merge "$RUNNER_TEMP/coverage" "$RUNNER_TEMP"/coverage-parts/coverage-part-*
       # The report, kept with the run; this job writes nothing elsewhere.
-      # coverage-badge.yml measures again on a push to main and writes the
-      # badge from its own figure.
+      # coverage-badge.yml measures again on a push to main, the three parts
+      # in one job, and writes the badge from its own figure.
       - name: Upload the report and the figure
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

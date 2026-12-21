@@ -722,6 +722,7 @@ fn arb_transition() -> impl Strategy<Value = Transition> {
                 delay,
                 quorum,
                 extensions: Vec::new(),
+                children_before: 0,
             },
         )
 }

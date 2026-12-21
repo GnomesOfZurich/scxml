@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use compact_str::CompactString;
 use serde::{Deserialize, Serialize};
 
@@ -232,6 +234,39 @@ impl Statechart {
     /// Find a state by id (recursive search).
     pub fn find_state(&self, id: &str) -> Option<&State> {
         self.iter_all_states().find(|s| s.id.as_str() == id)
+    }
+
+    /// The names of every [`Extension`] on the chart, its states and its
+    /// transitions, sorted, each once, to check against the names a host
+    /// knows.
+    ///
+    /// The XML reader reads `gnomes:quorum` as
+    /// [`Transition::quorum`](crate::Transition::quorum), and validation
+    /// refuses an extension named `quorum`, so `quorum` is listed only for a
+    /// chart built in code or read from JSON that validation would refuse.
+    ///
+    /// ```
+    /// use scxml::{Extension, State, Statechart, Transition};
+    ///
+    /// let mut a = State::atomic("a");
+    /// let mut go = Transition::new("go", "a");
+    /// go.extensions.push(Extension { name: "step".into(), value: "submit".into() });
+    /// a.transitions.push(go);
+    /// let chart = Statechart::new("a", vec![a]);
+    /// let register = ["step", "owner"];
+    /// assert!(chart.extension_names().iter().all(|n| register.contains(n)));
+    /// ```
+    pub fn extension_names(&self) -> BTreeSet<&str> {
+        let states = self.iter_all_states().flat_map(|s| {
+            s.extensions
+                .iter()
+                .chain(s.transitions.iter().flat_map(|t| t.extensions.iter()))
+        });
+        self.extensions
+            .iter()
+            .chain(states)
+            .map(|e| e.name.as_str())
+            .collect()
     }
 
     /// The ids the chart enters first: its [`initial`](Self::initial) list

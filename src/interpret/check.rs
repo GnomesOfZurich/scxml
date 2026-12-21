@@ -12,19 +12,19 @@ use crate::model::{HistoryKind, StateKind};
 use crate::resolve::{IrIndex, IrTable, ResolvedChart, ResolvedState, StateId};
 
 /// `active` lists no state.
-const EMPTY: &str = "no state is active";
+pub(super) const EMPTY: &str = "no state is active";
 /// An id the chart does not have.
 const UNKNOWN: &str = "a state the chart does not have";
 /// A history state is never active.
 const HISTORY_ACTIVE: &str = "an active history state";
 /// A state whose parent is not in `active`.
-const ORPHAN: &str = "a state whose parent is not active";
+pub(super) const ORPHAN: &str = "a state whose parent is not active";
 /// A second top-level state, in document order.
-const SECOND_TOP: &str = "a second active top-level state";
+pub(super) const SECOND_TOP: &str = "a second active top-level state";
 /// A compound state with no active child, or with two.
-const COMPOUND: &str = "a compound state without exactly one active child";
+pub(super) const COMPOUND: &str = "a compound state without exactly one active child";
 /// A parallel state with a region that is not active.
-const PARALLEL: &str = "a parallel state without every region active";
+pub(super) const PARALLEL: &str = "a parallel state without every region active";
 /// A record keyed by a state that is not a history state.
 const NOT_HISTORY: &str = "a record of a state that is not a history state";
 /// A recorded state a history state of its kind never records.
@@ -476,8 +476,7 @@ impl<C: Borrow<ResolvedChart>> Machine<C> {
     /// [`hold_snapshot`](Self::hold_snapshot) checked, or one
     /// [`initial_held`](Self::initial_held) or
     /// [`step_held`](Self::step_held) returned on a chart the full tier of
-    /// the check admits, where every configuration a step returns passes
-    /// this check. It refuses:
+    /// the check admits, and does not run this check again. It refuses:
     ///
     /// * an empty `active` list;
     /// * an id the chart does not have, in `active` or in `history`;
@@ -505,11 +504,19 @@ impl<C: Borrow<ResolvedChart>> Machine<C> {
     /// parent to the first active state, and the children of each state
     /// those walks pass, read once.
     ///
-    /// The check is exact for a chart the full tier of
-    /// [`ResolvedChart::check`] admits: every configuration a call returns
-    /// passes it. On a chart only the structural tier admits, whose derived
-    /// fields disagree with its primary ones, a step may return a
-    /// configuration that the next call refuses.
+    /// A step does not run this check. Instead each microstep, the first
+    /// entry included, checks the states whose children it changes, and
+    /// refuses as [`StepError::IllegalEntry`] an entry that would leave a
+    /// compound state or the chart without exactly one active child, a
+    /// parallel state missing a region, or an entered state without its
+    /// parent. Some history lists `resolve` admits reach such an entry under
+    /// some records.
+    ///
+    /// On a chart the full tier of [`ResolvedChart::check`] admits, every
+    /// configuration a call returns passes this check. On a chart only the
+    /// structural tier admits, whose derived fields disagree with its
+    /// primary ones, a step may return a configuration the next call
+    /// refuses.
     pub fn check(&self, cfg: &Configuration) -> Result<(), StepError> {
         checked(self.ir(), &self.index(), cfg).map(|_| ())
     }

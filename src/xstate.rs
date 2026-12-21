@@ -225,6 +225,18 @@
 //!   the same snapshot, so a targetless or atomic self `always` whose guard
 //!   stays true runs once per macrostep in XState where SCXML takes it again
 //!   at once (the oracle's case `core/eventless-once-per-macrostep`);
+//! - XState runs the actions of a microstep's eventless transitions in the
+//!   order the active atomic states selected them, as Appendix D's
+//!   pseudocode does. The chart runs them in document order (section
+//!   3.13). A state node holds its `always` apart from its `states`, so the
+//!   readers place every transition before the state's children
+//!   ([`Transition::children_before`](crate::Transition::children_before)
+//!   0), and the writers write no place. When a state's eventless
+//!   transition is taken with one of a state below it, in a region of a
+//!   parallel state, the chart therefore runs the outer transition's
+//!   actions first, and XState those of the state that selected first. On
+//!   an event the two never run together: XState asks a state's
+//!   transitions only when no state below it selected one;
 //! - a bare target that names no sibling of the source is read by the
 //!   lenient entries as the id of a state of the chart, which XState does
 //!   not do;

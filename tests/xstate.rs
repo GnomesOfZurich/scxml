@@ -2573,6 +2573,7 @@ mod property {
                     delay: delay.map(Into::into),
                     quorum: None,
                     extensions: Vec::new(),
+                    children_before: 0,
                 }
             })
     }
@@ -2777,6 +2778,7 @@ mod property {
                     delay: delay.map(Into::into),
                     quorum: None,
                     extensions: Vec::new(),
+                    children_before: 0,
                 }
             })
     }
@@ -3226,6 +3228,7 @@ fn selecting(p_targetless: bool, x_targetless: bool) -> Statechart {
         delay: None,
         quorum: None,
         extensions: Vec::new(),
+        children_before: 0,
     };
     Statechart::new(
         "p",
@@ -7084,4 +7087,44 @@ fn the_lenient_entries_refuse_clashing_targets_at_every_depth_their_limit_admits
             "{depth}: {err:?}"
         );
     }
+}
+
+// ── The place of a transition among the children ───────────────────────
+
+/// `to_xstate` writes no place of a transition among its state's children:
+/// the export of a chart that places transitions after child states is the
+/// export of the chart with every transition before them, and reads back so.
+#[test]
+fn to_xstate_writes_no_place_of_a_transition_among_the_children() {
+    fn unplace(state: &mut State) {
+        state
+            .transitions
+            .iter_mut()
+            .for_each(|t| t.children_before = 0);
+        state.children.iter_mut().for_each(unplace);
+    }
+    fn placed(state: &State) -> bool {
+        state.transitions.iter().any(|t| t.children_before > 0) || state.children.iter().any(placed)
+    }
+    let chart = scxml::parse_xml(
+        r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="p">
+             <parallel id="p">
+               <state id="a" initial="a1">
+                 <state id="a1"><transition event="go" target="a2"/></state>
+                 <state id="a2"/>
+               </state>
+               <state id="b"><state id="b1"/></state>
+               <transition event="stop" target="done"/>
+             </parallel>
+             <final id="done"/>
+           </scxml>"#,
+    )
+    .unwrap();
+    assert_eq!(chart.states[0].transitions[0].children_before, 2);
+    let mut unplaced = chart.clone();
+    unplaced.states.iter_mut().for_each(unplace);
+    let exported = to_xstate(&chart).unwrap();
+    assert_eq!(exported, to_xstate(&unplaced).unwrap());
+    let back = parse_xstate(&exported).unwrap();
+    assert!(!back.states.iter().any(placed), "{exported}");
 }

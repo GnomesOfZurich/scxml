@@ -21,7 +21,7 @@ What is built: see [README.md](README.md).
 
 - **Interpreter on a production hot path.** Compiled or generated native types serve it. The reference interpreter is in scope as semantics and oracle.
 - **ECMAScript evaluation.** `<script>` content is stored verbatim, never evaluated. Guards are named predicates the caller resolves.
-- **`<invoke>` and actor spawning.** Actor lifecycle belongs in ECS, not the statechart.
+- **`<invoke>` and actor spawning.** Actor lifecycle belongs to the host, not the statechart.
 - **Full W3C compliance.** The crate implements the subset that matters.
 - **PlantUML export.** DOT and Mermaid cover visualization.
 - **Python bindings.** The crate's differentiators do not translate well to Python.

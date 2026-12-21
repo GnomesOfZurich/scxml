@@ -398,8 +398,8 @@
         }
       ]
     },
-    "fingerprint": "29f7fb2d9f135eb2543c93cdc923ab5ea10e93378c7fe5c808b5f0998812fdce",
-    "fingerprint_version": 1,
+    "fingerprint": "1f6ca74aade8dd9574fa145af3e8257d75bff262b75fffc511499567793c457b",
+    "fingerprint_version": 2,
     "format": "scxml-ir",
     "layout": 1
   },

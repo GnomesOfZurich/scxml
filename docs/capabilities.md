@@ -34,6 +34,12 @@ assert_eq!(ir.fingerprint(), resolve(&chart).unwrap().fingerprint());
 
 With the `json` feature, `to_json` writes the IR (schema in `schema/resolved-chart.layout-1.schema.json`) and `ResolvedChart::from_json` reads it back with every check. `fingerprint()` is a SHA-256 over a canonical byte form, so a chart always lowers to the same bytes. Tools that read the IR need not re-derive W3C transition semantics. `examples/compile_to_dispatcher.rs` walks it to write a `match`-based event dispatcher; for a complete engine, see Generate below.
 
+`SourceMap` maps each row back to its source state and the transition as written, with the `gnomes:*` attributes `resolve` drops; `Statechart::extension_names` lists their names. `moves()` returns a `MoveMap`: the rows between a source and a target, the rows matching an event name, and the rows each state offers for it in priority order. `examples/annotations.rs` reads annotations this way.
+
+## Compose
+
+`compose::compose` places charts as the regions of one new parallel state. Each state id becomes `<part>.<id>` in states, targets, initial lists and `done.state.<id>` descriptors; guards, actions and other event names stay as written. It refuses an empty list of parts, a repeated state, data, send or invoke id, a chart script, and parts whose binding or data model language differ. The composed chart halts only if the caller adds a transition on the parallel state's done event to a top-level final state. `compose` does not validate the result; validate it as any other chart.
+
 ## Export
 
 Export to five formats: SCXML XML (round trip), DOT (Graphviz), Mermaid `stateDiagram-v2` (renders on GitHub), JSON (feature `json`), and flat state and transition lists for frontends. DOT annotates delays, quorums and entry and exit actions. Mermaid draws parallel regions with separators. Each diagram exporter has `to_*()`, which returns a `String`, and `write_*()`, which streams to any `impl fmt::Write`.
@@ -69,6 +75,8 @@ assert!(sim.is_final());
 ```
 
 The simulator records transition history and can reset; `configuration()` gives every active state of a parallel chart. To see each microstep, the available transitions and the timers a step starts, drive `scxml::interpret::Machine` directly.
+
+`interpret::reachable` lists a superset of the states a run can enter. `interpret::configuration_graph` returns the configurations and moves of that search, bounded by `ReachLimits::max_pairs`; when `is_complete()` holds, every microstep is a path of the graph, its targetless transitions first.
 
 ## Generate
 

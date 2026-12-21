@@ -1,6 +1,6 @@
 # Examples
 
-SCXML charts and two Rust examples that use the crate: `compile_to_dispatcher.rs` and `codegen.rs`.
+SCXML charts and five Rust examples that use the crate: `annotations.rs`, `audit_evidence.rs`, `compile_to_dispatcher.rs`, `codegen.rs` and `resume.rs`.
 
 ## SCXML charts
 
@@ -20,6 +20,22 @@ Test fixtures and reference patterns. The library parses, validates, exports and
 `document_lifecycle.xstate.json` and `onboarding_approval.xstate.json` are XState v5 versions of the SCXML charts of the same name. The round-trip tests of the `xstate` feature read them.
 
 ## Rust examples
+
+### `annotations.rs`
+
+Reads a chart's `gnomes:*` annotations: checks their names against the host's register with `Statechart::extension_names`, then reads each row's annotations through a `resolve::SourceMap`, without parsing again.
+
+```bash
+cargo run --example annotations
+```
+
+### `audit_evidence.rs`
+
+Records the guard and quorum verdicts each step relied on, from the host's `GuardEvaluator` and the transitions of each `Microstep`.
+
+```bash
+cargo run --example audit_evidence --features interpret
+```
 
 ### `compile_to_dispatcher.rs`
 
@@ -71,6 +87,14 @@ fn main() {
 ```
 
 Include it in the crate with `mod workflow { include!(concat!(env!("OUT_DIR"), "/workflow.rs")); }`. The generated file starts with plain comments and has no inner attributes, so `include!` accepts it. Implement `Guards` to answer the guards. Run the actions that `Config::step` returns, by index.
+
+### `resume.rs`
+
+Stores a run's snapshot and the events left, with the guard answers each was given, as JSON, then restores the snapshot on a fresh machine and finishes the run.
+
+```bash
+cargo run --example resume --features interpret
+```
 
 ## Using the charts from Rust
 

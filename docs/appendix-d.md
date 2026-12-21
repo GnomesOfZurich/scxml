@@ -1,12 +1,13 @@
 # Where the crate differs from Appendix D's informative pseudocode
 
-Appendix D of the W3C Recommendation *State Chart XML (SCXML): State Machine Notation for Control Abstraction* (1 September 2015, https://www.w3.org/TR/2015/REC-scxml-20150901/) gives the interpretation algorithm as pseudocode. Appendix D is informative. In five places its pseudocode and the normative text disagree, and the crate follows the normative text. The interpreter and the generated engine behave alike in all five.
+Appendix D of the W3C Recommendation *State Chart XML (SCXML): State Machine Notation for Control Abstraction* (1 September 2015, https://www.w3.org/TR/2015/REC-scxml-20150901/) gives the interpretation algorithm as pseudocode. Appendix D is informative. In six places its pseudocode and the normative text disagree, and the crate follows the normative text. The interpreter and the generated engine behave alike in all six.
 
 1. [History entry stays below the domain](#history-entry-stays-below-the-domain)
 2. [Each history state's default content runs](#each-history-states-default-content-runs)
 3. [Completion walks up through parallel states](#completion-walks-up-through-parallel-states)
 4. [The domain is taken before the exits](#the-domain-is-taken-before-the-exits)
 5. [History states are replaced before the entry set is built](#history-states-are-replaced-before-the-entry-set-is-built)
+6. [The content of a microstep's transitions runs in document order](#the-content-of-a-microsteps-transitions-runs-in-document-order)
 
 ## History entry stays below the domain
 
@@ -69,11 +70,13 @@ Only states below the domain are entered. In the example that is `b1` alone, and
 
 A microstep enters only proper descendants of its transition's domain, the subtree the same microstep exited. In the history arm of the entry procedure, the ancestor walk from the restored or default states stops at the domain when the domain lies below the history state's parent.
 
-This keeps three properties that the rest of the Recommendation relies on:
+The reading keeps three properties that the rest of the Recommendation relies on. The pseudocode's result breaks each of them in the case above:
 
 - every configuration is legal (one active child per compound state, every region of an active parallel state active);
 - a state's `<onentry>` runs only after its `<onexit>` or on its first entry;
 - the exit set and the entry set describe the same subtree.
+
+None of the three is proved for the crate. For the first, the Lean model proves that its own runs reach only legal configurations on a chart that is well-formed (`Chart.WF`) and whose target lists meet a condition on history states stricter than section 3.11 (`Chart.HistorySeparated`; `Chart.reaches_legal`, [lean/README.md](../lean/README.md#legal-configurations)). Tests, not proofs, check that every chart `resolve` accepts is well-formed in this sense. In each of the three cases `resolve` admits and leaves to the run, some history records make the list give a configuration that is not legal ([item 5](#history-states-are-replaced-before-the-entry-set-is-built)). The interpreter and the generated engine check the configuration each microstep's entry leaves, and refuse an illegal one as `StepError::IllegalEntry` before the microstep enters anything. On a chart that passes the full tier of `ResolvedChart::check`, no step returns an illegal configuration.
 
 Where the transition's domain is the history state's parent or one of its ancestors, the walk up to the parent stays inside the domain and both readings enter the same states. Charts that do not meet the case above behave exactly as the pseudocode says.
 
@@ -240,10 +243,82 @@ Section 3.10.2: the processor "MUST behave as if the transition had taken the st
 
 Every history state of a list is replaced first, by its record or its default, and a history state a default names is replaced in turn; then the entry set is built from the effective targets as section 3.13 builds it. In the example the effective targets are `x2` and `y2`, and `go` enters `P, a, r1, x2, r2, y2` in either written order. A compound state entered by default replaces the history states of its `initial` list in the same way, as a whole. The default content of each history state replaced by its default runs as [item 2](#each-history-states-default-content-runs) says.
 
-`validate` and `resolve` refuse a list for which some records the history states can hold make the replaced list no legal state specification (section 3.11), so on an admitted list no effective target is an ancestor of another, and the pseudocode's `statesForDefaultEntry` agrees with section 3.13's default initial states. A default from which a cycle of defaults can be reached is refused, not read: its replacement never ends, so it is no "valid state specification" (section 3.10.2), and `getEffectiveTargetStates` recurses through it without a base case.
+`validate` and `resolve` refuse a list only when some records the history states can hold make the replaced list no legal state specification (section 3.11), and they refuse every such list that is an initial list, a default, or a row that pins no parent and whose source forces no parent of the list active. On an admitted list of those kinds no effective target is an ancestor of another, and the pseudocode's `statesForDefaultEntry` agrees with section 3.13's default initial states. The rule admits three cases where some records make the list illegal and leaves them to the run: the defaults of the parents nested inside a parent the row pins or its source forces active, a parent the domain keeps only for some records, and two parents nested inside a kept parent whose records no pair of the list relates. In the chart `pinnedDefault` of [lean/ScxmlCore/Examples.lean](../lean/ScxmlCore/Examples.lean), `resolve` accepts the row `w` of `q1`, which names `q1` and the deep history state `h1` of the parallel state `P` above it. On the first entry `h1` holds nothing, its default names the history state `hq` of `Q`, and `hq`'s default names `q2`, so the microstep would give `Q` the two children `q1` and `q2`. Both engines refuse that microstep as `StepError::IllegalEntry` ([item 1](#history-entry-stays-below-the-domain)). A default from which a cycle of defaults can be reached is refused, not read: its replacement never ends, so it is no "valid state specification" (section 3.10.2), and `getEffectiveTargetStates` recurses through it without a base case.
 
 ### How it is checked
 
 - Tests in each engine enter this chart and the chart whose defaults enter one region each beside a third state, in either written order and either order of declaration, from a row, from an `initial` attribute and from an `<initial>` transition; this chart from the chart's initial list; and a history state beside a region of a parallel state below its parent.
 - The transcription of Appendix D in the test suite replaces the history states of a list before it descends, names the lines it departs from, and is compared with the interpreter on generated charts.
 - The validator's rule is held to an enumeration of every record state, on a family of charts with history states of one parent and of nested parents, named from outside and from inside.
+
+## The content of a microstep's transitions runs in document order
+
+### The case
+
+A state's transition is taken in one microstep with a transition of a state below it. That needs two active atomic states below the outer state, so a parallel state at or below it, and two transitions that do not conflict. At least one of them is targetless, since a targetless transition exits nothing. The two orders differ when one transition comes first in document order and the other first in selection order. Either the outer transition is written before the child that holds the inner one but selected by an atomic state after the inner one's, as below, or it is written after that child but selected by an atomic state before the inner one's, as in the mirror chart further down.
+
+### The chart
+
+```xml
+<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="P">
+  <parallel id="P">
+    <transition event="go"><log label="P"/></transition>
+    <state id="a">
+      <state id="a1">
+        <transition event="go"><log label="a"/></transition>
+      </state>
+    </state>
+    <state id="b">
+      <state id="b1"/>
+    </state>
+  </parallel>
+</scxml>
+```
+
+On `go`, `a1` selects its own transition. Neither `b1` nor `b` has one, so `b1` selects `P`'s. `P`'s is targetless and exits nothing, so the two do not conflict and both are taken.
+
+### What the pseudocode does
+
+`selectTransitions` visits the atomic states in document order and fills `enabledTransitions` in that order: `a1`'s transition, then `P`'s. `executeTransitionContent` runs the content of each in the list's order:
+
+```text
+procedure executeTransitionContent(enabledTransitions):
+    for t in enabledTransitions:
+        executeContent(t)
+```
+
+So `a` is logged, then `P`.
+
+### What the normative text says
+
+Section 3.13: "To execute a set of transitions, the SCXML Processor MUST first exit all the states in the transitions' exit set in exit order. It MUST then execute the executable content contained in the transitions in document order. It MUST then enter the states in the transitions' entry set in entry order." `P`'s transition is written before `a1`'s, so `P` is logged, then `a`.
+
+### The reading this crate implements
+
+The content of a microstep's transitions runs in document order. The resolved chart holds its transitions in document order: each state's in the order written, placed among its children where the document places them (`Transition::children_before`, which the XML reader sets). So the order of the rows is the order of the content. Selection, conflict removal, the exits and the entry keep the pseudocode's selection order, and a microstep lists its transitions in that order. When `P`'s transition is written after `b`, the two orders agree and `a` is logged first.
+
+The orders also differ in the mirror case, where the outer transition is written after the region and selected first:
+
+```xml
+<parallel id="P">
+  <state id="a">
+    <state id="a1"/>
+  </state>
+  <state id="b">
+    <state id="b1">
+      <transition event="go"><log label="b"/></transition>
+    </state>
+  </state>
+  <transition event="go"><log label="P"/></transition>
+</parallel>
+```
+
+On `go`, neither `a1` nor `a` has a transition, so `a1` selects `P`'s, and `b1` selects its own. The pseudocode logs `P`, then `b`. `b1`'s transition is written first, so the crate logs `b`, then `P`.
+
+The same sentence of section 3.13 orders the default content of several history states of one parent ([item 2](#each-history-states-default-content-runs)).
+
+### How it is checked
+
+- A test in each engine takes `go` in this chart and expects `P`'s content first. With `P`'s transition after `b` it expects `a1`'s first, and in the mirror chart `b1`'s first.
+- Another test takes `P`'s transition with a target beside `a1`'s targetless one, and expects the exits, then `P`'s content, then `a1`'s.
+- The Lean model runs the raises of a microstep's transitions in the order of their positions. Its examples `contentOrder` and `contentOrderMirror` check this chart and the mirror chart.

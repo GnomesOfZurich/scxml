@@ -9,9 +9,6 @@
     <transition event="cancel" target="rejected"/>
   </state>
   <parallel id="parallel_checks">
-    <transition event="checks_complete" cond="approval.all_checks_passed" target="committee_review"/>
-    <transition event="checks_failed" target="rejected"/>
-    <transition event="timeout" target="rejected" delay="P14D"/>
     <state id="kyc" initial="kyc_pending">
       <state id="kyc_pending">
         <transition event="kyc_pass" target="kyc_ok"/>
@@ -40,6 +37,9 @@
       <final id="aml_ok"/>
       <final id="aml_rejected"/>
     </state>
+    <transition event="checks_complete" cond="approval.all_checks_passed" target="committee_review"/>
+    <transition event="checks_failed" target="rejected"/>
+    <transition event="timeout" target="rejected" delay="P14D"/>
   </parallel>
   <state id="committee_review">
     <transition event="approve" cond="approval.committee" target="approved" gnomes:quorum="2"/>

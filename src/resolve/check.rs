@@ -16,6 +16,7 @@ use super::{
 };
 use crate::error::bounded;
 use crate::model::action::{Action, ActionKind, action_depth_past_bound};
+use crate::model::is_xml_space;
 use crate::model::state::StateKind;
 use crate::model::transition::TransitionType;
 
@@ -37,8 +38,10 @@ impl ResolvedChart {
     ///    or an invocation holds). Two kinds of index are left to their own
     ///    rules: a child out of range is [`IrError::MissingChild`], reported
     ///    in this pass, and an initial id out of range is rule 9's.
-    /// 2. Every state id is non-empty ([`IrError::EmptyId`]) and no two
-    ///    states share one ([`IrError::DuplicateId`]).
+    /// 2. Every state id is non-empty ([`IrError::EmptyId`]) and holds no
+    ///    XML white space ([`IrError::WhiteSpaceInId`]), and no two states
+    ///    share one ([`IrError::DuplicateId`]). No target or initial list can
+    ///    name a state whose id holds white space, so `resolve` refuses it.
     /// 3. The states are in pre-order: the parent of each state after the
     ///    first is the state just before it or one of that state's
     ///    ancestors, and the first state has none
@@ -83,7 +86,12 @@ impl ResolvedChart {
     ///     each history default are not empty and in that order
     ///     ([`IrError::DerivedMismatch`] of
     ///     [`DerivedField::HistoryDefault`]); each such list is a legal state
-    ///     specification by the same rule ([`IrError::IllegalSet`]).
+    ///     specification by the same rule ([`IrError::IllegalSet`]). The
+    ///     table holds its rows in document order, the order in which a
+    ///     microstep runs its transitions' content: a walk of the states in
+    ///     pre-order reaches the source of each row, as the innermost state
+    ///     it holds open, no earlier than the source of the row before it
+    ///     ([`IrError::RowOrder`]).
     /// 12. Each transition's descriptors are the canonical list that
     ///     [`EventDescriptor::parse_list`] reads back from them written out,
     ///     `events` is the names of every transition's descriptors, sorted
@@ -163,6 +171,7 @@ impl ResolvedChart {
         let lists = ListIndex::new(&index);
         initials_canonical(self, &index, &lists)?;
         targets_canonical(self, &lists)?;
+        rows_in_document_order(self)?;
         events_canonical(self)?;
         tables_canonical(self)?;
         derived_fields(self, &index)?;
@@ -224,6 +233,15 @@ pub enum IrError {
     /// A state has an empty id.
     #[error("state {state} has an empty id")]
     EmptyId {
+        /// The state.
+        state: StateId,
+    },
+    /// The id of a state holds XML white space (space, tab, line feed or
+    /// carriage return). Every reader splits targets and initial lists at
+    /// white space, so none can name the state. `resolve` refuses such a
+    /// chart as `ScxmlError::UnsafeIdentifier`.
+    #[error("the id of state {state} holds XML white space")]
+    WhiteSpaceInId {
         /// The state.
         state: StateId,
     },
@@ -332,6 +350,13 @@ pub enum IrError {
     #[error("the targets of transition {transition} are not in canonical order")]
     TargetsNotCanonical {
         /// The transition.
+        transition: TransitionId,
+    },
+    /// The transition table is not in document order: a walk of the states
+    /// in pre-order cannot reach this row's source after the row before it.
+    #[error("transition {transition} is not in document order")]
+    RowOrder {
+        /// The first row out of order.
         transition: TransitionId,
     },
     /// A list of states is not a legal state specification (W3C SCXML
@@ -612,7 +637,8 @@ fn indices_in_range(chart: &ResolvedChart) -> Checked {
     Ok(())
 }
 
-/// Rule 2: every id non-empty, and no id repeated.
+/// Rule 2: every id non-empty and free of XML white space, and no id
+/// repeated.
 fn ids_unique(states: &[ResolvedState]) -> Checked {
     let mut first: HashMap<&str, StateId> = HashMap::with_capacity(states.len());
     for (i, s) in states.iter().enumerate() {
@@ -620,6 +646,9 @@ fn ids_unique(states: &[ResolvedState]) -> Checked {
         let state = StateId::new(position(i));
         if s.id.is_empty() {
             return Err(IrError::EmptyId { state });
+        }
+        if s.id.contains(is_xml_space) {
+            return Err(IrError::WhiteSpaceInId { state });
         }
         if let Some(&first) = first.get(s.id.as_str()) {
             return Err(IrError::DuplicateId { state, first });
@@ -849,6 +878,38 @@ fn initials_canonical(
             return Err(IrError::Initial { state: Some(at) });
         }
         legal_set(lists, &s.initial, Holder::state(i), Site::Initial)?;
+    }
+    Ok(())
+}
+
+/// Rule 11, its last part: the rows in document order. The walk enters the
+/// states in pre-order, leaves each once, and for each row goes only as far
+/// as it must: until the row's source is the innermost state it holds open.
+/// A row the walk cannot reach that way stands before the row it follows in
+/// document order. The structural tier has put the states in pre-order, so
+/// the walk is linear in the states and the rows.
+fn rows_in_document_order(chart: &ResolvedChart) -> Checked {
+    let states = &chart.states;
+    let mut open: Vec<usize> = Vec::new();
+    let mut next = 0usize;
+    for (row, t) in chart.transitions.iter().enumerate() {
+        let source = t.source.index();
+        while open.last() != Some(&source) {
+            note_check_step();
+            match states.get(next) {
+                Some(s) if s.parent.map(StateId::index) == open.last().copied() => {
+                    open.push(next);
+                    next += 1;
+                }
+                _ => {
+                    if open.pop().is_none() {
+                        return Err(IrError::RowOrder {
+                            transition: TransitionId::new(position(row)),
+                        });
+                    }
+                }
+            }
+        }
     }
     Ok(())
 }
@@ -1575,6 +1636,11 @@ mod tests {
                 "an empty id",
                 edit(|c| c.states[3].id = "".into()),
                 IrError::EmptyId { state: sid(3) },
+            ),
+            (
+                "an id that holds XML white space",
+                edit(|c| c.states[3].id = "f g".into()),
+                IrError::WhiteSpaceInId { state: sid(3) },
             ),
             (
                 "a repeated id",

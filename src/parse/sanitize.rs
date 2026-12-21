@@ -27,6 +27,7 @@ use crate::model::{
     Action, ActionKind, Content, DataValue, DoneData, Invoke, InvokeData, InvokeSource, Param,
     ParamValue, SendMessage, State, Statechart, ValueOrExpr,
 };
+use crate::validate::IdRule;
 
 /// The longest value accepted in an identifier position, in bytes.
 const MAX_IDENTIFIER_BYTES: usize = 256;
@@ -262,10 +263,15 @@ pub fn parse_untrusted(xml: &str, limits: &InputLimits) -> Result<Statechart> {
 /// refusing an unknown key at every level with an error naming the key and
 /// keeping no call depth per level of states or of actions, with the depth
 /// limit of `limits` (`max_depth`, at most [`Depth::CEILING`]) in place of
-/// `parse_json`'s, and also applies the limits and runs [`check`]: a text
-/// longer than `max_input_bytes` is refused first, as
+/// `parse_json`'s, and also applies the limits and runs the passes of
+/// [`check`]: a text longer than `max_input_bytes` is refused first, as
 /// [`ScxmlError::LimitExceeded`] of [`Limit::InputBytes`], and a fault of
 /// [`check`] is named only for a text the reader refuses nothing in.
+/// Validation here skips the NCName rule of
+/// [`validate`](crate::validate::validate). The JSON readers keep an id such
+/// as `2`, `-x` or `a:b` when each of its characters passes the identifier
+/// pass, and `resolve` and the interpreter accept it. [`check`] and
+/// `to_xml` refuse such an id.
 ///
 /// ```rust
 /// use scxml::parse::sanitize::{parse_json_untrusted, InputLimits};
@@ -284,11 +290,11 @@ pub fn parse_untrusted(xml: &str, limits: &InputLimits) -> Result<Statechart> {
 ///
 /// Checks the input size and parses, as
 /// [`parse_json_with`](crate::parse::json::parse_json_with) does, then runs
-/// [`check`].
+/// the passes of [`check`].
 #[cfg(feature = "json")]
 pub fn parse_json_untrusted(json: &str, limits: &InputLimits) -> Result<Statechart> {
     let chart = crate::parse::json::parse_json_with(json, limits)?;
-    check(&chart, limits)?;
+    check_with(&chart, limits, Events::Descriptors, IdRule::Key)?;
     Ok(chart)
 }
 
@@ -352,7 +358,7 @@ pub fn parse_json_untrusted(json: &str, limits: &InputLimits) -> Result<Statecha
 /// assert!(check(&chart, &InputLimits::default()).is_ok());
 /// ```
 pub fn check(chart: &Statechart, limits: &InputLimits) -> Result<()> {
-    check_with(chart, limits, Events::Descriptors)
+    check_with(chart, limits, Events::Descriptors, IdRule::NcName)
 }
 
 /// How the identifier pass reads an event attribute.
@@ -368,10 +374,15 @@ pub(crate) enum Events {
 }
 
 /// [`check`] with `events` as the rule of the identifier pass for event
-/// attributes.
-pub(crate) fn check_with(chart: &Statechart, limits: &InputLimits, events: Events) -> Result<()> {
+/// attributes, and `ids` as validation's rule for written ids.
+pub(crate) fn check_with(
+    chart: &Statechart,
+    limits: &InputLimits,
+    events: Events,
+    ids: IdRule,
+) -> Result<()> {
     let unresolved = check_limits(chart, limits)?;
-    crate::validate::validate_to_depth(chart, limits.max_depth().get())?;
+    crate::validate::validate_to_depth(chart, limits.max_depth().get(), ids)?;
     check_identifiers(chart, events)?;
     if let Some(refusal) = unresolved {
         return Err(refusal);

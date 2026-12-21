@@ -169,3 +169,127 @@ fn reordered_initial_tokens_lower_to_equal_ir() {
         .expect("the chart holds c");
     assert_eq!(names(&c.initial), ["x", "y"]);
 }
+
+/// A parallel state `P` with its transition written at `place` among its
+/// regions `a` and `b`: 0 before `a`, 1 between them, 2 after `b`. `a1`, in
+/// `a`, and `b1`, in `b`, each hold a transition of their own.
+fn placed(place: usize) -> String {
+    let own = r#"<transition event="go"/>"#;
+    let at = |k: usize| if k == place { own } else { "" };
+    format!(
+        r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="P">
+             <parallel id="P">
+               {}
+               <state id="a"><state id="a1"><transition event="a"/></state></state>
+               {}
+               <state id="b"><state id="b1"><transition event="b"/></state></state>
+               {}
+             </parallel>
+           </scxml>"#,
+        at(0),
+        at(1),
+        at(2)
+    )
+}
+
+/// The ids of the sources of the rows, in table order.
+fn row_sources(ir: &ResolvedChart) -> Vec<&str> {
+    ir.transitions
+        .iter()
+        .map(|t| ir.states[t.source.index()].id.as_str())
+        .collect()
+}
+
+#[test]
+fn the_rows_follow_the_document_order_of_the_transitions() {
+    // Section 3.13 runs the content of a microstep's transitions in document
+    // order, so the table keeps each transition's place among its state's
+    // children, and the fingerprint with it.
+    let orders = [["P", "a1", "b1"], ["a1", "P", "b1"], ["a1", "b1", "P"]];
+    let mut fingerprints = Vec::new();
+    for (place, order) in orders.iter().enumerate() {
+        let chart = parse_xml(&placed(place)).expect("document parses");
+        let p = &chart.states[0];
+        assert_eq!(
+            p.transitions[0].children_before, place as u32,
+            "place {place}"
+        );
+        let ir = resolve(&chart).expect("document resolves");
+        assert_eq!(row_sources(&ir), order, "place {place}");
+        assert_eq!(ir.check(), Ok(()), "place {place}");
+        fingerprints.push(ir.fingerprint());
+    }
+    fingerprints.sort();
+    fingerprints.dedup();
+    assert_eq!(
+        fingerprints.len(),
+        3,
+        "each place has a fingerprint of its own"
+    );
+}
+
+#[test]
+fn a_transition_placed_before_the_one_written_before_it_stands_after_that_one() {
+    // A chart built in code may hold any count: a transition stands no
+    // earlier than the one written before it, and a count past the children
+    // stands after the last.
+    let mut chart = parse_xml(&placed(0)).expect("document parses");
+    let p = &mut chart.states[0];
+    p.transitions[0].children_before = 9;
+    p.transitions
+        .push(scxml::Transition::new("stop", "P").with_children_before(1));
+    let ir = resolve(&chart).expect("the chart resolves");
+    assert_eq!(row_sources(&ir), ["a1", "b1", "P", "P"]);
+    assert_eq!(ir.check(), Ok(()));
+}
+
+#[cfg(feature = "export")]
+#[test]
+fn the_xml_writer_writes_each_transition_at_its_place() {
+    use scxml::export::xml::to_xml;
+    for place in 0..3 {
+        let chart = parse_xml(&placed(place)).expect("document parses");
+        let written = to_xml(&chart).expect("the chart is written");
+        assert_eq!(
+            parse_xml(&written).expect("it reads back"),
+            chart,
+            "place {place}"
+        );
+    }
+    // A place past the children is written after the last child and reads
+    // back as that place.
+    let mut chart = parse_xml(&placed(0)).expect("document parses");
+    chart.states[0].transitions[0].children_before = 7;
+    let back = parse_xml(&to_xml(&chart).expect("written")).expect("it reads back");
+    assert_eq!(back.states[0].transitions[0].children_before, 2);
+    assert_eq!(
+        resolve(&back).expect("resolves"),
+        resolve(&chart).expect("resolves")
+    );
+}
+
+#[test]
+fn the_span_table_numbers_the_rows_as_the_ir_does() {
+    use scxml::parse::xml::{XmlOptions, parse_xml_with};
+    let text = placed(1);
+    let parsed = parse_xml_with(&text, &XmlOptions::default()).expect("document parses");
+    let ir = resolve(&parsed.chart).expect("document resolves");
+    for (row, t) in ir.transitions.iter().enumerate() {
+        let id = scxml::TransitionId::new(row as u32);
+        let span = parsed.spans.transition(id).expect("the row has a span");
+        let event = match &t.descriptors[..] {
+            [scxml::resolve::EventDescriptor::Prefix(name)] => name.to_string(),
+            other => panic!("{other:?}"),
+        };
+        assert!(
+            text[span.offset..].starts_with(&format!(r#"<transition event="{event}""#)),
+            "row {row}"
+        );
+        let (state, index) = ir.transition_origin(id).expect("the row has an origin");
+        assert_eq!(
+            parsed.spans.transition_of(state, index),
+            Some(id),
+            "row {row}"
+        );
+    }
+}

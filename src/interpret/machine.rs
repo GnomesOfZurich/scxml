@@ -455,14 +455,15 @@ const OTHER_MACHINE: &str = "a configuration another machine holds";
 ///
 /// A configuration is held only on a chart the full tier of the check
 /// admits ([`ResolvedChart::check_with`], under the limits the machine was
-/// built with), on which every configuration a step returns passes the
-/// check ([`check`](Machine::check)). The first call of a machine that
-/// holds one ([`Machine::hold`], [`Machine::hold_snapshot`],
-/// [`Machine::initial_held`]) runs that tier once, linear in the chart, and
-/// each such call refuses a chart it refuses with its refusal, as
-/// [`StepError::Ir`]: on a chart only the structural tier admits, a step
-/// may return a configuration the next check refuses, and a held step runs
-/// no check.
+/// built with). On such a chart every configuration a step returns passes
+/// the check ([`check`](Machine::check)), since a microstep that would
+/// enter an illegal one is refused as [`StepError::IllegalEntry`]. The
+/// first call that holds one ([`Machine::hold`], [`Machine::hold_snapshot`],
+/// [`Machine::initial_held`]) runs that tier once, linear in the chart.
+/// Each such call refuses a chart the tier refuses, as [`StepError::Ir`].
+/// The reason: on a chart only the structural tier admits, a step may
+/// return a configuration the next check refuses, and a held step runs no
+/// check.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeldConfiguration {
     machine: u64,
@@ -2285,6 +2286,7 @@ impl<'r> Run<'r> {
             entering.stored_defaults(ir.transitions.len(), &ir.initial_entry.entry, &ir.initial)?;
             entering.finish()
         };
+        self.check_entry(&[], true, &entered.set)?;
         self.microsteps.push(Microstep {
             event: None,
             transitions: Vec::new(),
@@ -2324,8 +2326,19 @@ impl<'r> Run<'r> {
             self.active.remove(&s);
         }
 
-        // Transition content.
-        for c in cands {
+        // Transition content, in the document order of the transitions
+        // (section 3.13), which is the order of their rows; selection,
+        // conflict removal, exit and entry keep the selection order. The
+        // two orders differ only when a state's transition is taken with one
+        // of a state below it, so the candidates are copied only then.
+        let by_row: std::borrow::Cow<'_, [Cand]> = if cands.is_sorted_by_key(|c| c.transition) {
+            std::borrow::Cow::Borrowed(cands)
+        } else {
+            let mut copy = cands.to_vec();
+            copy.sort_by_key(|c| c.transition);
+            std::borrow::Cow::Owned(copy)
+        };
+        for c in by_row.iter() {
             let row = self.row(c)?;
             self.push_actions(
                 &row.action_ids,
@@ -2351,6 +2364,7 @@ impl<'r> Run<'r> {
             }
             entering.finish()
         };
+        self.check_entry(cands, false, &entered.set)?;
         if self.records {
             self.microsteps.push(Microstep {
                 event: event.cloned(),
@@ -2361,6 +2375,85 @@ impl<'r> Run<'r> {
         }
         self.enter_states(entered)?;
         self.exit_if_halted()
+    }
+
+    /// Refuse the microstep of `cands` as [`StepError::IllegalEntry`] when
+    /// the states it enters, `entered`, with the active states its exits
+    /// left, are not a legal configuration. `start` marks the chart's first
+    /// entry, which has no candidate.
+    ///
+    /// The configuration before the microstep is legal, so only the states
+    /// whose children change are read, in this order: the domain of each
+    /// candidate, the chart when it is a domain or `start` holds, then each
+    /// entered state in document order. The chart and a compound state need
+    /// one active child, a parallel state every region, an entered state an
+    /// active parent. The active states below a state are one range of each
+    /// set ([`below`](Self::below)), so a compound state costs two lookups,
+    /// the work is linear in the states entered and their regions, and
+    /// nothing is allocated unless the microstep is refused.
+    fn check_entry(
+        &self,
+        cands: &[Cand],
+        start: bool,
+        entered: &BTreeSet<usize>,
+    ) -> Result<(), StepError> {
+        let holds = |s: usize| self.active.contains(&s) || entered.contains(&s);
+        let next_in = |span: std::ops::Range<usize>| {
+            let a = self.active.range(span.clone()).next().copied();
+            let b = entered.range(span).next().copied();
+            a.into_iter().chain(b).min()
+        };
+        let refuse = |reason: &'static str, state: Option<usize>| -> Result<(), StepError> {
+            Err(StepError::IllegalEntry {
+                transitions: cands.iter().map(|c| c.transition).collect(),
+                reason,
+                state: state.map(|s| self.id(s)).transpose()?,
+            })
+        };
+        let kids = |s: usize| -> Result<(), StepError> {
+            let holder = Holder::State(s);
+            match self.at(s)?.kind {
+                StateKind::Compound => {
+                    let span = self.below(s, holder)?;
+                    let Some(c) = next_in(span.clone()) else {
+                        return refuse(check::COMPOUND, Some(s));
+                    };
+                    if next_in(self.below(c, holder)?.end..span.end).is_some() {
+                        return refuse(check::COMPOUND, Some(s));
+                    }
+                }
+                StateKind::Parallel if real_kids(&self.index, s).any(|r| !holds(r)) => {
+                    return refuse(check::PARALLEL, Some(s));
+                }
+                _ => {}
+            }
+            Ok(())
+        };
+        let mut top = start;
+        for c in cands {
+            match c.domain {
+                Some(None) => top = true,
+                Some(Some(d)) if self.active.contains(&d) => kids(d)?,
+                _ => {}
+            }
+        }
+        if top {
+            let end = self.index.states().len();
+            let Some(s) = next_in(0..end) else {
+                return refuse(check::EMPTY, None);
+            };
+            if next_in(self.below(s, Holder::State(s))?.end..end).is_some() {
+                return refuse(check::SECOND_TOP, None);
+            }
+        }
+        for &s in entered {
+            let parent = self.index.parent(state_id(s)).map(StateId::index);
+            if parent.is_some_and(|p| !holds(p)) {
+                return refuse(check::ORPHAN, Some(s));
+            }
+            kids(s)?;
+        }
+        Ok(())
     }
 
     /// Enter the states of `entered` in document order, as Appendix D's

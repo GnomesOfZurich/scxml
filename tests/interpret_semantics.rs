@@ -974,6 +974,75 @@ fn history_states_of_nested_parents_named_from_inside_the_outer_one_are_refused(
     );
 }
 
+/// The parallel state `P` holds the deep history state `h1`, whose default
+/// names `hq`, the shallow history state of the region `Q`. `w` names `h1`
+/// and `q1`. With no record, `h1` stands for `q2`, so `Q` would hold `q1`
+/// and `q2`.
+const PINNED_DEFAULT: &str = r#"<state id="o"><transition event="go" target="P"/></state>
+<parallel id="P">
+  <history id="h1" type="deep"><transition target="hq"/></history>
+  <state id="Q" initial="q1">
+    <history id="hq"><transition target="q2"/></history>
+    <state id="q1"><transition event="w" target="h1 q1"/></state>
+    <state id="q2"/>
+  </state>
+  <state id="b"/>
+</parallel>"#;
+
+/// `P` holds the deep history states `h1`, whose default names `hq`, and
+/// `h2`, whose default names `q2`. After `re`, `hq` records `q1`, so `w`
+/// from `q2` would enter `q1` and `q2`.
+const KEPT_DEFAULT: &str = r#"<state id="o"><transition event="go" target="P"/></state>
+<state id="P" initial="Q">
+  <history id="h1" type="deep"><transition target="hq"/></history>
+  <history id="h2" type="deep"><transition target="q2"/></history>
+  <state id="Q" initial="q1">
+    <history id="hq"><transition target="q2"/></history>
+    <state id="q1"><transition event="re" target="Q"/><transition event="n" target="q2"/></state>
+    <state id="q2"><transition event="w" target="h1 h2"/></state>
+  </state>
+</state>"#;
+
+/// `resolve` admits both rows, since some records make each list legal.
+/// `step` and `step_held` refuse the microstep that would give `Q` two
+/// active children.
+#[test]
+fn a_microstep_into_an_illegal_configuration_is_refused() {
+    let cases = [
+        (PINNED_DEFAULT, "q1", &["go"][..]),
+        (KEPT_DEFAULT, "q2", &["go", "re", "n"][..]),
+    ];
+    for (body, source, events) in cases {
+        let ir = lower(body, "o");
+        let m = machine(&ir);
+        let env = env();
+        let row = ir
+            .transitions
+            .iter()
+            .position(|t| ir.states[t.source.index()].id == source)
+            .expect("the row of w");
+        let expected = format!(
+            "transitions {row} enter a configuration that is not legal: \
+             a compound state without exactly one active child 'Q'"
+        );
+        let w = Event::new("w");
+        let stepped = m
+            .step(&drive(&ir, events), &w, &env)
+            .map(|r| r.configuration.active)
+            .map_err(|e| e.to_string());
+        assert_eq!(stepped, Err(expected.clone()), "step from {source}");
+        let mut held = m.initial_held(&env).expect("initial").held;
+        for e in events {
+            held = m.step_held(held, &Event::new(*e), &env).expect("step").held;
+        }
+        let held = m
+            .step_held(held, &w, &env)
+            .map(|r| m.configuration_of(&r.held).expect("its own").active)
+            .map_err(|e| e.to_string());
+        assert_eq!(held, Err(expected), "step_held from {source}");
+    }
+}
+
 // ── Parallel regions, join and conflicts ─────────────────────────────────────
 
 const JOIN: &str = r#"
@@ -4860,17 +4929,20 @@ fn a_through_history_row_whose_defaults_name_each_other_ends() {
            </state>"#,
         "b",
     );
-    let (entered, took) = within_a_minute("defaults naming each other from inside", move || {
+    let (refused, took) = within_a_minute("defaults naming each other from inside", move || {
         let cfg = start(&ir);
         assert_eq!(active(&cfg), ["p", "b"]);
-        send(&ir, &cfg, "go").configuration
+        step(&ir, &cfg, &Event::new("go"), &env()).map(|r| r.configuration)
     });
-    println!("entered in {took:?}");
+    println!("refused in {took:?}");
     // The replacement of `h1` ends with no state, and the stored entry holds
-    // no state below the domain `p`: the step exits `b` and enters nothing,
-    // leaving `p` without an active child, which the check of the next call
-    // refuses. The full tier refuses the IR.
-    assert_eq!(active(&entered), ["p"]);
+    // no state below the domain `p`: the step would exit `b` and enter
+    // nothing, leaving `p` without an active child, so it is refused. The
+    // full tier refuses the IR.
+    assert!(
+        matches!(&refused, Err(StepError::IllegalEntry { state: Some(s), .. }) if s == "p"),
+        "{refused:?}"
+    );
 }
 
 // ── A first resume into a history state ──────────────────────────────────────
@@ -5362,9 +5434,9 @@ fn a_snapshot_is_held_with_the_refusals_of_restore_and_check() {
 fn a_chart_the_full_check_refuses_holds_no_configuration() {
     // The entry set of `assign` names two siblings: a derived field that
     // disagrees with the primary ones, which the structural tier admits. A
-    // step taking it returns a configuration the next check refuses, and a
-    // held step runs no check, so each call that holds a configuration
-    // refuses the chart with the full check's refusal.
+    // step taking it would give `working` two active children and is
+    // refused. Each call that holds a configuration refuses the chart with
+    // the full check's refusal.
     let base = example("history_modes");
     let at = |name: &str| base.state_id(name).expect("a state of the example");
     let mut ir = base.clone();
@@ -5374,16 +5446,10 @@ fn a_chart_the_full_check_refuses_holds_no_configuration() {
     let machine = Machine::try_new(&ir).expect("the structural tier admits it");
     let env = env();
     let start = machine.initial(&env).expect("initial").configuration;
-    let next = machine
-        .step(&start, &Event::new("assign"), &env)
-        .expect("the step runs");
+    let refused = machine.step(&start, &Event::new("assign"), &env);
     assert!(
-        matches!(
-            machine.check(&next.configuration),
-            Err(StepError::Configuration { .. })
-        ),
-        "{:?}",
-        next.configuration
+        matches!(&refused, Err(StepError::IllegalEntry { state: Some(s), .. }) if s == "working"),
+        "{refused:?}"
     );
     let snapshot = machine.snapshot(&start).expect("checked");
     for held in [
@@ -5393,6 +5459,27 @@ fn a_chart_the_full_check_refuses_holds_no_configuration() {
     ] {
         assert_eq!(held, Err(StepError::Ir(refusal.clone())));
     }
+}
+
+#[test]
+fn a_refused_first_entry_is_named_as_the_first_entry() {
+    // The stored first entry names both top-level states, which the
+    // structural tier admits. The first entry has no transitions, so its
+    // refusal names it as the first entry.
+    let mut ir = lower(r#"<state id="a"/><state id="b"/>"#, "a");
+    let both = ["a", "b"].map(|name| ir.state_id(name).expect("a state of the chart"));
+    ir.initial_entry.entry = both.to_vec();
+    let machine = Machine::try_new(&ir).expect("the structural tier admits it");
+    let refused = machine.initial(&env()).map(|r| r.configuration);
+    assert!(
+        matches!(&refused, Err(StepError::IllegalEntry { transitions, state: None, .. }) if transitions.is_empty()),
+        "{refused:?}"
+    );
+    let text = refused.map_err(|e| e.to_string()).expect_err("refused");
+    assert!(
+        text.starts_with("the first entry enters a configuration that is not legal: "),
+        "{text}"
+    );
 }
 
 /// An evaluator whose guard holds when the state its text names is active,
@@ -5836,4 +5923,106 @@ fn diagnose_queues_nothing_for_a_guard_error_in_the_standard_mode() {
         machine.step(&at, &Event::new("go"), &env).map(|_| ()),
         Err(StepError::TooManyQueuedEvents { bound: 0 })
     );
+}
+
+// ── The order of the content of the transitions one microstep takes ─────────
+
+/// A parallel state `P` whose targetless `go`, written before region `a`,
+/// is taken with the `go` of `a1`, which `a` holds: `b1` has no `go` of its
+/// own and selects `P`'s. Each transition logs the name of its source.
+const CONTENT_BEFORE_REGION: &str = r#"<parallel id="P">
+       <transition event="go"><log label="P"/></transition>
+       <state id="a"><state id="a1"><transition event="go"><log label="a"/></transition></state></state>
+       <state id="b"><state id="b1"/></state>
+   </parallel>"#;
+
+/// The same chart with `P`'s transition written after both regions.
+const CONTENT_AFTER_REGIONS: &str = r#"<parallel id="P">
+       <state id="a"><state id="a1"><transition event="go"><log label="a"/></transition></state></state>
+       <state id="b"><state id="b1"/></state>
+       <transition event="go"><log label="P"/></transition>
+   </parallel>"#;
+
+#[test]
+fn the_content_of_a_microsteps_transitions_runs_in_their_document_order() {
+    // Section 3.13: "It MUST then execute the executable content contained
+    // in the transitions in document order." `a1` selects its own `go`
+    // first and `b1` selects `P`'s, which is written first.
+    let ir = lower(CONTENT_BEFORE_REGION, "P");
+    let next = send(&ir, &start(&ir), "go");
+    assert_eq!(active(&next.configuration), ["P", "a", "a1", "b", "b1"]);
+    assert_eq!(labels(&ir, &next.actions), ["P", "a"]);
+    let taken: Vec<&str> = next.microsteps[0]
+        .transitions
+        .iter()
+        .map(|&t| {
+            ir.states[ir.transitions[t.index()].source.index()]
+                .id
+                .as_str()
+        })
+        .collect();
+    assert_eq!(
+        taken,
+        ["a1", "P"],
+        "the microstep lists the transitions in selection order"
+    );
+}
+
+/// The mirror of `CONTENT_BEFORE_REGION`: `a1` has no `go` and selects `P`'s,
+/// written after region `b`, whose `b1` takes its own.
+const CONTENT_AFTER_REGION: &str = r#"<parallel id="P">
+       <state id="a"><state id="a1"/></state>
+       <state id="b"><state id="b1"><transition event="go"><log label="b"/></transition></state></state>
+       <transition event="go"><log label="P"/></transition>
+   </parallel>"#;
+
+#[test]
+fn the_content_runs_in_document_order_where_the_outer_transition_is_selected_first() {
+    // `a1` selects `P`'s `go` before `b1` selects its own, but `b1`'s is
+    // written first, so its content runs first.
+    let ir = lower(CONTENT_AFTER_REGION, "P");
+    let next = send(&ir, &start(&ir), "go");
+    assert_eq!(active(&next.configuration), ["P", "a", "a1", "b", "b1"]);
+    assert_eq!(labels(&ir, &next.actions), ["b", "P"]);
+    let taken: Vec<&str> = next.microsteps[0]
+        .transitions
+        .iter()
+        .map(|&t| {
+            ir.states[ir.transitions[t.index()].source.index()]
+                .id
+                .as_str()
+        })
+        .collect();
+    assert_eq!(
+        taken,
+        ["P", "b1"],
+        "the microstep lists the transitions in selection order"
+    );
+}
+
+#[test]
+fn the_content_runs_in_selection_order_where_document_order_agrees() {
+    let ir = lower(CONTENT_AFTER_REGIONS, "P");
+    let next = send(&ir, &start(&ir), "go");
+    assert_eq!(labels(&ir, &next.actions), ["a", "P"]);
+}
+
+#[test]
+fn a_targeted_transition_taken_with_a_targetless_one_runs_its_content_in_document_order() {
+    // `a1`'s `go` exits nothing, so it conflicts with no transition and is
+    // taken with `P`'s, which leaves `P` for `out`: the exits first, then
+    // the content of `P`'s transition, written first, then `a1`'s.
+    let ir = lower(
+        r#"<parallel id="P">
+               <transition event="go" target="out"><log label="P"/></transition>
+               <state id="a"><state id="a1"><onexit><log label="exit a1"/></onexit>
+                   <transition event="go"><log label="a"/></transition></state></state>
+               <state id="b"><state id="b1"/></state>
+           </parallel>
+           <state id="out"/>"#,
+        "P",
+    );
+    let next = send(&ir, &start(&ir), "go");
+    assert_eq!(active(&next.configuration), ["out"]);
+    assert_eq!(labels(&ir, &next.actions), ["exit a1", "P", "a"]);
 }

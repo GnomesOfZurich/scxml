@@ -15,6 +15,6 @@ mod span;
 pub mod xml;
 /// The rules of XML 1.0 and of Namespaces in XML 1.0 that the reader and the
 /// XML writer share, and the rule of names that validation applies to
-/// extension data.
+/// extension data and to ids.
 #[cfg(feature = "validate")]
 pub(crate) mod xml_syntax;

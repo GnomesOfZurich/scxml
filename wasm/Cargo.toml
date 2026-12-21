@@ -13,7 +13,7 @@
 name = "scxml-wasm"
 # The root package's version: scripts/ci/check-release-agreement.sh refuses
 # a release while the two differ, and the npm package takes it from here.
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.88"
 # wasm-pack writes the licence and the repository into package.json; the
@@ -44,6 +44,6 @@ wasm-bindgen = "0.2.130"
 [dev-dependencies]
 wasm-bindgen-test = "0.3.80"
 
-# The workspace's lint table (the unused-dependency lint), in Cargo.toml.
+# The workspace's lint tables (the unused-dependency lint and the `coverage` cfg), in Cargo.toml.
 [lints]
 workspace = true

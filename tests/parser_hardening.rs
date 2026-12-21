@@ -20,6 +20,11 @@ use scxml::{
 const NS: &str = "http://www.w3.org/2005/07/scxml";
 const EXT_NS: &str = "http://gnomes.dev/scxml";
 
+#[path = "ids/generated.rs"]
+mod generated_ids;
+#[path = "ids/ncname.rs"]
+mod ncname_ids;
+
 /// The stack of the threads that parse deeply nested documents. The parser
 /// of the previous release recursed once per accepted state level, so this
 /// had to hold 65 levels of a debug build: 256 KiB did not. This one keeps
@@ -1646,16 +1651,25 @@ fn data_id_declared_twice_is_refused_at_the_parse() {
         assert_eq!(parse_xml(xml), repeated, "{xml}");
         assert_eq!(untrusted(xml), repeated, "{xml}");
     }
-    // The id in the message is escaped and cut, as every quoted input is. A
-    // C1 control is used: XML 1.0 allows it, and the reader refuses a
-    // reference to a C0 control such as ESC.
-    let written = format!("d&#133;{}", "d".repeat(500));
+    // The id in the message is cut, as every quoted input is.
+    let written = "d".repeat(500);
     let xml = data_chart(
         &format!(r#"<datamodel><data id="{written}"/><data id="{written}"/></datamodel>"#),
         "",
     );
     let err = error_text(parse_xml(&xml));
     assert!(err.starts_with("duplicate data id"), "{err}");
+    assert!(err.chars().count() < 200, "{err}");
+    // And escaped: a C1 control, which XML 1.0 allows and no id holds, is
+    // refused in the id before the repeat, its message showing it escaped.
+    // The reader refuses a reference to a C0 control such as ESC.
+    let written = format!("d&#133;{}", "d".repeat(500));
+    let xml = data_chart(
+        &format!(r#"<datamodel><data id="{written}"/><data id="{written}"/></datamodel>"#),
+        "",
+    );
+    let err = error_text(parse_xml(&xml));
+    assert!(err.starts_with("data item id"), "{err}");
     assert!(
         !err.contains('\u{85}') && err.chars().count() < 200,
         "{err}"
@@ -2244,13 +2258,18 @@ fn span_of_names_the_line_of_an_unknown_target() {
 
 #[test]
 fn target_list_splits_on_xml_whitespace_only() {
-    // Previously: two targets, a and b.
+    // Previously: two targets, a and b. The no-break space is no XML white
+    // space, so the target is one token, `a`, U+00A0, `b`, which is no NCName.
     let xml = in_state("").replace(r#"target="b""#, "target=\"a\u{a0}b\"");
-    let chart = parse_xml(&xml).unwrap();
-    let targets = &state(&chart, "a").transitions[0].targets;
-    assert_eq!(targets.len(), 1);
-    assert_eq!(targets[0].chars().count(), 3);
-    assert!(untrusted(&xml).is_err());
+    let refused = Err(ScxmlError::UnsafeIdentifier {
+        context: Field::TransitionTarget,
+        state: Some("a".into()),
+        transition: Some(0),
+        id: "a\u{a0}b".into(),
+        fault: TextFault::Character('\u{a0}'),
+    });
+    assert_eq!(parse_xml(&xml), refused);
+    assert_eq!(untrusted(&xml), refused);
 }
 
 fn log_expr(xml: &str) -> String {

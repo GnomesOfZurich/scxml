@@ -25,9 +25,9 @@ pub struct Span {
 ///
 /// It is keyed as the resolved chart keys: a state by its position in a
 /// depth-first pre-order walk ([`StateId`]); a transition by its row
-/// ([`TransitionId`]): the transitions of the states in pre-order, each
-/// state's in document order, where the transition of a history state is no
-/// row but its default ([`SpanTable::history_default`]); an action by its
+/// ([`TransitionId`]): the transitions in document order, where the
+/// transition of a history state is no row but its default
+/// ([`SpanTable::history_default`]); an action by its
 /// state and its position in the pre-order of that state's action lists,
 /// taken in this order: entry actions, initial content, exit actions, the
 /// actions of each transition, the finalize actions of each invocation.
@@ -36,9 +36,12 @@ pub struct SpanTable {
     chart: Option<Span>,
     states: Vec<Span>,
     ids: HashMap<CompactString, StateId>,
-    /// Per state: its first row and how many rows it has, none for a
-    /// history state.
+    /// Per state: where its rows start in `row_ids` and how many it has,
+    /// none for a history state.
     rows: Vec<(usize, usize)>,
+    /// The row of each transition, the states' in pre-order, each state's in
+    /// the order written.
+    row_ids: Vec<TransitionId>,
     transitions: Vec<Span>,
     history_defaults: HashMap<usize, Span>,
     actions: Vec<Vec<Span>>,
@@ -73,7 +76,7 @@ impl SpanTable {
         if index >= count {
             return None;
         }
-        u32::try_from(first + index).ok().map(TransitionId::new)
+        self.row_ids.get(first + index).copied()
     }
 
     /// The span of the default transition of the history state `state`.
@@ -235,6 +238,11 @@ pub(crate) struct SpanBuilder {
     cursor: Span,
 }
 
+/// The state id of the pre-order position `index`.
+fn position(index: usize) -> StateId {
+    StateId::new(u32::try_from(index).unwrap_or(u32::MAX))
+}
+
 impl SpanBuilder {
     /// An empty table, its cursor at the start of the source.
     pub(crate) fn new() -> Self {
@@ -275,14 +283,26 @@ impl SpanBuilder {
     }
 
     /// Record the next state in pre-order: its id and span. Returns its
-    /// position.
+    /// position. The empty id, of a state written without one, is not
+    /// recorded: [`Self::name`] records the id the reader generates for it.
     pub(crate) fn state(&mut self, id: &str, span: Span) -> usize {
         let index = self.states.len();
         self.states.push(span);
-        let state = StateId::new(u32::try_from(index).unwrap_or(u32::MAX));
-        self.ids.entry(CompactString::from(id)).or_insert(state);
+        if !id.is_empty() {
+            self.ids
+                .entry(CompactString::from(id))
+                .or_insert_with(|| position(index));
+        }
         self.per_state.push(StateSpans::default());
         index
+    }
+
+    /// Record `id` as the id of the state at the pre-order position `index`,
+    /// unless a state before it holds that id.
+    pub(crate) fn name(&mut self, index: usize, id: &str) {
+        self.ids
+            .entry(CompactString::from(id))
+            .or_insert_with(|| position(index));
     }
 
     /// Record what the reader collected for the state at `index`.
@@ -300,19 +320,34 @@ impl SpanBuilder {
             ids: self.ids,
             ..SpanTable::default()
         };
+        // The rows in document order, which is the order of the offsets of
+        // their elements, as `resolve` numbers them; within a state, that is
+        // the order written.
+        let mut written: Vec<(Span, usize)> = Vec::new();
         for (index, state) in self.per_state.into_iter().enumerate() {
             if state.history {
-                table.rows.push((table.transitions.len(), 0));
+                table.rows.push((written.len(), 0));
                 if let Some(first) = state.transitions.first() {
                     table.history_defaults.insert(index, *first);
                 }
             } else {
-                table
-                    .rows
-                    .push((table.transitions.len(), state.transitions.len()));
-                table.transitions.extend(state.transitions);
+                table.rows.push((written.len(), state.transitions.len()));
+                written.extend(state.transitions.iter().map(|span| (*span, index)));
             }
             table.actions.push(state.actions);
+        }
+        // Each state's next slot in `row_ids`, from its first.
+        let mut next: Vec<usize> = table.rows.iter().map(|&(first, _)| first).collect();
+        table.row_ids = vec![TransitionId::new(0); written.len()];
+        written.sort_by_key(|&(span, ..)| span.offset);
+        for (row, (span, index)) in written.into_iter().enumerate() {
+            if let Some(at) = next.get_mut(index) {
+                if let Some(slot) = table.row_ids.get_mut(*at) {
+                    *slot = TransitionId::new(u32::try_from(row).unwrap_or(u32::MAX));
+                }
+                *at += 1;
+            }
+            table.transitions.push(span);
         }
         table
     }

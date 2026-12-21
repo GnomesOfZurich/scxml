@@ -48,7 +48,9 @@
 //!   three descriptors (wildcards among them, and prefixes of other drawn
 //!   names), on the done event of their own state now and then, a guard, a
 //!   delay (one of the standard ones or another that parses, with a
-//!   fraction of a second now and then), a quorum and actions;
+//!   fraction of a second now and then), a quorum and actions, each placed
+//!   among its state's children, before them all, between two or after
+//!   them all, no earlier than the transition written before it;
 //! - ids made of the whole alphabet the identifier pass of
 //!   `sanitize::check` admits (ASCII letters and digits, `_ - . :`, an id
 //!   starting with a digit), and now and then ids outside it (with text
@@ -178,16 +180,25 @@ const NAMES: &[&str] = &["a", "b.c", "x_1", "loc:y"];
 /// Data model languages a chart names now and then, beside free text.
 const LANGUAGES: &[&str] = &["ecmascript", "null", "xpath"];
 
-/// The start of an id. No entry holds a digit.
-pub const ID_PREFIXES: &[&str] = &["s", "S", "", "_", "-", ".", ":", "a.b", "x:y", "-_.:", "Zz"];
+/// The start of an id, which starts an XML name without a colon: the
+/// counter follows it, and `validate` refuses an id that is no NCName. No
+/// entry holds a digit.
+pub const ID_PREFIXES: &[&str] = &[
+    "s", "S", "t", "_", "_-", "_.", "x.y", "a.b", "x-y", "_-_.", "Zz",
+];
 
-/// The end of an id. No entry holds a digit.
-pub const ID_SUFFIXES: &[&str] = &["", "", "", ".", "-x", ":", "_", ".a"];
+/// The end of an id. No entry holds a digit or a colon.
+pub const ID_SUFFIXES: &[&str] = &["", "", "", ".", "-x", "_y", "_", ".a"];
 
-/// What an id outside the identifier alphabet starts with: text beyond
-/// ASCII and a character XML must escape. No white space: `validate`
-/// refuses an id that holds it.
-pub const FOREIGN_ID_PREFIX: &str = "\u{e9}<";
+/// What an id outside the ASCII identifier alphabet starts with: a letter
+/// beyond ASCII and a name character beyond it (U+00B7). No white space
+/// and no character XML must escape: `validate` refuses an id that is no
+/// NCName.
+pub const FOREIGN_ID_PREFIX: &str = "\u{e9}\u{b7}";
+
+/// The ids a send, an invocation or a cancel writes as a value: NCNames,
+/// which `validate` requires of them.
+const SEND_IDS: &[&str] = &["sid", "_q", "x.y-1", "a_b", "Zz9", "\u{e9}t"];
 
 /// The standard delays a row can carry; other delays that parse are drawn too.
 pub const DELAYS: &[&str] = &["PT1S", "PT48H", "P1D", "PT0.5S"];
@@ -229,6 +240,10 @@ pub struct TransitionSpec {
     /// On a compound or parallel state, the row's event is the state's own
     /// done event, `done.state.<id>`.
     pub done: bool,
+    /// How many of the state's children are written before the row, among
+    /// none to all of them; the build places a row no earlier than the one
+    /// written before it, as the XML writer and `resolve` do.
+    pub place: Index,
 }
 
 #[derive(Debug, Clone)]
@@ -358,6 +373,15 @@ fn arb_pair() -> impl Strategy<Value = ValueOrExpr> {
     ]
 }
 
+/// The id of a send or an invocation, or the send id of a cancel: an NCName
+/// as a value, or free text as an expression.
+fn arb_id_pair() -> impl Strategy<Value = ValueOrExpr> {
+    prop_oneof![
+        3 => prop::sample::select(SEND_IDS).prop_map(|t| ValueOrExpr::Value(t.into())),
+        1 => arb_text().prop_map(|t| ValueOrExpr::Expr(t.into())),
+    ]
+}
+
 /// A send delay: a value that parses, or now and then an expression.
 fn arb_delay_pair() -> impl Strategy<Value = ValueOrExpr> {
     prop_oneof![
@@ -436,7 +460,7 @@ pub fn arb_action() -> BoxedStrategy<Action> {
             arb_message(),
             option::of(arb_pair()),
             option::weighted(0.25, arb_pair()),
-            option::weighted(0.25, arb_pair()),
+            option::weighted(0.25, arb_id_pair()),
             option::of(arb_delay_pair()),
         )
             .prop_map(|(message, target, send_type, id, delay)| ActionKind::Send {
@@ -465,7 +489,7 @@ pub fn arb_action() -> BoxedStrategy<Action> {
             label: label.map(Into::into),
             expr: expr.map(Into::into),
         }),
-        1 => arb_pair().prop_map(|sendid| ActionKind::Cancel { sendid }),
+        1 => arb_id_pair().prop_map(|sendid| ActionKind::Cancel { sendid }),
         1 => text().prop_map(|content| ActionKind::Script {
             content: content.into()
         }),
@@ -573,17 +597,21 @@ pub fn arb_transition() -> impl Strategy<Value = TransitionSpec> {
         option::weighted(0.1, prop_oneof![4 => 1u32..=5, 1 => Just(u32::MAX)]),
         prop_oneof![3 => Just(Vec::new()), 1 => prop::collection::vec(arb_action(), 1..=2)],
         prop::bool::weighted(0.1),
+        any::<Index>(),
     )
         .prop_map(
-            |(event, guard, targets, internal, delay, quorum, actions, done)| TransitionSpec {
-                event,
-                guard,
-                targets,
-                internal,
-                delay,
-                quorum,
-                actions,
-                done,
+            |(event, guard, targets, internal, delay, quorum, actions, done, place)| {
+                TransitionSpec {
+                    event,
+                    guard,
+                    targets,
+                    internal,
+                    delay,
+                    quorum,
+                    actions,
+                    done,
+                    place,
+                }
             },
         )
 }
@@ -612,7 +640,7 @@ fn arb_history() -> impl Strategy<Value = HistorySpec> {
 /// list; autoforward; and finalize actions.
 pub fn arb_invoke() -> impl Strategy<Value = Invoke> {
     (
-        option::of(arb_pair()),
+        option::of(arb_id_pair()),
         option::of(arb_pair()),
         option::of(prop_oneof![
             3 => arb_pair().prop_map(InvokeSource::Src),
@@ -1274,6 +1302,8 @@ fn generated_rows(
             delay: delay.map(Into::into),
             quorum: t.quorum,
             extensions: Vec::new(),
+            children_before: u32::try_from(t.place.index(node.children.len() + 1))
+                .unwrap_or(u32::MAX),
         });
     }
     rows
@@ -1291,6 +1321,7 @@ fn build_history(node: &Node<'_>, h: &HistorySpec, tree: &Tree) -> State {
             delay: None,
             quorum: None,
             extensions: Vec::new(),
+            children_before: 0,
         });
     }
     state
@@ -1338,6 +1369,16 @@ fn build_state(node: &Node<'_>, ids: &[String], tree: &Tree, extra_rows: Vec<Tra
                 ));
             }
         }
+    }
+
+    // Each row stands no earlier than the one written before it and at most
+    // after the last child, the place the XML writer writes it at, so the
+    // chart reads back equal.
+    let slots = u32::try_from(children.len()).unwrap_or(u32::MAX);
+    let mut reach = 0;
+    for t in &mut transitions {
+        reach = reach.max(t.children_before).min(slots);
+        t.children_before = reach;
     }
 
     let final_state = node.kind == StateKind::Final;

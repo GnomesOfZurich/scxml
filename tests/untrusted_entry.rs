@@ -1240,6 +1240,23 @@ fn identifier_pass_field(field: Field) -> bool {
     !matches!(field, Field::TransitionDelay | Field::SendDelay)
 }
 
+/// The fields of an id, or of a reference that names a state by its id, in
+/// the cases of `field_cases`: validation, which runs before the identifier
+/// pass, refuses there a value that is not an NCName.
+fn ncname_field(field: Field) -> bool {
+    matches!(
+        field,
+        Field::ChartInitial
+            | Field::StateInitial
+            | Field::TransitionTarget
+            | Field::StateId
+            | Field::DataId
+            | Field::SendId
+            | Field::InvokeId
+            | Field::CancelSendId
+    )
+}
+
 #[test]
 fn every_field_of_the_identifier_and_text_passes_has_its_value() {
     let limits = InputLimits::default();
@@ -1271,9 +1288,14 @@ fn every_field_of_the_identifier_and_text_passes_has_its_value() {
             "{field:?}, text pass"
         );
 
-        // The identifier pass, through check: a character no identifier holds.
+        // The identifier pass, through check: a character no identifier
+        // holds. In an id, one an NCName holds, which validation accepts.
         if identifier && identifier_pass_field(field) {
-            let bad = "x<y";
+            let (bad, c) = if ncname_field(field) {
+                ("x\u{e9}y", '\u{e9}')
+            } else {
+                ("x<y", '<')
+            };
             let state = place.state(bad);
             assert_eq!(
                 check(&build(bad), &limits),
@@ -1282,7 +1304,7 @@ fn every_field_of_the_identifier_and_text_passes_has_its_value() {
                     state,
                     transition: place.transition(),
                     id: bad.to_string(),
-                    fault: TextFault::Character('<'),
+                    fault: TextFault::Character(c),
                 }),
                 "{field:?}, identifier pass"
             );
@@ -1389,19 +1411,19 @@ fn the_untrusted_refusals_are_typed() {
             actual: limits.max_states() + 1,
         })
     );
-    // The final state of a region of a parallel state, so that only the
-    // identifier rule refuses it.
+    // The final state of a region of a parallel state, its id an NCName
+    // beyond ASCII, so that only the identifier rule refuses it.
     let json = r#"{"initial": ["p"], "states": [{"id": "p", "kind": "parallel", "children": [
-  {"id": "r1", "kind": "compound", "children": [{"id": "a<b", "kind": "final"}]},
+  {"id": "r1", "kind": "compound", "children": [{"id": "a\u00e9b", "kind": "final"}]},
   {"id": "r2", "kind": "compound", "children": [{"id": "f", "kind": "final"}]}]}]}"#;
     assert_eq!(
         parse_json_untrusted(json, &limits).map(|_| ()),
         Err(ScxmlError::UnsafeIdentifier {
             context: Field::StateId,
-            state: Some("a<b".to_string()),
+            state: Some("a\u{e9}b".to_string()),
             transition: None,
-            id: "a<b".to_string(),
-            fault: TextFault::Character('<'),
+            id: "a\u{e9}b".to_string(),
+            fault: TextFault::Character('\u{e9}'),
         })
     );
     #[cfg(feature = "xml")]

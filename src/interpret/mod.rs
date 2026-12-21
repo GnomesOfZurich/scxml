@@ -51,7 +51,12 @@
 //! 2. Conflicts are removed by the W3C rule, stated on [`Machine::step`].
 //! 3. The microstep. Every active proper descendant of each transition's
 //!    domain exits, in reverse document order, history recorded first. The
-//!    transitions' actions run. The entry sets are entered in document
+//!    transitions' actions run in the document order of the transitions,
+//!    the order of their rows, as section 3.13 requires. This differs from
+//!    selection order only when a state's transition is taken with one of a
+//!    state below it, in another region of a parallel state. Then the
+//!    transition written first runs first, where Appendix D's pseudocode
+//!    runs the one selected first. The entry sets are entered in document
 //!    order, each only below its transition's domain. A transition into a
 //!    history state from inside that state's parent takes its domain as
 //!    Appendix D's `getTransitionDomain` does, from its effective targets as
@@ -72,6 +77,10 @@
 //!    state instead, which can give a region two active children and
 //!    depends on the order the list is written in (the crate's
 //!    `docs/appendix-d.md`, item 5).
+//!
+//!    `resolve` admits some lists that a history record can make illegal.
+//!    A microstep whose entry would leave a configuration that is not legal
+//!    is refused as [`StepError::IllegalEntry`] before it enters anything.
 //!
 //!    For each state entered, in document order: its `onentry`; then, for a
 //!    compound state entered by default, the content of its `<initial>`;
@@ -145,6 +154,17 @@
 //! [`GuardEvaluator::quorum_met`] says whether the quorum is met. A false
 //! answer blocks the transition like a false guard.
 //!
+//! ## Audit evidence
+//!
+//! To keep the guards and quorums a step relied on, record verdicts in the
+//! host's [`GuardEvaluator`], which gets the transition in its
+//! [`GuardContext`]. Keep the verdicts for the transitions in the result's
+//! [`Microstep::transitions`]: each taken transition with a guard or quorum
+//! was asked, and its guard held or its quorum was met. Drop the false
+//! verdicts. A guard that reads the configuration, as `In()` does, can be
+//! false in one microstep and hold in a later one that takes its
+//! transition. `examples/audit_evidence.rs` shows this.
+//!
 //! ## Delays
 //!
 //! A transition's `delay` counts from entry into the state that defines it.
@@ -183,7 +203,9 @@
 //!   `resume` (above);
 //! - approvals, answered by [`GuardEvaluator::quorum_met`].
 //!
-//! [`reachable`] lists the states a run can enter, using the same microstep.
+//! [`reachable`] lists the states a run can enter, using the same microstep,
+//! and [`configuration_graph`] keeps the configurations and moves of that
+//! search as a graph.
 //!
 //! [`Unresolvable`]: crate::resolve::Unresolvable
 
@@ -205,7 +227,10 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 pub(crate) use machine::MACHINES_BUILT;
 pub use machine::{HeldConfiguration, HeldStep, LeanStepResult, Machine};
-pub use reach::{ReachLimits, Reachability, reachable};
+pub use reach::{
+    ConfigurationEdge, ConfigurationGraph, ConfigurationNode, ReachLimits, Reachability,
+    configuration_graph, reachable,
+};
 pub use snapshot::Snapshot;
 pub use values::{Blocked, TimerRequest};
 
@@ -379,7 +404,8 @@ pub enum Phase {
 /// An action to run, by reference into the IR.
 ///
 /// The actions of a step are ordered: exit actions (innermost state first),
-/// each transition's actions in selection order, then, for each state entered,
+/// each transition's actions in the document order of the transitions (the
+/// order of their rows, section 3.13), then, for each state entered,
 /// outermost first, its entry actions, then the content of its `<initial>`
 /// when it is a compound state entered by default (owned by the state, in
 /// [`Phase::Transition`]), then the actions of each default its history
@@ -444,7 +470,8 @@ pub struct Microstep {
     /// The event, `None` for eventless transitions and for the chart's first
     /// entry.
     pub event: Option<Event>,
-    /// The transitions taken, in selection order; empty for the chart's
+    /// The transitions taken, in selection order; their actions run in
+    /// document order (see the module's Semantics). Empty for the chart's
     /// first entry.
     pub transitions: Vec<TransitionId>,
     /// The states exited, in exit order (innermost first, reverse document
@@ -1234,6 +1261,16 @@ fn positions(transitions: &[TransitionId]) -> String {
     parts.join(" ")
 }
 
+/// What the error text names as the source of a refused entry: the
+/// transitions of its microstep, or the chart's first entry when it has none.
+fn entering(transitions: &[TransitionId]) -> String {
+    if transitions.is_empty() {
+        "the first entry enters".to_string()
+    } else {
+        format!("transitions {} enter", positions(transitions))
+    }
+}
+
 /// Why a step refused.
 ///
 /// Its text shows every id and message of the input escaped and cut at 64
@@ -1337,6 +1374,23 @@ pub enum StepError {
         /// What is wrong with it.
         reason: &'static str,
         /// The state it names, when the fault is one state's.
+        state: Option<CompactString>,
+    },
+    /// A microstep would enter a configuration that is not legal, because
+    /// the records or defaults that replace the history states of a list
+    /// give a state the wrong active children. `resolve` admits such a list
+    /// when some records make it legal. The microstep enters nothing.
+    #[error(
+        "{} a configuration that is not legal: {reason}{}",
+        entering(.transitions),
+        .state.as_ref().map(|s| format!(" '{}'", bounded(s))).unwrap_or_default()
+    )]
+    IllegalEntry {
+        /// The transitions of the microstep; none for the chart's first entry.
+        transitions: Vec<TransitionId>,
+        /// What is wrong, in the words of [`Machine::check`].
+        reason: &'static str,
+        /// The state at fault; `None` for the chart's top level.
         state: Option<CompactString>,
     },
     /// [`Machine::restore`] or [`Machine::hold_snapshot`] was given a

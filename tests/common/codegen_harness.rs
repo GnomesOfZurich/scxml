@@ -4,11 +4,13 @@
 //! of them, and a driver that links one generated module and replays a script
 //! on it.
 //!
-//! Four test files include this module by `#[path]`: `tests/codegen.rs`,
-//! `tests/codegen_differential.rs`, `tests/generated_modules.rs` and
-//! `tests/type_shapes.rs`. Each declares it `pub`, so that an item one of them
-//! does not use is not dead code, and each declares `tests/common/examples.rs`
-//! as its module `examples`, which this one reads the examples through.
+//! Seven test files include this module by `#[path]`: `tests/codegen.rs`,
+//! `tests/codegen_differential.rs`, `tests/generated_modules.rs`,
+//! `tests/generated_properties.rs`, `tests/interpret_fire_available.rs`,
+//! `tests/type_shapes.rs` and `tests/w3c_conformance.rs`. Each declares it
+//! `pub`, so that an item one of them does not use is not dead code, and each
+//! declares `tests/common/examples.rs` as its module `examples`, which this
+//! one reads the examples through.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -707,6 +709,13 @@ pub fn write_into(dir: &Path, file: &str, contents: &str) -> PathBuf {
 }
 
 /// `rustc`, or the compiler `RUSTC` names.
+///
+/// A codegen test that runs it carries `#[cfg_attr(coverage, ignore = ...)]`:
+/// `scripts/ci/coverage.sh` builds the tests with `--cfg coverage`, the code
+/// such a test compiles is not instrumented, and the test jobs run it. The
+/// one exception is `tests/w3c_conformance.rs`, which is not marked: it
+/// compiles every document in one rustc run, and the interpreter coverage
+/// it gives no other test does.
 pub fn rustc() -> Command {
     Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
 }
@@ -1023,6 +1032,13 @@ pub mod interpreter {
             }
             StepError::Blocked { transition } => format!("ERR blocked {}", transition.index()),
             StepError::NeedsContent { action } => format!("ERR needs-content {}", action.index()),
+            StepError::IllegalEntry {
+                transitions, state, ..
+            } => {
+                let rows: Vec<String> = transitions.iter().map(|t| t.index().to_string()).collect();
+                let state = state.as_deref().unwrap_or("");
+                format!("ERR illegal-entry {} {state}", rows.join(","))
+            }
             other => format!("ERR other {other}"),
         }
     }
@@ -1926,7 +1942,22 @@ fn refusal(e: &StepError<String>) -> String {{
             format!("ERR not-active {{}} {{state}}", transition.id())
         }}
         StepError::Blocked {{ transition }} => format!("ERR blocked {{}}", transition.id()),
+        StepError::IllegalEntry {{ transitions, error }} => {{
+            let rows: Vec<String> = transitions.iter().map(|t| t.id().to_string()).collect();
+            format!("ERR illegal-entry {{}} {{}}", rows.join(","), faulty(error))
+        }}
 {needs_arm}    }}
+}}
+
+/// The state an illegal entry names: `""` for the chart.
+fn faulty(error: &ConfigError) -> &'static str {{
+    match error {{
+        ConfigError::TwoActiveChildren {{ state, .. }}
+        | ConfigError::NoActiveChild {{ state }}
+        | ConfigError::MissingRegion {{ state, .. }}
+        | ConfigError::ParentNotActive {{ state, .. }} => state,
+        _ => "",
+    }}
 }}
 
 fn acts(list: &[ActionRef]) -> String {{

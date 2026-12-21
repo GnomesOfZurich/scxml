@@ -3693,6 +3693,61 @@ fn documented_differences() {
                 assert_eq!(departure_of(text), Some("XStateMismatch::RestoredInitial"));
             },
         );
+        // An eventless transition of a parallel state taken with a targetless
+        // one in its region: XState runs their actions in the order the
+        // states selected them, `inner` first; the chart places `p`'s
+        // transition before its regions, and section 3.13 runs its content
+        // first. The rest of the step agrees exactly: an XState step with
+        // the exits in another order is not the stated difference.
+        check(
+            &mut failures,
+            "the interpreter: eventless transitions of a state and of a state below it",
+            || {
+                let text = r#"{"id": "m", "initial": "p", "states": {"p": {"type": "parallel", "always": {"target": "out", "actions": ["outer"]}, "states": {"r1": {"initial": "x", "states": {"x": {"exit": ["exX"], "always": {"actions": ["inner"]}}}}, "r2": {"initial": "y", "states": {"y": {"exit": ["exY"]}}}}}, "out": {"type": "final"}}}"#;
+                let (xstate, ours, verdict) = beside_once(&oracle, text, true, &[], json!({}));
+                assert_eq!(states(&xstate, 0), set(&["out"]));
+                assert_eq!(
+                    actions(&xstate, 0),
+                    vec![json!("exY"), json!("exX"), json!("inner"), json!("outer")]
+                );
+                assert_eq!(ours.steps[0].states, set(&["out"]));
+                assert_eq!(
+                    ours.steps[0].actions,
+                    vec![json!("exY"), json!("exX"), json!("outer"), json!("inner")]
+                );
+                assert_eq!(
+                    verdict,
+                    stated_at(
+                        "XState runs the actions of the transitions of one microstep",
+                        0
+                    )
+                );
+                let chart = parse_xstate_untrusted(text, &InputLimits::default())
+                    .unwrap_or_else(|e| panic!("{e}"));
+                let ir = scxml::resolve(&chart).unwrap();
+                let row_of = |id: &str| {
+                    ir.transitions
+                        .iter()
+                        .position(|t| ir.states[t.source.index()].id == id)
+                        .unwrap()
+                };
+                assert!(
+                    row_of("p") < row_of("x"),
+                    "p's transition comes first in document order"
+                );
+                let mut swapped = xstate.unwrap();
+                swapped[0].actions.swap(0, 1);
+                let machine: Value = serde_json::from_str(text).unwrap();
+                let sequence = Sequence {
+                    events: vec![],
+                    guards: json!({}),
+                };
+                assert_eq!(
+                    beside::verdict(&machine, &sequence, &ir, &swapped, &ours, None),
+                    beside::Verdict::Differ(0)
+                );
+            },
+        );
     }
 
     assert!(
@@ -4062,6 +4117,17 @@ mod beside {
         /// another region of it, active before the microstep, had an
         /// eventless transition of its own.
         pub(super) eventless_beside: bool,
+        /// Whether a microstep of the step ran the content of its
+        /// transitions in another order than the order they were selected
+        /// in, their document order (section 3.13).
+        pub(super) content_reordered: bool,
+        /// The step's actions with each microstep's transition content put
+        /// back in the order the transitions were selected in, as Appendix
+        /// D's pseudocode runs it.
+        pub(super) in_selection_order: Vec<Value>,
+        /// Whether a microstep's transition content was not found where it
+        /// runs, so that `in_selection_order` is not known.
+        pub(super) selection_unknown: bool,
     }
 
     /// The content of a compound state's `<initial>` that one step ran.
@@ -4271,6 +4337,7 @@ mod beside {
             match result {
                 Ok(result) => {
                     let restored = self.restored(&result);
+                    let first = step.actions.len();
                     let mut open: Option<StateId> = None;
                     for action in &result.actions {
                         let record = self.records.of(action.id);
@@ -4308,6 +4375,17 @@ mod beside {
                         }
                     }
                     step.detail.eventless_beside |= self.eventless_beside(&result);
+                    step.detail.content_reordered |=
+                        result.microsteps.iter().any(|m| !m.transitions.is_sorted());
+                    match self.in_selection_order(&result) {
+                        Some(order) => {
+                            let taken = &step.actions[first..];
+                            let again: Vec<Value> =
+                                order.into_iter().map(|i| taken[i].clone()).collect();
+                            step.detail.in_selection_order.extend(again);
+                        }
+                        None => step.detail.selection_unknown = true,
+                    }
                     for micro in &result.microsteps {
                         let blocks = self.above_domain(micro);
                         step.detail.above_domain.extend(blocks);
@@ -4401,6 +4479,58 @@ mod beside {
                     return;
                 }
             }
+        }
+
+        /// The positions of the result's actions in the order they would
+        /// run if each microstep ran its transitions' content in the order
+        /// the transitions were selected in. A microstep runs that content
+        /// as one block, in the order of the rows: the actions of each
+        /// transition, in the transition phase, owned by its source. The
+        /// block is looked for from the end of the previous microstep's,
+        /// and rebuilt in selection order. `None` when a block is not found.
+        fn in_selection_order(&self, result: &StepResult) -> Option<Vec<usize>> {
+            let ir = self.ir;
+            let actions = &result.actions;
+            let mut order: Vec<usize> = (0..actions.len()).collect();
+            let mut from = 0;
+            for micro in &result.microsteps {
+                let mut by_row = micro.transitions.clone();
+                by_row.sort();
+                // Each transition's content: its action ids and its source.
+                let content = |t: TransitionId| {
+                    let row = ir.transition(t)?;
+                    Some((row.action_ids.as_slice(), ir.state(row.source)?.id.as_str()))
+                };
+                let mut block: Vec<(ActionId, &str)> = vec![];
+                let mut starts: HashMap<TransitionId, (usize, usize)> = HashMap::new();
+                for &t in &by_row {
+                    let (ids, source) = content(t)?;
+                    starts.insert(t, (block.len(), ids.len()));
+                    block.extend(ids.iter().map(|&id| (id, source)));
+                }
+                if block.is_empty() {
+                    continue;
+                }
+                let last = actions.len().checked_sub(block.len())?;
+                let at = (from..=last).find(|&i| {
+                    actions[i..i + block.len()]
+                        .iter()
+                        .zip(&block)
+                        .all(|(a, &(id, source))| {
+                            a.id == id && a.phase == Phase::Transition && a.state == source
+                        })
+                })?;
+                let mut next = at;
+                for t in &micro.transitions {
+                    let &(start, len) = starts.get(t)?;
+                    for i in at + start..at + start + len {
+                        order[next] = i;
+                        next += 1;
+                    }
+                }
+                from = at + block.len();
+            }
+            Some(order)
         }
 
         /// The entry actions of the states between the domain of a
@@ -4655,6 +4785,11 @@ mod beside {
             shown: history_from_inside,
         },
         Stated {
+            name: "XState runs the actions of the transitions of one microstep in the order they were selected",
+            reason: "the bridge's rustdoc, among the forms the readers read and the chart runs otherwise: section 3.13 runs the content of the transitions one microstep takes in document order, and the readers place a state's transitions before its children, so an eventless transition of a state taken with one of a state below it runs first in the chart; XState runs them in the order the atomic states selected them, so its step has the interpreter's states, status and actions, in another order",
+            shown: content_reordered,
+        },
+        Stated {
             name: "XState selects eventless transitions in the order their states were entered",
             reason: "the bridge's rustdoc, among the forms the lenient readers read where XState departs from the Recommendation: SCXML selects eventless transitions in document order, so once one region of a parallel state has moved, XState runs eventless transitions of two regions in another order, or takes the other of two that conflict; the strict importer refuses the machine (XStateMismatch::EventlessOrder), and the step took an eventless transition in one region while another region held a state with one",
             shown: eventless_order,
@@ -4832,6 +4967,22 @@ mod beside {
             && xstate.status == w.chart.status
             && theirs.len() == w.chart.actions.len()
             && theirs.iter().zip(&w.chart.actions).all(|(a, b)| *a == b)
+    }
+
+    /// A microstep of the interpreter's step ran its transitions' content in
+    /// document order, not in the order of selection, and XState's step is
+    /// not an error and has the interpreter's states and status, and
+    /// exactly the interpreter's actions with each microstep's transition
+    /// content put back in selection order.
+    fn content_reordered(w: &Witness<'_>) -> bool {
+        let Some(xstate) = w.xstate.filter(|x| !x.error) else {
+            return false;
+        };
+        w.detail.content_reordered
+            && xstate.states == w.chart.states
+            && xstate.status == w.chart.status
+            && !w.detail.selection_unknown
+            && w.detail.in_selection_order == xstate.actions
     }
 
     /// XState's step has the interpreter's states, and its actions are the

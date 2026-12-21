@@ -174,7 +174,9 @@ fn composite(state: State, f: impl FnOnce(&mut CompoundBuilder)) -> State {
 ///
 /// The transitions and actions it adds belong to the compound or parallel
 /// state itself, beside its children, as `on_event`, `always`, `on_entry`
-/// and `on_exit` of [`StateBuilder`] do for a leaf.
+/// and `on_exit` of [`StateBuilder`] do for a leaf. A transition stands after
+/// the children added before it ([`Transition::children_before`]). That place
+/// orders its content among a microstep's transitions.
 pub struct CompoundBuilder {
     inner: StateBuilder,
 }
@@ -378,8 +380,10 @@ impl StateBuilder {
         self
     }
 
-    /// Push a transition and return it.
-    fn push(&mut self, transition: Transition) -> &mut Transition {
+    /// Push a transition, placed after the children added so far, and
+    /// return it.
+    fn push(&mut self, mut transition: Transition) -> &mut Transition {
+        transition.children_before = u32::try_from(self.state.children.len()).unwrap_or(u32::MAX);
         let index = self.state.transitions.len();
         self.state.transitions.push(transition);
         &mut self.state.transitions[index]

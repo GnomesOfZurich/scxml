@@ -1,8 +1,8 @@
 {
   "format": "scxml-ir",
   "layout": 1,
-  "fingerprint_version": 1,
-  "fingerprint": "b200ba3b161b2f23ad86faf9757736d85a8da986b8b30d4f99c65fd585bafa71",
+  "fingerprint_version": 2,
+  "fingerprint": "186b585c4b717560881e4709a78a382b79f8c4a4fef56315b93b0948d7ee9f60",
   "chart": {
     "name": "case-handling",
     "binding": "early",
@@ -50,7 +50,7 @@
         "on_entry_ids": [],
         "on_exit_ids": [],
         "transitions": [
-          0
+          4
         ],
         "history_default": null,
         "datamodel": {
@@ -141,7 +141,7 @@
         "on_entry_ids": [],
         "on_exit_ids": [],
         "transitions": [
-          1
+          0
         ],
         "history_default": null,
         "datamodel": {
@@ -199,7 +199,7 @@
         "on_entry_ids": [],
         "on_exit_ids": [],
         "transitions": [
-          2
+          1
         ],
         "history_default": null,
         "datamodel": {
@@ -222,7 +222,7 @@
         "on_entry_ids": [],
         "on_exit_ids": [],
         "transitions": [
-          3
+          2
         ],
         "history_default": null,
         "datamodel": {
@@ -245,7 +245,7 @@
         "on_entry_ids": [],
         "on_exit_ids": [],
         "transitions": [
-          4
+          3
         ],
         "history_default": null,
         "datamodel": {
@@ -304,31 +304,6 @@
       }
     ],
     "transitions": [
-      {
-        "source": 0,
-        "descriptors": [
-          {
-            "prefix": "interrupt"
-          }
-        ],
-        "guard_id": null,
-        "targets": [
-          8
-        ],
-        "transition_type": "external",
-        "action_ids": [],
-        "delay": null,
-        "quorum": null,
-        "exit_entry": {
-          "domain": {
-            "kind": "root"
-          },
-          "entry": [
-            8
-          ],
-          "history": []
-        }
-      },
       {
         "source": 3,
         "descriptors": [
@@ -429,6 +404,31 @@
           },
           "entry": [
             9
+          ],
+          "history": []
+        }
+      },
+      {
+        "source": 0,
+        "descriptors": [
+          {
+            "prefix": "interrupt"
+          }
+        ],
+        "guard_id": null,
+        "targets": [
+          8
+        ],
+        "transition_type": "external",
+        "action_ids": [],
+        "delay": null,
+        "quorum": null,
+        "exit_entry": {
+          "domain": {
+            "kind": "root"
+          },
+          "entry": [
+            8
           ],
           "history": []
         }

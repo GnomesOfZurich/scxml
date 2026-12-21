@@ -1,3 +1,36 @@
+# Migrating from 0.3.0 to 0.4.0
+
+Each section is one table: what changes for code, documents and tools written against 0.3.0, and what to do. [CHANGELOG.md](CHANGELOG.md) lists the same changes by kind. From 0.2.3, apply [Migrating from 0.2.3 to 0.3.0](#migrating-from-023-to-030) first.
+
+## Ids
+
+| Who | 0.3.0 | 0.4.0 | What to do |
+|---|---|---|---|
+| Rust, XML document | `parse_xml`, `parse_untrusted`, `validate` and `to_xml` accepted an id or id reference that is not an NCName, such as `2`, `-a` or `a:b` | `parse_xml`, `parse_xml_with`, `parse_untrusted`, `validate`, `StatechartBuilder::try_build`, `sanitize::check`, `to_xml` and `write_xml` refuse it as `UnsafeIdentifier`. `parse_json`, `parse_json_untrusted`, the XState readers and `resolve` still read it | Rename the id and every reference to it, for example `2` to `s2` and `a:b` to `a_b`. A chart kept in JSON or XState and run only through `resolve`, the interpreter or the code generator needs no change |
+| Rust | `parse_xml` refused a `<state>`, `<parallel>`, `<final>` or `<history>` without an `id` as `MissingAttribute { attribute: "id", .. }` | The reader gives such a state the id `_state1`, `_state2` and so on, in document order. A `<data>` without an `id` is still `MissingAttribute` | Drop the match on that refusal; read the generated id from the chart |
+| Rust | `validate` reported a state id that holds white space among the later rules | It reports it in the structural pass, state by state with the empty and repeated ids, before the chart's initial list; `resolve` refuses it too | Rename the state |
+| Rust | The XML reader kept the white space around the `id` of `<send>` and `<invoke>` and the `sendid` of `<cancel>` | It trims that white space | Compare with the trimmed text |
+| Rust | `sanitize::check` reported an id that is outside the ASCII identifier set and not an NCName, such as `a<b`, from its identifier pass | Validation, which runs before the identifier pass, now refuses such an id as `UnsafeIdentifier` of its own field, for example `StateId` where the identifier pass reported `ChartInitial` | Match the field validation reports. `parse_json_untrusted` reports as before |
+| IR JSON | `ResolvedChart::from_json` loaded a resolved chart whose state id holds XML white space | It refuses it as `IrError::WhiteSpaceInId` | Rename the state in the source chart and resolve it again; `resolve` refuses the old chart too |
+
+## Transition order and fingerprints
+
+| Who | 0.3.0 | 0.4.0 | What to do |
+|---|---|---|---|
+| Rust | A `Transition { .. }` literal named the 0.3.0 fields | `Transition` gains `children_before`, the number of its state's children written before it | Write `children_before: 0` to place the transition before every child, as `Transition::new` does, or build with `Transition::new` and `Transition::with_children_before` |
+| rkyv archive | Archives of `Statechart` written by 0.3.0 | `ArchivedTransition` gains `children_before`, so the archived layout changes | Archive the chart again with 0.4.0 |
+| Rust, npm | Fingerprints, interpreter snapshots, generated-module snapshots and IR JSON envelopes carried fingerprint version 1 | `FINGERPRINT_VERSION` is 2 and every fingerprint changes. Version 1 is refused as `StepError::SnapshotMismatch` or `IrError::UnknownFingerprintVersion { found: 1 }` | Resolve the chart again, regenerate its modules and take new snapshots |
+| Rust | The transition table was ordered by source state | It is in document order, each state's transitions placed among its children as written. A chart that writes or builds a transition after a child state numbers its `TransitionId`s, generated `Transition::T<n>` variants, span table rows and `state_graph` edges anew | Re-key data stored by row or edge. `SourceMap` and `ResolvedChart::transition_origin` give each row's state and its index among that state's transitions, which do not change |
+| Rust, npm | A microstep that took a state's transition with one of a state below it ran their content in the order the atomic states selected them | It runs their content in document order (section 3.13) | Where the order matters, place the outer transition before the child that holds the inner one to run its content first, or after that child to run it last. No placement keeps the 0.3.0 order for every run |
+
+## Error variants and refused microsteps
+
+| Who | 0.3.0 | 0.4.0 | What to do |
+|---|---|---|---|
+| Rust, npm | An exhaustive `match` on `IrError`, or a switch on the npm kinds of an IR refusal, listed the 0.3.0 variants | `IrError` gains `WhiteSpaceInId` and `RowOrder`, with npm kinds of the same names | Add the arms, or a wildcard arm |
+| Rust, npm | An exhaustive `match` on `interpret::StepError` or on a generated module's `StepError` listed the 0.3.0 variants | Both gain `IllegalEntry`. The interpreter's carries `transitions`, `reason` and `state`; the generated one carries `transitions` and a `ConfigError`. The npm kind is `IllegalEntry` | Add an arm, or a wildcard arm |
+| Rust | A history list `resolve` admits could make `step`, `step_held` or a generated module return a configuration that is not legal; the interpreter refused it at the next step as `StepError::Configuration` | The microstep is refused as `StepError::IllegalEntry`, and the caller keeps the configuration it passed | Handle the refusal on charts whose history lists can meet it |
+
 # Migrating from 0.2.3 to 0.3.0
 
 Each section is one table: what changes for code, documents and tools written against 0.2.3, and what to do. [CHANGELOG.md](CHANGELOG.md) lists the same changes by kind.

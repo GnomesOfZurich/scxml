@@ -32,9 +32,14 @@
 //! * **States** (`states`, and each state's `children`): document order, a
 //!   depth-first pre-order walk with children in the order written. A
 //!   [`StateId`] is a position in `states`.
-//! * **Transitions** (`transitions`): document order of the source state,
-//!   then each state's own transitions in the order written. A
-//!   [`TransitionId`] is a position in `transitions`. Each state lists the
+//! * **Transitions** (`transitions`): document order of the transitions, a
+//!   depth-first pre-order walk of the states in which each state's own
+//!   transitions, in the order written, stand among its children where
+//!   [`Transition::children_before`](crate::Transition::children_before)
+//!   places them. A [`TransitionId`] is a position in `transitions`.
+//!   Section 3.13 runs the content of a microstep's transitions in this
+//!   order, so a transition's place among its state's children is part of
+//!   the IR, even where no run depends on it. Each state lists the
 //!   transitions it defines itself. [`ResolvedChart::effective_transitions`]
 //!   gives a state's transitions in priority order: its own, then its
 //!   parent's, then its grandparent's, and so on. The W3C selection
@@ -88,7 +93,9 @@
 //!   event.
 //! * **Data items**: document order.
 //!
-//! Attribute order, whitespace and comments in the source have no effect.
+//! Attribute order, white space and comments in the source have no effect.
+//! Nor does the place of a child that is neither a state nor a transition,
+//! such as `<onentry>` or `<datamodel>`.
 //! The guard table follows its walk:
 //!
 //! ```rust
@@ -165,11 +172,16 @@
 //! Versioning rules:
 //!
 //! * Each layout has one closed schema. A released layout's schema is never
-//!   edited.
+//!   edited to change its fields.
 //! * A field added, removed or retyped makes a new layout. `from_json` keeps
-//!   reading every released layout.
+//!   reading every released layout, at the current fingerprint version.
 //! * A change in how fields are derived, with the same fields, moves
-//!   `FINGERPRINT_VERSION`, not the layout.
+//!   `FINGERPRINT_VERSION`, not the layout. The schema admits any
+//!   fingerprint version from 1. `from_json` refuses a version other than
+//!   its own by name, since the chart and its fingerprint follow the
+//!   derivation of their version; resolve the source chart again to write
+//!   such a document anew. Layout 1 as first released pinned the version to
+//!   1. Admitting any version is the one edit made to its schema.
 
 use compact_str::CompactString;
 use serde::{Deserialize, Serialize};
@@ -188,7 +200,9 @@ mod json;
 #[cfg(feature = "json")]
 pub use json::RESOLVED_CHART_SCHEMA;
 mod limits;
+mod moves;
 mod refs;
+mod source;
 pub(crate) mod structure;
 
 pub use check::{DerivedField, IrError, IrTable};
@@ -201,7 +215,9 @@ pub use fingerprint::{FINGERPRINT_VERSION, Fingerprint, ParseFingerprintError};
 pub use ids::{InvokeId, StateId, TransitionId};
 pub use index::IrIndex;
 pub use limits::ResolveLimits;
+pub use moves::MoveMap;
 pub use refs::{ActionId, GuardId};
+pub use source::{SourceMap, WrittenTransition};
 
 use crate::error::{Limit, Result, ScxmlError};
 use crate::model::action::{
@@ -262,9 +278,10 @@ pub struct ResolvedChart {
     pub initial_entry: ExitEntry,
     /// Every state, in document order; a [`StateId`] is a position here.
     pub states: Vec<ResolvedState>,
-    /// Every transition, each stored once, in document order of its source
-    /// state and of that state's transitions; a [`TransitionId`] is a
-    /// position here.
+    /// Every transition, each stored once, in document order (the module's
+    /// canonical ordering), the order in which section 3.13 runs a
+    /// microstep's transition content. A [`TransitionId`] is a position
+    /// here.
     pub transitions: Vec<ResolvedTransition>,
     /// Event catalog: the event names of the
     /// [`descriptors`](ResolvedTransition::descriptors) of every transition,
@@ -559,8 +576,12 @@ pub fn resolve(chart: &Statechart) -> Result<ResolvedChart> {
 /// It refuses, in this order:
 ///
 /// 1. the first error of the structural checks that validation runs first
-///    (an empty or repeated state id, the chart's initial list, a chart with
-///    no state, the per-state rules, a target that names no state), with the
+///    (an empty or repeated state id; a state id that holds XML white space,
+///    which no target or initial list can name, as
+///    [`UnsafeIdentifier`](ScxmlError::UnsafeIdentifier) of
+///    [`Field::StateId`](crate::Field::StateId); the chart's initial list; a
+///    chart with no state; the per-state rules; a target that names no
+///    state), with the
 ///    depth limit of `limits`: a state deeper than
 ///    [`max_depth`](ResolveLimits::max_depth) is
 ///    [`DepthLimitExceeded`](ScxmlError::DepthLimitExceeded);
@@ -573,8 +594,8 @@ pub fn resolve(chart: &Statechart) -> Result<ResolvedChart> {
 ///    actions or an invocation's `<finalize>`), as
 ///    [`LimitExceeded`](ScxmlError::LimitExceeded) of
 ///    [`Limit::ActionNesting`], before any action is interned or hashed;
-/// 4. the first transition, in document order, whose delay
-///    [`IsoDuration::parse`] refuses
+/// 4. the first transition (states in document order, each one's as
+///    written) whose delay [`IsoDuration::parse`] refuses
 ///    ([`InvalidDelay`](ScxmlError::InvalidDelay)) or whose event attribute
 ///    [`EventDescriptor::parse_list`] refuses
 ///    ([`EmptyEventDescriptor`](ScxmlError::EmptyEventDescriptor));
@@ -842,8 +863,7 @@ struct Lowered<'a> {
     initial: Vec<StateId>,
     /// Every state of the chart, in document order.
     states: Vec<ResolvedState>,
-    /// Every transition of the chart, in document order of the source and of
-    /// its transitions.
+    /// Every transition of the chart, in document order.
     transitions: Vec<ResolvedTransition>,
     /// The event catalog.
     events: BTreeSet<CompactString>,
@@ -909,8 +929,7 @@ fn lower(chart: &Statechart) -> Lowered<'_> {
     let mut events = BTreeSet::new();
     let initial = {
         let index = IrIndex::new(&states);
-        for (at, state) in sources.iter().enumerate() {
-            let source = StateId::new(position(at));
+        for state in &sources {
             let mut lists = Own {
                 initial: canonical::targets(default_entry(state), &index),
                 history_default: None,
@@ -932,37 +951,41 @@ fn lower(chart: &Statechart) -> Lowered<'_> {
                     targets,
                     entry: HistoryDefaultEntry::Stored(ExitEntry::none()),
                 });
-                own.push(lists);
-                continue;
-            }
-            for t in &state.transitions {
-                let descriptors = t
-                    .event
-                    .as_deref()
-                    .and_then(EventDescriptor::parse_list)
-                    .unwrap_or_default();
-                events.extend(
-                    descriptors
-                        .iter()
-                        .filter_map(EventDescriptor::name)
-                        .map(CompactString::from),
-                );
-                lists
-                    .transitions
-                    .push(TransitionId::new(position(transitions.len())));
-                transitions.push(ResolvedTransition {
-                    source,
-                    descriptors,
-                    guard_id: None,
-                    targets: canonical::targets(&t.targets, &index),
-                    transition_type: t.transition_type,
-                    action_ids: Vec::new(),
-                    delay: t.delay.as_deref().and_then(|d| IsoDuration::parse(d).ok()),
-                    quorum: t.quorum,
-                    exit_entry: ExitEntry::none(),
-                });
             }
             own.push(lists);
+        }
+        for (at, k) in canonical::rows_in_document_order(&states, &sources) {
+            let (Some(state), Some(lists)) = (sources.get(at), own.get_mut(at)) else {
+                continue;
+            };
+            let Some(t) = state.transitions.get(k) else {
+                continue;
+            };
+            let descriptors = t
+                .event
+                .as_deref()
+                .and_then(EventDescriptor::parse_list)
+                .unwrap_or_default();
+            events.extend(
+                descriptors
+                    .iter()
+                    .filter_map(EventDescriptor::name)
+                    .map(CompactString::from),
+            );
+            lists
+                .transitions
+                .push(TransitionId::new(position(transitions.len())));
+            transitions.push(ResolvedTransition {
+                source: StateId::new(position(at)),
+                descriptors,
+                guard_id: None,
+                targets: canonical::targets(&t.targets, &index),
+                transition_type: t.transition_type,
+                action_ids: Vec::new(),
+                delay: t.delay.as_deref().and_then(|d| IsoDuration::parse(d).ok()),
+                quorum: t.quorum,
+                exit_entry: ExitEntry::none(),
+            });
         }
         canonical::targets(chart_default_entry(chart), &index)
     };

@@ -23,7 +23,7 @@ Goals: SCXML round-trip fidelity; validation and review tooling for workflow doc
 
 - Keep the default build an inert document model. Execution belongs behind an opt-in feature and in compiled code.
 - The crate owns the cold path: parsing, validation, export, diffing, flattening, statistics, sanitization, review and simulation.
-- The hot path is downstream: native types compiled or generated from validated charts and their `ResolvedChart`. The crate never runs production workflows at transition time.
+- The hot path is downstream: native types compiled or generated from validated charts and their `ResolvedChart`.
 - Any interpreter is opt-in (a Cargo feature, off by default) and runs over the IR. It never evaluates guards or actions; the caller supplies them.
 - Guards are named predicates, not embedded logic.
 - Actions are inert descriptors, not executable code.
@@ -45,17 +45,18 @@ Goals: SCXML round-trip fidelity; validation and review tooling for workflow doc
 - `src/validate/`: structural and liveness validation
 - `src/export/`: XML, DOT, Mermaid and JSON exporters
 - `src/flatten.rs`: flat graph projection
-- `src/resolve/`: `ResolvedChart`, the executable IR (entry and exit sets, canonical ordering, interned guards and actions, fingerprint, JSON form)
+- `src/resolve/`: `ResolvedChart`, the executable IR (entry and exit sets, canonical ordering, interned guards and actions, fingerprint, JSON form, `SourceMap`, `MoveMap`)
+- `src/compose.rs`: `compose`, charts as the regions of one parallel state
 - `schema/`: JSON Schemas of the IR's JSON form, of the state graph and of the interpreter's configuration
 - `src/diff.rs`: structural diff
-- `src/interpret/`: reference interpreter (feature `interpret`): `Machine` and its step, selection, entry and history, snapshots
+- `src/interpret/`: reference interpreter (feature `interpret`): `Machine` and its step, selection, entry and history, snapshots, reachability and the configuration graph
 - `src/codegen/`: Rust source generation (feature `codegen`): `generate`, the fixed engine text, naming
 - `src/simulate.rs`: test simulator, a client of the interpreter (feature `interpret`)
 - `wasm/`: `scxml-wasm`, the wasm-bindgen `Chart` class the npm package and the demo use
 - `tests/`: round-trip, invariants, examples, XState, W3C subset
-- `examples/`: SCXML examples and representative XState JSON counterparts
+- `examples/`: SCXML examples, XState JSON counterparts and five Rust examples
 - `benches/`: criterion benchmarks
-- `lean/`: a Lean 4 model of the core of the interpretation algorithm, outside the crate package: the proof that the validator's reachability closure holds every state some run enters, and the oracle `tests/lean_oracle.rs` compares the interpreter and the validator with
+- `lean/`: a Lean 4 model of the core of the interpretation algorithm, outside the crate package: proofs of the validator's reachability closure, conflict-free selection and legal configurations, and the oracle `tests/lean_oracle.rs` compares the interpreter and the validator with the model on generated charts
 - `demo/`: browser demo over the generated WASM package and synced example files
 - `docs/`: reference pages linked from the README (capabilities, architecture, performance, FAQ, where the crate differs from Appendix D)
 - `scripts/build-wasm-package.sh`: WASM build and demo sync
@@ -75,7 +76,7 @@ Goals: SCXML round-trip fidelity; validation and review tooling for workflow doc
 ## Semantics to preserve
 
 - The IR's canonical ordering rule is stated once, in the `resolve` module docs.
-- The fingerprint layout is versioned (`FINGERPRINT_VERSION`) and pinned by `tests/golden/fingerprints.v1.txt`, `tests/golden/canonical_bytes.hex` and `tests/golden/ir/layout-1.json`.
+- The fingerprint layout is versioned (`FINGERPRINT_VERSION`) and pinned by `tests/golden/fingerprints.v2.txt`, `tests/golden/canonical_bytes.hex` and `tests/golden/ir/layout-1.json`.
 - These goldens are frozen. Changing the ordering or the layout is a contract change: put each golden's marker line back, bless deliberately (`SCXML_BLESS=1 cargo test --features json --test ir_fingerprint --test ir_json`), remove the marker before a release and say so in the changelog.
 - Structural validation recurses from top-level states. Never validate a nested state as a root.
 - Liveness analysis respects inherited transitions.

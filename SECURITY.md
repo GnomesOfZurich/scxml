@@ -15,12 +15,14 @@ the reporter unless they ask to stay anonymous.
 
 ## Supported versions
 
-Only the latest published minor version receives security fixes.
+Only the latest published minor version receives security fixes. The
+crate is passively maintained: releases bring security and bug fixes, not
+new features.
 
 | Version | Security fixes |
 |---------|----------------|
-| 0.3.x | Yes |
-| Below 0.3 | No |
+| 0.4.x | Yes |
+| Below 0.4 | No |
 
 ## Threat model
 
@@ -61,6 +63,10 @@ the security boundary.
 The npm `Chart.fromXml`, `Chart.fromJson` and `Chart.fromXstate` refuse
 input over a limit or with unsafe text, but do not validate: `chart.check()`
 runs the checks of the untrusted entries.
+
+`compose::compose` applies no limits: its chart is two levels deeper than
+its deepest part and holds every part's states, so run `sanitize::check` on
+it when a part came from outside.
 
 A release run restores no build cache, and the workflow check refuses one.
 

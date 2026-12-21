@@ -126,6 +126,10 @@ fn every_model_field_shows_in_the_diff() {
             }),
         ),
         (
+            "states.p.transitions[0].children_before",
+            Box::new(|c| state(c, "p").transitions[0].children_before = 2),
+        ),
+        (
             "states.a.transitions[0].actions[0]",
             Box::new(|c| state(c, "a").transitions[0].actions[0] = Action::custom("warn")),
         ),
@@ -389,6 +393,45 @@ fn added_and_removed_transitions_are_reported_by_content() {
     let diffs = diff(&base, &front);
     assert_eq!(diffs.len(), 1, "{diffs:#?}");
     assert!(matches!(&diffs[0].kind, DiffKind::Added { value } if value.contains("first")));
+}
+
+#[test]
+fn a_transitions_place_is_compared_where_it_stands() {
+    // `p` has two children. A count past them places a transition after the
+    // last, as 2 does, and a transition stands no earlier than the one
+    // written before it, so these counts place the transitions alike.
+    let placed = |counts: &[u32]| {
+        let mut chart = full_chart();
+        let p = state(&mut chart, "p");
+        p.transitions.push(Transition::new("again", "z"));
+        for (t, &count) in p.transitions.iter_mut().zip(counts) {
+            t.children_before = count;
+        }
+        chart
+    };
+    for (a, b) in [([5, 0], [2, 0]), ([2, 0], [2, 2]), ([1, 0], [1, 1])] {
+        assert_eq!(diff(&placed(&a), &placed(&b)), vec![], "{a:?} and {b:?}");
+        assert!(is_equivalent(&placed(&a), &placed(&b)), "{a:?} and {b:?}");
+    }
+    // A move is reported with the places, not the counts.
+    let moved = diff(&placed(&[0, 0]), &placed(&[0, 9]));
+    assert_eq!(paths(&moved), ["states.p.transitions[1].children_before"]);
+    assert_eq!(
+        moved[0].kind,
+        DiffKind::Changed {
+            old: "0".into(),
+            new: "2".into()
+        }
+    );
+    // Transitions paired by content when one is added keep the same rule.
+    let mut longer = placed(&[5, 0]);
+    state(&mut longer, "p")
+        .transitions
+        .push(Transition::new("more", "z"));
+    assert_eq!(
+        paths(&diff(&placed(&[2, 2]), &longer)),
+        ["states.p.transitions.new[2]"]
+    );
 }
 
 #[test]
