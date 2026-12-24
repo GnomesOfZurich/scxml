@@ -60,11 +60,12 @@ pub fn collect_structural_errors_with(chart: &Statechart, max_depth: Depth) -> V
 /// or its default, break either condition (W3C SCXML 3.10.2): history
 /// children of one parent hold records of one configuration or none, and
 /// the records below an inactive parent follow its record. The rule reads
-/// the records the tree of the chart allows, and leaves three cases to the
+/// the records the tree of the chart allows, and leaves four cases to the
 /// run, which its documentation names: below a parent the row's source
 /// pins or forces active, the defaults of the parents inside it; a parent
-/// the domain keeps only for some records; and two parents inside a kept
-/// parent that no row relates.
+/// the domain keeps only for some records; two parents inside a kept parent
+/// that no row relates; and a default read while its parent stays active
+/// and states below the parent have left records.
 ///
 /// A history state from which a cycle of defaults can be reached is
 /// refused: replacing it by its default never ends (W3C SCXML 3.10.2 asks a

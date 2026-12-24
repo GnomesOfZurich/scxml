@@ -1,4 +1,5 @@
-//! Text through `IsoDuration::parse`. A duration it returns is written in its
+//! Text through `IsoDuration::parse` and `IsoDuration::parse_css_time`. No text
+//! is read by both. A duration either returns is written in its
 //! canonical text, which must parse back to the same duration, as the
 //! rustdoc of its `Display` promises, and is converted by `fixed`.
 
@@ -11,7 +12,9 @@ fuzz_target!(|data: &[u8]| {
     let Ok(text) = std::str::from_utf8(data) else {
         return;
     };
-    let Ok(duration) = IsoDuration::parse(text) else {
+    let (iso, css) = (IsoDuration::parse(text), IsoDuration::parse_css_time(text));
+    assert!(iso.is_err() || css.is_err(), "both forms read {text:?}");
+    let Ok(duration) = iso.or(css) else {
         return;
     };
     let written = duration.to_string();

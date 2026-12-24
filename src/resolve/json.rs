@@ -198,7 +198,10 @@ impl ResolvedChart {
     /// 10. a chart [`check_with`](Self::check_with) refuses under `limits`,
     ///     by a rule of its structure or of its full tier: a list, a table
     ///     or a derived field that is not the one `resolve` writes from the
-    ///     chart's primary fields;
+    ///     chart's primary fields; or one whose lists take more steps through
+    ///     the defaults of history states than
+    ///     [`max_history_steps`](ResolveLimits::max_history_steps), as
+    ///     `LimitExceeded` with [`Limit::HistorySteps`];
     /// 11. a stated fingerprint that is not the one the chart computes to,
     ///     as [`IrError::FingerprintMismatch`].
     ///
@@ -240,7 +243,14 @@ impl ResolvedChart {
             chart.transitions.len(),
         )?;
         bound_actions(&chart)?;
-        chart.check_with(limits)?;
+        let most = limits.max_history_steps();
+        chart
+            .check_within(limits, most)
+            .ok_or(ScxmlError::LimitExceeded {
+                what: Limit::HistorySteps,
+                limit: most,
+                actual: most.saturating_add(1),
+            })??;
         let computed = chart.fingerprint();
         if stated != computed {
             return Err(IrError::FingerprintMismatch { stated, computed }.into());

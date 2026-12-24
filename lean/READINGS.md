@@ -58,6 +58,16 @@ Take a parallel state `P` of one region `R`, with a deep history state `H` of `P
 
 **The crate.** docs/appendix-d.md, item 5; src/interpret/machine.rs (`Entering::stored`, `by_default_entry`); src/interpret/domain.rs (`substitute`); src/codegen/engine.rs (`Enter::stored`); tests/common/oracle.rs (`compute_entry_set`, `substituted`). `resolve` refuses a list that some records make, so replaced, no legal state specification (src/resolve/structure.rs, `illegal_set`); `nestedInside` shows the case of a row from inside a parent that it refuses, which the model runs.
 
+## A state above another one
+
+**The text.** Section 3.11 allows no state of a legal state specification to be an ancestor of another, and section 3.10.2 asks that what replaces a history state be one. It does not say what a processor does when only the run shows that the replaced list is none.
+
+**The reading.** The list is illegal, and the crate refuses the microstep that takes it, wherever the microstep would end (`Chart.Accepts`). In the chart `aboveAnother`, `e` stands for `Q` by the default of `h` and for `q2` by the record of `hq`, and is refused. The algorithm itself refuses nothing: `Chart.microstepCore` enters each effective target as `addDescendantStatesToEnter` does, a compound one with its default entry, whether or not another effective target lies below it. In `aboveAnother` that gives `Q` its default child `q1` beside `q2`, a configuration that is not legal. When the lower target is what the default entry enters, the configuration is the one a single entry gives, and the content of the default entry runs. For a region of a parallel state the order of the targets would decide: once the region holds a state it takes no default entry.
+
+**The model.** `Chart.nests` (lean/ScxmlCore/Algorithm.lean); `Chart.Accepts` and `Chart.legalMoves` (lean/ScxmlCore/Steps.lean); `aboveAnother` and `aboveRegion` (lean/ScxmlCore/Examples.lean). `Chart.accepts_iff_rowsApart` (lean/ScxmlCore/Refusal.lean) says, of a chart that is well-formed and `Chart.EntrySeparated`, that the two things the crate refuses, a configuration that is not legal and a target below another one, are together the lists that are no legal state specification.
+
+**The crate.** `Run::check_entry` with `Run::target_below` (src/interpret/machine.rs) and `check_entry` of a generated module (src/codegen/engine.rs) refuse the microstep as `StepError::IllegalEntry`. `resolve` refuses a list that is so whatever the run does, and accepts one that is so for some records only among the cases it leaves to the run; a chart that is `Chart.HistorySeparated` has none (`Chart.row_compat`). The transcription of the pseudocode in tests/common/oracle.rs enters what the algorithm enters.
+
 ## A history state without a default transition
 
 **The text.** Section 3.10.2 requires a `<history>` element to hold one `<transition>`, the default history configuration: its `<transition>` "Occurs once". It gives no meaning to a history state that holds none.

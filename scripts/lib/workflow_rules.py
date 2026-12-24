@@ -1143,13 +1143,14 @@ def release_called(wf_dir):
 # The tests ci.yml runs in parts, one job of parts per system, each part a
 # row of the job's matrix whose `gates` the job passes to
 # scripts/gates/matrix.sh. What each job must run, in names matrix.sh --list
-# knows: every step of @tests on Linux, the all-features tests on macOS and
-# Windows. A step that has parts (test-all-features.<part>) is expected as
-# its parts.
+# knows: every step of @tests on Linux, the all-features tests, the bindings'
+# and the language server's on macOS and Windows. A step that has parts
+# (test-all-features.<part>) is expected as its parts.
+SYSTEM_STEPS = ("test-all-features", "doctest-all-features", "test-wasm-crate-xstate", "test-lsp-crate")
 TEST_PARTS = (
     ("test-parts-ubuntu", ("@tests",)),
-    ("test-parts-macos", ("test-all-features", "doctest-all-features", "test-wasm-crate-xstate")),
-    ("test-parts-windows", ("test-all-features", "doctest-all-features", "test-wasm-crate-xstate")),
+    ("test-parts-macos", SYSTEM_STEPS),
+    ("test-parts-windows", SYSTEM_STEPS),
 )
 GATES_ENV = re.compile(r"\$\{\{\s*matrix\.gates\s*\}\}")
 GATES_RUN = re.compile(r"scripts/gates/matrix\.sh\b.*\$(GATES\b|\{GATES\})")

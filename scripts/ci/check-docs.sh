@@ -14,7 +14,7 @@
 #     names every export of the 0.2.3 npm package (NPM_023 below), and the
 #     0.2.3 cell of each of its `| npm |` rows calls no function, written
 #     `name(`, that is not one of those exports;
-#   - the newest section of CHANGELOG.md holds a "### Breaking" list, and
+#   - the newest section of CHANGELOG.md (an empty Unreleased one passed over) holds a "### Breaking" list, and
 #     each of its "### " headings is one of Breaking, Security, Fixed,
 #     Changed, Added and Removed;
 #   - README.md states no literal count of tests;
@@ -24,6 +24,8 @@
 #   - every `cargo test --test <name>` and `cargo bench --bench <name>` in a
 #     document names a target of Cargo.toml or a file under tests/ or
 #     benches/;
+#   - every test docs/conformance.md names, as `<file>::<name>`, is a function
+#     of tests/<file>.rs or of a file under tests/<file>/;
 #   - SECURITY.md names every entry point of ENTRY_POINTS below, each of
 #     which takes outside text or bytes, each by its whole name, and src/
 #     declares each as a pub fn of its own module or type;
@@ -141,15 +143,23 @@ check_npm_names() {
   done
 }
 
-# The "### " headings of the newest "## [" section, as "<line>\t<heading>".
+# The line of the newest "## [" section, an Unreleased one with no text under
+# it passed over.
+newest_section() {
+  awk '/^## \[/ { if ($0 == "## [Unreleased]" && !held) { held = NR; next } print NR; found = 1; exit }
+    held && NF { print held; found = 1; exit }
+    END { if (!found && held) print held }' "$ROOT/CHANGELOG.md"
+}
+
+# The "### " headings of the newest section, as "<line>\t<heading>".
 newest_headings() {
-  awk '/^## \[/ { n++; next } n == 1 && /^### / { h = $0; sub(/^### +/, "", h); print NR "\t" h }' "$ROOT/CHANGELOG.md"
+  awk -v s="$(newest_section)" 'NR <= s { next } /^## \[/ { exit } /^### / { h = $0; sub(/^### +/, "", h); print NR "\t" h }' "$ROOT/CHANGELOG.md"
 }
 
 check_changelog_breaking() {
   local log="$ROOT/CHANGELOG.md" first
   [ -f "$log" ] || { echo "refused: CHANGELOG.md:1: there is no changelog"; return; }
-  first=$(grep -n '^## \[' "$log" | head -n 1 | cut -d: -f1)
+  first=$(newest_section)
   [ -n "$first" ] || { echo "refused: CHANGELOG.md:1: the changelog has no section"; return; }
   newest_headings | cut -f2 | grep -qx 'Breaking' ||
     echo "refused: CHANGELOG.md:$first: the newest section has no Breaking list"
@@ -332,6 +342,7 @@ run_checks() {
   check_test_counts
   check_features
   check_targets
+  check_conformance_tests
   check_security_names
   check_entry_points_declared
   check_roadmap
@@ -341,6 +352,19 @@ run_checks() {
 
 # ---- the self-test: a small tree whose documents agree with it, and one
 # change per case that a check must refuse
+
+check_conformance_tests() {
+  local page=docs/conformance.md n file name
+  [ -f "$ROOT/$page" ] || return
+  awk '{ line = $0
+      while (match(line, /`[a-z0-9_]+::[a-z0-9_]+`/)) {
+        cited = substr(line, RSTART + 1, RLENGTH - 2); sub(/::/, "\t", cited)
+        print NR "\t" cited; line = substr(line, RSTART + RLENGTH)
+      } }' "$ROOT/$page" | while IFS=$'\t' read -r n file name; do
+    grep -rqsE "fn $name\(" "$ROOT/tests/$file.rs" "$ROOT/tests/$file" ||
+      echo "refused: $page:$n: $file::$name is no function of tests/$file.rs"
+  done
+}
 
 fixture() {
   local d=$1 e name
@@ -363,7 +387,9 @@ fixture() {
       *) printf 'pub fn %s() {}\n' "$name" >> "$d/src/$q.rs" ;;
     esac
   done
-  : > "$d/tests/examples.rs"
+  printf 'fn every_example_parses() {}\n' > "$d/tests/examples.rs"
+  mkdir -p "$d/docs"
+  printf '# Conformance\n\n| 3.1 | One | `examples::every_example_parses` |\n' > "$d/docs/conformance.md"
   : > "$d/benches/statechart.rs"
   printf '# x: a crate\n\nSee [the migration page](MIGRATION.md) and [examples](examples/README.md#top).\n\n## Feature flags\n\n| Feature | Default |\n|---|---|\n| `xml` | yes |\n| `interpret` | no |\n\n```bash\ncargo test --test examples --features interpret\ncargo bench --bench statechart\n```\n' > "$d/README.md"
   printf '# Examples\n\nBack to [the README](../README.md).\n' > "$d/examples/README.md"
@@ -391,10 +417,13 @@ mutate() {
     "an export of 0.2.3 the npm migration table does not name") drop_line "$d/MIGRATION.md" '`xmlDiff`' ;;
     "a 0.2.3 cell naming a function the 0.2.3 package did not export") printf '| npm | `toXstate(json)` | `chart.toXstate()` | call it |\n' >> "$d/MIGRATION.md" ;;
     "a newest changelog section without a Breaking list") drop_line "$d/CHANGELOG.md" '^### Breaking' ;;
+    "an empty Unreleased section above the newest release") awk '{ print } /^## \[Unreleased\]/ { print ""; print "## [0.2.0] - 2020-02-02" }' "$d/CHANGELOG.md" > "$d/c.tmp" && mv "$d/c.tmp" "$d/CHANGELOG.md" ;;
+    "a release without a Breaking list under an empty Unreleased section") awk '/^### Breaking/ { next } { print } /^## \[Unreleased\]/ { print ""; print "## [0.2.0] - 2020-02-02" }' "$d/CHANGELOG.md" > "$d/c.tmp" && mv "$d/c.tmp" "$d/CHANGELOG.md" ;;
     "a changelog heading that is not a kind of change") awk '{ print } /^- An item\./ { print ""; print "### Stability" }' "$d/CHANGELOG.md" > "$d/c.tmp" && mv "$d/c.tmp" "$d/CHANGELOG.md" ;;
     "a literal test count in the README") printf 'It runs 174 tests.\n' >> "$d/README.md" ;;
     "a removed feature named in a document") printf '```bash\ncargo add x --features wasm\n```\n' >> "$d/README.md" ;;
     "a command naming a test file that does not exist") printf '```bash\ncargo test --test nowhere\n```\n' >> "$d/README.md" ;;
+    "a conformance row naming a test that does not exist") printf '| 3.2 | One | `examples::nowhere` |\n' >> "$d/docs/conformance.md" ;;
     "an untrusted entry point SECURITY.md does not name") drop_line "$d/SECURITY.md" 'check_draft' ;;
     "an entry point named only as the start of a longer name") drop_line "$d/SECURITY.md" '`sanitize::check`' ;;
     "an entry point of the list that src does not declare") drop_line "$d/src/sanitize.rs" 'pub fn check_draft' ;;
@@ -417,10 +446,13 @@ CASES=(
   "an export of 0.2.3 the npm migration table does not name|does not name the 0.2.3 export \`xmlDiff\`"
   "a 0.2.3 cell naming a function the 0.2.3 package did not export|the 0.2.3 column names \`toXstate\`"
   "a newest changelog section without a Breaking list|has no Breaking list"
+  "an empty Unreleased section above the newest release|"
+  "a release without a Breaking list under an empty Unreleased section|has no Breaking list"
   "a changelog heading that is not a kind of change|\"Stability\" is not a kind of change"
   "a literal test count in the README|a literal count of tests"
   "a removed feature named in a document|the feature wasm is not a feature"
   "a command naming a test file that does not exist|--test nowhere names no target"
+  "a conformance row naming a test that does not exist|examples::nowhere is no function"
   "an untrusted entry point SECURITY.md does not name|\`sanitize::check_draft\` is not named"
   "an entry point named only as the start of a longer name|\`sanitize::check\` is not named"
   "an entry point of the list that src does not declare|sanitize::check_draft is declared nowhere"

@@ -43,7 +43,7 @@ The tests `tests/perf_parse.rs`, `tests/perf_validate.rs` and `tests/perf_export
 | Operation | Allocations |
 |-----------|-----------|
 | `parse_xml` | 2,020 |
-| `validate` | 2,522 |
+| `validate` | 3,022 |
 | `validate::warnings` | 1,000 |
 | Export DOT | 11, the same at any chain length |
 | Export Mermaid | 20, growing only when its tables double |
@@ -76,7 +76,7 @@ cargo bench --bench codegen --features codegen,interpret
 
 ## rkyv cache
 
-The `rkyv` feature stores a validated `Statechart` as a flat byte buffer, typically a few hundred bytes per workflow, in Valkey, Redis, a memory-mapped file or on disk.
+The `rkyv` feature stores a validated `Statechart` as a flat byte buffer, 1,144 bytes for the document lifecycle example, in Valkey, Redis, a memory-mapped file or on disk.
 
 - Access skips parsing: bytes to a usable archived model in 344 ns at 5 states and 27.5 µs at 500.
 - Access makes no allocation.

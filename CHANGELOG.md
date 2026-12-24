@@ -4,6 +4,61 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.5.0] - 2026-12-25
+
+### Breaking
+
+- `Span` gains `end`, the position one past the last byte; add it to struct literals ([migration](MIGRATION.md#source-positions)).
+- `SpanTable::span_of` returns the range of the text at fault, such as the id in a `target`; for the start tag, use `SpanTable::state` or `SpanTable::transition` ([migration](MIGRATION.md#source-positions)).
+- Error texts of `validate_report_for_input` end with the line and column of the text at fault ([migration](MIGRATION.md#source-positions)).
+- `parse_xml_with` under limits refuses a state id over 256 bytes, as `sanitize::check` already did; shorten the id ([migration](MIGRATION.md#state-ids-under-limits)).
+- The XML reader refuses a `<foreach>` without `array` or `item` and a `<cancel>` with neither `sendid` nor `sendidexpr` as `MissingAttribute`, where it read an empty text; write the attribute ([migration](MIGRATION.md#required-attributes)).
+- `validate`, `resolve` and the untrusted readers refuse a list of two history states that can give a state two active children, where one lies below the other's parent and a default of the list leads through a third history state between them; the run already refused the step. Change one of the targets ([migration](MIGRATION.md#history-states-in-one-list)).
+- The interpreter and generated modules refuse a microstep by a target list that, with each history state replaced by its record or its default, holds a state and one below it, as `StepError::IllegalEntry`; 0.4.0 completed one that ended in a legal configuration. In the list, keep only the target that stands for the deeper state ([migration](MIGRATION.md#a-target-below-another-one)).
+- A generated module's `ConfigError` gains `TargetBelow { state, below }`; add an arm to an exhaustive `match`, and generate the module again, in shared mode the engine and all its chart modules together ([migration](MIGRATION.md#a-target-below-another-one)).
+- The untrusted readers, `sanitize::check`, `sanitize::check_draft`, `validate_report_for_input` under limits and `ResolvedChart::from_json` stop with `Limit::HistorySteps`, a new variant, at a chart whose lists take more than 1,000,000 steps through the defaults of history states; validation without limits refuses nothing for it, and its time still grows with the square of such a chart, or faster. Raise `max_history_steps` of `InputLimits` or `ResolveLimits`, or `maxHistorySteps` in the npm package, for such a chart ([migration](MIGRATION.md#steps-through-history-defaults)).
+- `to_xstate` refuses a target that names no state and a history state without a default beside an initial that is one, where it wrote a machine no reader takes back; repair the chart first ([migration](MIGRATION.md#export-to-xstate)).
+
+### Added
+
+- `scxml-lsp`, a language server: diagnostics, outline, go to definition, find references, rename, hover and completion ([lsp/README.md](lsp/README.md)).
+- A VS Code extension that highlights `.scxml` files, shows an icon for them in light and dark themes and runs `scxml-lsp` ([editors/vscode/README.md](editors/vscode/README.md)).
+- `diagnose` returns every error and warning of an XML document with its range, and reads on after a refusal.
+- `cut::cut` takes a state and everything below it out as a chart of its own, and lists what crossed the cut.
+- `cut::narrow` returns the smallest part of a chart that has a given validation error.
+- `parse_xml_located` returns a refusal of the XML reader with its range.
+- `Position`, `Span::start` and `Span::range`.
+- `SpanTable` places warnings, state ids, references to them and event descriptors, `SpanTable::state_element` gives a state's whole element, and `SpanTable::state_at` gives the innermost state around a byte.
+- [docs/conformance.md](docs/conformance.md) gives each normative statement of sections 3 to 6 of the Recommendation with its status, code and tests.
+- `IsoDuration::parse_css_time` reads a CSS2 time, the standard form of the `delay` of a `<send>`.
+- `Micro::skip`, in the interpreter and in generated modules, drops the event queued for an action the caller did not run, so that a failed element ends its block as section 4.9 of the Recommendation requires.
+- `Micro::raise_before`, in the interpreter and in generated modules, reports an event raised between two actions, such as an error in a `<donedata>`, which is taken before `done.state`.
+
+### Fixed
+
+- The chart JSON readers, the untrusted one included, refuse half of a surrogate pair before a character outside ASCII, such as `"\uD800é"`, where they panicked.
+- `flatten`, `compose` and code generation no longer take time that grows with the square of a long list.
+- `diff` and `is_equivalent` report the order of a state's children in three more places where it changes what the chart does; two such charts compared equal.
+- `diff` reports a transition that moved across a child of its state also when the state gains or loses another transition, where it named only the one added or removed.
+- `validate` and the untrusted readers accept a CSS2 time such as `1s` as the `delay` of a `<send>`, as section 6.2.2 of the Recommendation gives it, beside `PT1S`.
+- A comment that holds `--` is refused with the line and column of the `--`, also when single hyphens stand before it.
+- In a document that starts with a byte order mark, the content of `<data>`, `<assign>` and `<content>` is no longer three bytes off, and positions count the mark.
+- `UnexpectedAttribute` and `Warning::SkippedAttribute` name the state by its id as read, where they gave the source text with its references.
+- The XState readers refuse a reserved action without `params` as `MissingKey` of `params` at the action, where they named a key inside an object the input does not have.
+- A start tag with many foreign attributes is read in linear time.
+- README lists five more departures from the Recommendation.
+
+### Changed
+
+- The XML reader refuses a start tag that is not well-formed before it reads what the tag says: `<scxml p:q="1" x/>` is refused for `x`, not for the prefix `p`.
+- The Lean model covers `compose`, a part cut out of a chart, the state graph, `flatten` and `is_equivalent`, and admits more lists of history states; `lean/README.md` states what each theorem means and leaves out.
+- Lean model: on charts that are well-formed and `Chart.EntrySeparated`, the engines' check of a microstep, as the model states it, passes exactly when what each of its transitions enters is a legal state specification (`Chart.accepts_iff_rowsApart`), and two charts that differ only in an order `is_equivalent` ignores take the same steps and refuse the same ones, whatever their history states (`Chart.alike_steps`).
+- Lean model: two charts that differ only in an order `is_equivalent` ignores also make the same runs when their runs enter no state above another one (`Chart.alike_runs_of_apart`); `lean/README.md` has a counterexample without such a condition.
+- Lean model: `Chart.runsLegal`, which holds exactly when every configuration a run reaches is legal (`Chart.runsLegal_iff`), and in `lean/README.md` the argument that no condition simple to decide is exact. An oracle test runs the illegal entries the model finds through the interpreter.
+- The crate is passively maintained after this release: later releases bring security and bug fixes.
+
 ## [0.4.0] - 2026-12-21
 
 ### Breaking
@@ -329,6 +384,8 @@ First public release. A W3C SCXML statechart library for Rust that parses, valid
 - **Benchmarks**: criterion benchmarks for parse, validate, export (DOT/XML/JSON), flatten, stats, diff, and rkyv (serialize/access/deserialize).
 - **Examples**: NPA approval, document lifecycle, settlement, parallel compliance checks.
 
+[Unreleased]: https://github.com/GnomesOfZurich/scxml/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/GnomesOfZurich/scxml/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/GnomesOfZurich/scxml/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/GnomesOfZurich/scxml/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/GnomesOfZurich/scxml/compare/v0.2.2...v0.2.3

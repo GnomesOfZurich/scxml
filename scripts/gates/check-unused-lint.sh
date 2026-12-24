@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # The unused-dependency lint ([workspace.lints.cargo] unused_dependencies in
-# Cargo.toml, which both members of the workspace take with `[lints]
+# Cargo.toml, which every member of the workspace takes with `[lints]
 # workspace = true`) fires where the gate relies on it, in each member. The
 # lint denies a declared dependency that the selected build does not use,
 # with one exemption: a crate that another dependency also pulls in is never
@@ -10,7 +10,7 @@
 # silent whether the lint works or not.
 #
 # The probe, once per member (the library scxml at the root, the bindings
-# scxml-wasm in wasm/): a copy of the tracked files, with PROBE_CRATE added
+# scxml-wasm in wasm/, the language server scxml-lsp in lsp/): a copy of the tracked files, with PROBE_CRATE added
 # to that member's [dependencies] (a crate the local registry cache holds and
 # the lockfile's tree does not, checked below) and the copy's lockfile
 # brought up to date (offline when CARGO_NET_OFFLINE is set, which cargo
@@ -23,14 +23,15 @@
 # older than 1.100 runs no such lint; where it prints "unused manifest key"
 # for the lint table, the check fails.
 #
-# Where it reports (cargo 1.100.0, measured with --explore): in both
-# members, `cargo clippy --all-targets` with the default and with all
+# Where it reports (cargo 1.100.0, measured with --explore): in every
+# member, `cargo clippy --all-targets` with the default and with all
 # features (the clippy steps of scripts/gates/matrix.sh) and `cargo check
 # --all-targets --all-features`; in the library also the build `cargo
 # package` verifies with. It is silent in builds of a library target alone
 # (`cargo build --lib`, `cargo check --lib`), which the minimum-Rust steps
-# are. `cargo package` fails for the bindings in the control copy as in the
-# probe (the crate is publish = false), so their probe does not demand it. A
+# are. `cargo package` fails for the bindings and the server in the control
+# copy as in the probe (the crates are publish = false), so their probes do
+# not demand it. A
 # member without `[lints] workspace = true` only warns: the lint's default
 # level in cargo 1.100.0 is warn, and the probe of such a member fails.
 #
@@ -74,10 +75,11 @@ check-lib|check --locked --lib
 package-lib|package --locked --allow-dirty
 check-all-targets|check --locked --all-targets --all-features'
 # The members, "<package>|<manifest>|<the invocations the check demands>"
-# (the others are printed to say where the lint is silent). The bindings are
-# publish = false, so cargo package does not apply to them.
+# (the others are printed to say where the lint is silent). The bindings and the
+# server are publish = false, so cargo package does not apply to them.
 MEMBERS='scxml|Cargo.toml|clippy-default clippy-all-features package-lib check-all-targets
-scxml-wasm|wasm/Cargo.toml|clippy-default clippy-all-features check-all-targets'
+scxml-wasm|wasm/Cargo.toml|clippy-default clippy-all-features check-all-targets
+scxml-lsp|lsp/Cargo.toml|clippy-default clippy-all-features check-all-targets'
 
 # The probe crate must not be in the lockfile's tree.
 if grep -q "^name = \"$PROBE_CRATE\"\$" "$root/Cargo.lock"; then
@@ -140,5 +142,5 @@ if grep -q "unused manifest key.*lints" "$work"/probe-*.log 2> /dev/null; then
   echo "refused: this cargo ignores the lint table (unused manifest key)"
   failed=1
 fi
-[[ $failed -eq 0 && $explore -eq 0 ]] && echo "OK: the unused-dependency lint reports $PROBE_CRATE in every required invocation of both members"
+[[ $failed -eq 0 && $explore -eq 0 ]] && echo "OK: the unused-dependency lint reports $PROBE_CRATE in every required invocation of every member"
 exit $failed

@@ -1,3 +1,56 @@
+# Migrating from 0.4.0 to 0.5.0
+
+Each section is one table: what changes for code, documents and tools written against 0.4.0, and what to do. [CHANGELOG.md](CHANGELOG.md) lists the same changes by kind. From 0.3.0, apply [Migrating from 0.3.0 to 0.4.0](#migrating-from-030-to-040) first.
+
+## Source positions
+
+| Who | 0.4.0 | 0.5.0 | What to do |
+|---|---|---|---|
+| Rust | A `Span { .. }` literal named `offset`, `line` and `column` | `Span` gains `end`, a `Position` one past the last byte; the three fields are still the start | Add `end` to the literal. `Span::range` slices the source |
+| Rust | `SpanTable::span_of` gave the start of the state's or transition's start tag | It gives the range of the text at fault: an id, an event, a delay or a condition. An error about a whole element still starts at its `<` | For the start tag, use `SpanTable::state` or `SpanTable::transition`; for a whole state, `SpanTable::state_element` |
+| Rust | `SpanTable::span_of` gave `None` for an error that names no state, such as `LimitExceeded`, `ErrorsOmitted` or a `DuplicateId` in the chart's own data | It gives the text at fault, or the document element. `None` is left for errors that are not about a chart read from XML | Tell an error of the chart from one of a state by its `state` field |
+| Report readers | An error of `validate_report_for_input` ended with the line and column of an element, and a typed read error with neither | Both end with the line and column of the text at fault | Do not compare the texts with stored ones; the words before the position do not change |
+
+## State ids under limits
+
+| Who | 0.4.0 | 0.5.0 | What to do |
+|---|---|---|---|
+| Rust | `parse_xml_with` with limits read a state id of any length, and `sanitize::check` refused one over 256 bytes | The reader refuses it with the same `UnsafeIdentifier` error, so `parse_untrusted` can return this error where it returned another | Shorten the id, or read without limits |
+
+## Required attributes
+
+| Who | 0.4.0 | 0.5.0 | What to do |
+|---|---|---|---|
+| XML document | A `<foreach>` without `array` or `item`, and a `<cancel>` with neither `sendid` nor `sendidexpr`, were read with an empty text in its place | The reader refuses each as `MissingAttribute`, as sections 4.6.2 and 6.3.1 of the Recommendation require the attribute | Write the attribute, or remove the element |
+
+## History states in one list
+
+| Who | 0.4.0 | 0.5.0 | What to do |
+|---|---|---|---|
+| Any chart | A target or initial list with two history states, one below the other's parent, was accepted where a default of the list leads through a third history state between them, although some recorded histories give a state two active children; the step then failed with `IllegalEntry` | `validate`, `resolve` and the untrusted readers refuse the list. In [four other cases](docs/appendix-d.md#history-states-are-replaced-before-the-entry-set-is-built) they still accept a list that only some records make illegal, and the run refuses the step | Target one of the two, or a state in place of one |
+
+## A target below another one
+
+| Who | 0.4.0 | 0.5.0 | What to do |
+|---|---|---|---|
+| Rust, XML document, chart JSON, npm | A transition whose `target` names a history state, beside another state or alone when a default it reads names two or more states, could stand for a state and one below it once each history state was replaced by its record or its default. The interpreter and a generated module entered both, the upper one without its default entry, when that gave a legal configuration | The microstep is refused as `StepError::IllegalEntry`, and the caller keeps the configuration it passed. W3C SCXML 3.11 allows no state of a target list below another. `resolve` still reads such a chart, as other records make the list legal. `configuration_graph` and `reachable` leave out such a move and the states only it leads to | In the list of the transition, or of the default that names both, keep only the target that stands for the deeper state, whether a state or a history state: the states above it are entered with it. A generated module makes the check once it is generated again |
+| Rust | An exhaustive `match` on a generated module's `ConfigError` listed the 0.4.0 variants | It gains `TargetBelow { state, below }`. Only `StepError::IllegalEntry` holds it | Add an arm, or a wildcard arm |
+| Rust, generated modules in shared mode | The engine's trait `Tables` had the 0.4.0 functions | It gains `overlapping`, so an engine and a chart module of different versions do not compile together | Generate the shared engine and all its chart modules again together |
+| Rust | The `reason` of the interpreter's `StepError::IllegalEntry` was one of the texts `Machine::check` gives | It can also be `a target with another target below it`, and `state` is then the upper of the two | Nothing, unless code compares the text |
+
+## Steps through history defaults
+
+| Who | 0.4.0 | 0.5.0 | What to do |
+|---|---|---|---|
+| Rust, npm | An untrusted reader, `sanitize::check`, `sanitize::check_draft`, `validate_report_for_input` under limits, and `ResolvedChart::from_json` took time that grew with the square of the chart on many transitions into history states that share a long default, or on a long chain of defaults | Each stops after 1,000,000 steps with `LimitExceeded` of `Limit::HistorySteps`; `validate` and `resolve` refuse nothing for it and still take that time | For a larger chart, raise the limit with `with_max_history_steps` of `InputLimits` or `ResolveLimits`, or with `maxHistorySteps` in npm |
+| Rust | A `match` on `Limit` without a wildcard covered every variant | `Limit` gains `HistorySteps` | Add the arm |
+
+## Export to XState
+
+| Who | 0.4.0 | 0.5.0 | What to do |
+|---|---|---|---|
+| `to_xstate` | A target that names no state was written, and so was a history state without a default beside an initial that is a history state | `UnknownTarget` and `XStateMismatch::HistoryDefault` | Validate the chart first; give the history state a transition |
+
 # Migrating from 0.3.0 to 0.4.0
 
 Each section is one table: what changes for code, documents and tools written against 0.3.0, and what to do. [CHANGELOG.md](CHANGELOG.md) lists the same changes by kind. From 0.2.3, apply [Migrating from 0.2.3 to 0.3.0](#migrating-from-023-to-030) first.

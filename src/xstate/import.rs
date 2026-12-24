@@ -96,11 +96,11 @@ use super::json::{Json, Object};
 /// - `LimitExceeded::ActionNesting`: actions nested past the action bound.
 /// - `InvalidValue`: a value its key does not take: a machine or a state that is not an object, an unknown `type` or `history`, a machine `type` other than compound and parallel, a transition, target, guard, action, `initial` or `params` of the wrong JSON type, a history default with no target, a reserved action of an unknown kind or with a value of the wrong type, an invocation outside a state's entry list, and an action after an invocation in an entry list.
 /// - `UnexpectedKey`: `history`, a bare `target` and `onDone` on the machine, the first key of the machine's own beside a final state at its top (or in a region of a parallel machine), with which XState finishes the machine where the chart does not, and a key a reserved action does not have or that repeats the other arm of a pair.
-/// - `MissingKey`: a machine without `initial`, an action or guard object without `type`, an `initial` object without `target`, a reserved action without a key it needs, and a branch of an if without `cond` that is not the last.
+/// - `MissingKey`: a machine without `initial`, an action or guard object without `type`, an `initial` object without `target`, a reserved action without a key it needs, or without the `params` that would hold it, and a branch of an if without `cond` that is not the last.
 /// - `DuplicateStateId`: two nodes with one XState id, or two states with one id in the chart.
 /// - `ChildrenNotAllowed`: states under a final or history state, or under one whose `type` is `atomic`.
 /// - `CompoundNoInitial`: a state whose `type` is `compound` without child states.
-/// - `UnknownTarget`: a target that names no state, the machine itself, or, as a bare name read as a chart id, more than one state.
+/// - `UnknownTarget`: a target written with `#` or `.` that names no state, the machine itself, or, as a bare name read as a chart id, more than one state. A bare name that is no state's is kept, for [`crate::validate()`] to refuse; the strict entry refuses it.
 /// - `HistoryTargetOutsideParent`: a history default outside the history state's parent, or not a child of it for a shallow history.
 /// - `XStateMismatch::MachineId`: a node whose id is the machine's id.
 /// - `XStateMismatch::UnusableId`: a state key `__proto__` or one that starts with `#`.
@@ -3707,7 +3707,8 @@ impl<'a> Machine<'a> {
             return Err(self.invalid(at, value));
         }
         let params_at = at.key("params");
-        let params: &'a Object = match object.and_then(|o| present(o, "params")) {
+        let written = object.and_then(|o| present(o, "params"));
+        let params: &'a Object = match written {
             None => NO_PARAMS,
             Some(Json::Object(params)) => params,
             Some(other) => return Err(self.invalid(&params_at, other)),
@@ -3719,6 +3720,7 @@ impl<'a> Machine<'a> {
             m: self,
             params,
             at: &params_at,
+            without: written.is_none().then_some(at),
         };
         let kind = match name {
             "scxml.raise" => ActionKind::Raise {
@@ -3740,7 +3742,7 @@ impl<'a> Machine<'a> {
                             form.refuse_beside("params", &["content"])?;
                             SendMessage::Content(content)
                         }
-                        None => return Err(self.missing(&params_at, "event")),
+                        None => return Err(form.missing("event")),
                     },
                 };
                 ActionKind::Send {
@@ -3757,7 +3759,7 @@ impl<'a> Machine<'a> {
                     (Some(_), Some(_)) => return Err(form.second_of("expr", "content")),
                     (Some(expr), None) => Content::Expr(expr),
                     (None, Some(text)) => Content::Inline(text),
-                    (None, None) => return Err(self.missing(&params_at, "expr")),
+                    (None, None) => return Err(form.missing("expr")),
                 };
                 ActionKind::Assign { location, value }
             }
@@ -3767,7 +3769,7 @@ impl<'a> Machine<'a> {
             },
             "scxml.cancel" => match form.pair("sendid", "sendidexpr")? {
                 Some(sendid) => ActionKind::Cancel { sendid },
-                None => return Err(self.missing(&params_at, "sendid")),
+                None => return Err(form.missing("sendid")),
             },
             "scxml.script" => ActionKind::Script {
                 content: form.required("content")?,
@@ -3817,7 +3819,7 @@ impl<'a> Machine<'a> {
         let branches = match get(form.params, "branches") {
             Some(Json::Array(branches)) => branches,
             Some(other) => return Err(self.invalid(&branches_at, other)),
-            None => return Err(self.missing(form.at, "branches")),
+            None => return Err(form.missing("branches")),
         };
         // An if has its own branch, so there is no if without one.
         if branches.is_empty() {
@@ -4290,6 +4292,8 @@ struct Form<'m, 'a> {
     m: &'m Machine<'a>,
     params: &'a Object,
     at: &'m Loc<'m>,
+    /// The action, when it has no `params` at all.
+    without: Option<&'m Loc<'m>>,
 }
 
 impl<'a> Form<'_, 'a> {
@@ -4303,8 +4307,16 @@ impl<'a> Form<'_, 'a> {
     }
 
     fn required(&self, key: &'static str) -> Result<CompactString> {
-        self.string(key)?
-            .ok_or_else(|| self.m.missing(self.at, key))
+        self.string(key)?.ok_or_else(|| self.missing(key))
+    }
+
+    /// The refusal of params without `key`; an action without params lacks
+    /// those, and its place is the one the input has.
+    fn missing(&self, key: &'static str) -> ScxmlError {
+        match self.without {
+            Some(action) => self.m.missing(action, "params"),
+            None => self.m.missing(self.at, key),
+        }
     }
 
     /// The refusal of whichever of `a` and `b` comes second in the params.
@@ -4374,6 +4386,7 @@ impl<'a> Form<'_, 'a> {
                 m: self.m,
                 params: fields,
                 at: &one,
+                without: None,
             };
             if let Some((k, _)) = fields
                 .iter()
@@ -4411,6 +4424,7 @@ impl<'a> Form<'_, 'a> {
             m: self.m,
             params: fields,
             at: &at,
+            without: None,
         };
         match (content.string("expr")?, content.string("text")?) {
             (Some(_), Some(_)) => Err(content.second_of("expr", "text")),

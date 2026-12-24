@@ -283,6 +283,26 @@ fn the_constructors_take_the_callers_limits() {
     let chart = Chart::from_xml(&deeper, wide).unwrap_or_else(|e| panic!("{e}"));
     assert!(chart.resolve().is_ok());
 
+    let history = r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="p">
+        <state id="p">
+            <history id="h"><transition target="g"/></history>
+            <history id="g"><transition target="a"/></history>
+            <state id="a"><transition event="go" target="h"/></state>
+        </state>
+    </scxml>"#;
+    let read = Chart::from_xml(history, None).unwrap_or_else(|e| panic!("{e}"));
+    let json = read.to_json().unwrap_or_else(|e| panic!("{e}"));
+    let few = Some(r#"{"maxHistorySteps":1}"#);
+    for (entry, refused) in [
+        ("fromXml", Chart::from_xml(history, few)),
+        ("fromJson", Chart::from_json(&json, few)),
+    ] {
+        assert_eq!(kind(entry, refused), "LimitExceeded");
+    }
+    let errors = Chart::validate_xml(history, few).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(errors[0].kind, "LimitExceeded");
+
     let tight = Some(r#"{"maxAttributeBytes":1}"#);
     assert_eq!(
         kind("fromXml", Chart::from_xml(SIMPLE_XML, tight)),
@@ -920,19 +940,19 @@ fn two_events_in_two_calls_both_take_effect() {
     let high = step(&chart, &first, "risk_high");
     assert_eq!(high.outcome, "taken");
     assert!(
-        high.leaves.contains(&"fraud_manual_review".to_owned()),
+        high.leaves.iter().any(|held| held == "fraud_manual_review"),
         "{:?}",
         high.leaves
     );
     let clear = step(&chart, &high, "analyst_clear");
     assert_eq!(clear.outcome, "taken");
     assert!(
-        clear.leaves.contains(&"fraud_passed".to_owned()),
+        clear.leaves.iter().any(|held| held == "fraud_passed"),
         "{:?}",
         clear.leaves
     );
     assert!(
-        clear.leaves.contains(&"sanctions_pending".to_owned()),
+        clear.leaves.iter().any(|held| held == "sanctions_pending"),
         "{:?}",
         clear.leaves
     );

@@ -164,18 +164,37 @@ impl ResolvedChart {
     /// The limits give it the depth for [`IrError::TooDeep`] and nothing
     /// else. The counts of states and of transitions are applied by
     /// `ResolvedChart::from_json_with`, which refuses more than the limits
-    /// allow as [`LimitExceeded`](crate::ScxmlError::LimitExceeded).
+    /// allow as [`LimitExceeded`](crate::ScxmlError::LimitExceeded), and so
+    /// are the steps through the defaults of history states.
     pub fn check_with(&self, limits: &ResolveLimits) -> std::result::Result<(), IrError> {
-        self.check_structure_with(limits)?;
+        self.check_within(limits, usize::MAX).unwrap_or(Ok(()))
+    }
+
+    /// The answer of [`check_with`](Self::check_with), `None` when the lists
+    /// take more than `max_history_steps` steps through the defaults of
+    /// history states.
+    pub(crate) fn check_within(
+        &self,
+        limits: &ResolveLimits,
+        max_history_steps: usize,
+    ) -> Option<std::result::Result<(), IrError>> {
+        if let Err(refusal) = self.check_structure_with(limits) {
+            return Some(Err(refusal));
+        }
         let index = self.index();
-        let lists = ListIndex::new(&index);
-        initials_canonical(self, &index, &lists)?;
-        targets_canonical(self, &lists)?;
-        rows_in_document_order(self)?;
-        events_canonical(self)?;
-        tables_canonical(self)?;
-        derived_fields(self, &index)?;
-        history_defaults_enter(&lists)
+        let lists = ListIndex::new(&index, max_history_steps);
+        let legal =
+            initials_canonical(self, &index, &lists).and_then(|()| targets_canonical(self, &lists));
+        if !lists.facts.get().is_none_or(ListFacts::within) {
+            return None;
+        }
+        Some(legal.and_then(|()| {
+            rows_in_document_order(self)?;
+            events_canonical(self)?;
+            tables_canonical(self)?;
+            derived_fields(self, &index)?;
+            history_defaults_enter(&lists)
+        }))
     }
 
     /// Rules 1 to 9 of [`check`](Self::check), the structural tier, under
@@ -991,13 +1010,15 @@ fn history_defaults_enter(lists: &ListIndex<'_, '_>) -> Checked {
 struct ListIndex<'i, 'a> {
     index: &'i IrIndex<'a>,
     facts: OnceCell<ListFacts>,
+    max_history_steps: usize,
 }
 
 impl<'i, 'a> ListIndex<'i, 'a> {
-    fn new(index: &'i IrIndex<'a>) -> Self {
+    fn new(index: &'i IrIndex<'a>, max_history_steps: usize) -> Self {
         Self {
             index,
             facts: OnceCell::new(),
+            max_history_steps,
         }
     }
 }
@@ -1060,7 +1081,8 @@ impl SetTree for ListIndex<'_, '_> {
     }
 
     fn facts(&self) -> &ListFacts {
-        self.facts.get_or_init(|| ListFacts::new(self))
+        self.facts
+            .get_or_init(|| ListFacts::new(self, self.max_history_steps))
     }
 
     fn note_parent_step(&self) {
@@ -2657,7 +2679,7 @@ mod tests {
     /// The steps of rules 10 and 11 on `ir`, which they admit.
     fn rules_ten_and_eleven_steps(ir: &ResolvedChart) -> u64 {
         let index = ir.index();
-        let lists = super::ListIndex::new(&index);
+        let lists = super::ListIndex::new(&index, usize::MAX);
         CHECK_STEPS.with(|v| v.set(0));
         assert_eq!(super::initials_canonical(ir, &index, &lists), Ok(()));
         assert_eq!(super::targets_canonical(ir, &lists), Ok(()));

@@ -1,0 +1,10 @@
+**
+!package.json
+!README.md
+!LICENSE-*
+!language-configuration.json
+!syntaxes/**
+!images/icon.png
+!images/file-*.svg
+!out/extension.js
+!out/THIRD-PARTY-NOTICES.txt

@@ -1003,6 +1003,103 @@ const KEPT_DEFAULT: &str = r#"<state id="o"><transition event="go" target="P"/><
   </state>
 </state>"#;
 
+/// `e` from `Q` names `h`, whose default leads to `Q`, and `hq`, which then
+/// records `q2`: a state and one below it.
+const ABOVE_ANOTHER: &str = r#"<parallel id="P">
+  <history id="h" type="deep"><transition target="hr"/></history>
+  <state id="R" initial="q2">
+    <history id="hr" type="deep"><transition target="Q"/></history>
+    <state id="Q" initial="q1">
+      <transition event="e" target="h hq"/>
+      <transition event="alone" target="h"/>
+      <transition event="beside" target="hq b"/>
+      <history id="hq" type="deep"><transition target="q1"/></history>
+      <state id="q1"/>
+      <state id="q2"/>
+    </state>
+  </state>
+  <state id="b"/>
+</parallel>"#;
+
+/// `e` from `W` names `h`, whose default leads to `W`, and `hq` of the region
+/// `Q` of `W`, which then records `q1`, the child `Q` starts at: the states
+/// the two enter are a legal configuration all the same.
+const ABOVE_REGION: &str = r#"<parallel id="P">
+  <history id="h" type="deep"><transition target="hr"/></history>
+  <state id="R" initial="W">
+    <history id="hr" type="deep"><transition target="W"/></history>
+    <parallel id="W">
+      <transition event="e" target="h hq"/>
+      <state id="Q" initial="q1">
+        <history id="hq" type="deep"><transition target="q1"/></history>
+        <state id="q1"/>
+        <state id="q2"/>
+      </state>
+      <state id="v"/>
+    </parallel>
+  </state>
+  <state id="b"/>
+</parallel>"#;
+
+/// `w` from `v1` names `h0` alone, whose default names `h1`, whose default is
+/// `U`, and `hq`, which then records `u1` and `v1`: one written target that
+/// stands for `U` and a state below it.
+const ABOVE_BY_DEFAULT: &str = r#"<state id="W" initial="P">
+  <history id="h0" type="deep"><transition target="h1 hq"/></history>
+  <state id="P" initial="S">
+    <history id="h1" type="deep"><transition target="U"/></history>
+    <parallel id="S">
+      <history id="hq" type="deep"><transition target="v1"/></history>
+      <state id="U" initial="u1"><state id="u1"/></state>
+      <state id="V" initial="v1"><state id="v1"><transition event="w" target="h0"/></state></state>
+    </parallel>
+  </state>
+</state>"#;
+
+/// Section 3.11 of the Recommendation allows no target to lie below another
+/// one. `resolve` admits these rows, since only the records show it, and the
+/// microstep is refused whether or not the states it would enter are a legal
+/// configuration. A row that names one of the history states alone, or
+/// beside a state apart from it, is taken.
+#[test]
+fn a_target_below_another_one_after_replacement_is_refused() {
+    let cases = [
+        (ABOVE_ANOTHER, "P", "Q", "e", "Q"),
+        (ABOVE_REGION, "P", "W", "e", "W"),
+        (ABOVE_BY_DEFAULT, "W", "v1", "w", "U"),
+    ];
+    for (body, initial, source, event, upper) in cases {
+        let ir = lower(body, initial);
+        let m = machine(&ir);
+        let env = env();
+        let row = ir
+            .transitions
+            .iter()
+            .position(|t| ir.states[t.source.index()].id == source)
+            .expect("the refused row");
+        let expected = format!(
+            "transitions {row} enter targets that are not legal together: \
+             a target with another target below it '{upper}'"
+        );
+        let stepped = m
+            .step(&drive(&ir, &[]), &Event::new(event), &env)
+            .map(|r| r.configuration.active)
+            .map_err(|e| e.to_string());
+        assert_eq!(stepped, Err(expected.clone()), "step from {source}");
+        let held = m.initial_held(&env).expect("initial").held;
+        let held = m
+            .step_held(held, &Event::new(event), &env)
+            .map(|r| m.configuration_of(&r.held).expect("its own").active)
+            .map_err(|e| e.to_string());
+        assert_eq!(held, Err(expected), "step_held from {source}");
+    }
+    let ir = lower(ABOVE_ANOTHER, "P");
+    for (event, child) in [("alone", "q1"), ("beside", "q2")] {
+        let next = drive(&ir, &[event]);
+        assert_eq!(active(&next), ["P", "R", "Q", child, "b"], "{event}");
+    }
+}
+
 /// `resolve` admits both rows, since some records make each list legal.
 /// `step` and `step_held` refuse the microstep that would give `Q` two
 /// active children.
@@ -3353,6 +3450,133 @@ fn a_chart_whose_first_entry_raises_inside_an_if_starts_through_begin_initial() 
         .expect("resume")
         .expect("the reported event is taken");
     assert_eq!(active(next.configuration()), ["t"]);
+}
+
+/// The names of the events the microsteps from `micro` on take, each action
+/// at an index of `skipped` in the first microstep not run by the caller.
+fn events_after_skipping(
+    machine: &Machine<&ResolvedChart>,
+    mut micro: scxml::interpret::Micro,
+    skipped: &[usize],
+) -> Vec<String> {
+    for &index in skipped {
+        micro.skip(index);
+    }
+    let mut events = Vec::new();
+    while let Some(next) = machine.resume(micro, &[], &env()).expect("resume") {
+        if let Some(event) = next.microstep().and_then(|m| m.event.as_ref()) {
+            events.push(event.name.to_string());
+        }
+        micro = next;
+    }
+    events
+}
+
+#[test]
+fn an_action_the_caller_skips_raises_no_event() {
+    // Section 4.9: when an element of a block fails, the rest of the block is
+    // not processed. The caller sees the failure, so it names the actions it
+    // did not run, and the events they would have raised are not queued.
+    let ir = lower(
+        r##"<state id="idle"><transition event="start" target="s"/></state>
+            <state id="s">
+              <onentry>
+                <assign location="nowhere" expr="1"/>
+                <raise event="a"/>
+                <send event="b" target="#_internal"/>
+              </onentry>
+              <transition event="*"/>
+            </state>"##,
+        "idle",
+    );
+    let machine = machine(&ir);
+    let idle = start(&ir);
+    let micro = machine
+        .begin(&idle, &Event::new("start"), &env())
+        .expect("begin");
+    assert_eq!(micro.actions().len(), 3);
+    let after = |skipped: &[usize]| events_after_skipping(&machine, micro.clone(), skipped);
+    assert_eq!(after(&[]), ["a", "b"]);
+    assert_eq!(after(&[0, 1, 2]), Vec::<String>::new());
+    assert_eq!(after(&[2]), ["a"]);
+    assert_eq!(after(&[1]), ["b"]);
+    // An action that raises nothing, one named twice, and an index past the
+    // list change nothing.
+    assert_eq!(after(&[0]), ["a", "b"]);
+    assert_eq!(after(&[1, 1]), ["b"]);
+    assert_eq!(after(&[3]), ["a", "b"]);
+}
+
+#[test]
+fn skipping_the_last_entry_action_keeps_the_done_event_that_follows_it() {
+    let ir = lower(
+        r#"<state id="idle"><transition event="start" target="p"/></state>
+           <state id="p" initial="f">
+             <final id="f"><onentry><raise event="a"/></onentry></final>
+             <transition event="*"/>
+           </state>"#,
+        "idle",
+    );
+    let machine = machine(&ir);
+    let idle = start(&ir);
+    let micro = machine
+        .begin(&idle, &Event::new("start"), &env())
+        .expect("begin");
+    let after = |skipped: &[usize]| events_after_skipping(&machine, micro.clone(), skipped);
+    assert_eq!(after(&[]), ["a", "done.state.p"]);
+    assert_eq!(after(&[0]), ["done.state.p"]);
+    assert_eq!(after(&[0, 0]), ["done.state.p"]);
+}
+
+#[test]
+fn an_event_raised_between_two_actions_is_queued_at_its_place() {
+    // Appendix D, `enterStates`: the `<donedata>` of a final state is
+    // evaluated after its `onentry`, before `done.state.<id>` is queued, so
+    // its error comes first.
+    let ir = lower(
+        r#"<state id="idle"><transition event="start" target="p"/></state>
+           <state id="p" initial="f">
+             <final id="f"><onentry><raise event="a"/><raise event="b"/></onentry></final>
+             <transition event="*"/>
+           </state>"#,
+        "idle",
+    );
+    let machine = machine(&ir);
+    let idle = start(&ir);
+    let after = |raised: &[(usize, &str)], ir: &ResolvedChart, at: &Configuration| {
+        let machine = self::machine(ir);
+        let mut micro = machine
+            .begin(at, &Event::new("start"), &env())
+            .expect("begin");
+        for (index, name) in raised {
+            micro.raise_before(*index, Event::new(*name));
+        }
+        events_after_skipping(&machine, micro, &[])
+    };
+    let taken = |raised: &[(usize, &str)]| after(raised, &ir, &idle);
+    assert_eq!(machine.ir().actions.len(), 2);
+    assert_eq!(taken(&[]), ["a", "b", "done.state.p"]);
+    assert_eq!(taken(&[(0, "x")]), ["x", "a", "b", "done.state.p"]);
+    assert_eq!(taken(&[(1, "x")]), ["a", "x", "b", "done.state.p"]);
+    assert_eq!(taken(&[(2, "x")]), ["a", "b", "x", "done.state.p"]);
+    assert_eq!(taken(&[(9, "x")]), ["a", "b", "x", "done.state.p"]);
+    assert_eq!(
+        taken(&[(2, "x"), (0, "y"), (2, "z")]),
+        ["y", "a", "b", "x", "z", "done.state.p"]
+    );
+    // With no action in the microstep the event still comes first.
+    let bare = lower(
+        r#"<state id="idle"><transition event="start" target="q"/></state>
+           <state id="q" initial="g">
+             <final id="g"/>
+             <transition event="*"/>
+           </state>"#,
+        "idle",
+    );
+    assert_eq!(
+        after(&[(0, "x")], &bare, &start(&bare)),
+        ["x", "done.state.q"]
+    );
 }
 
 #[test]

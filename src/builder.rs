@@ -440,6 +440,35 @@ mod tests {
     }
 
     #[test]
+    fn a_final_state_takes_its_actions_at_the_top_and_as_a_child() {
+        let chart = StatechartBuilder::new("main")
+            .compound("main", "a", |c| {
+                c.state("a", |s| {
+                    s.on_event("next", "end");
+                });
+                c.final_state_with("end", |s| {
+                    s.on_entry(Action::raise("entered"));
+                    s.on_exit(Action::raise("left"));
+                });
+                c.on_event("stop", "over");
+            })
+            .final_state_with("over", |s| {
+                s.on_entry(Action::raise("over"));
+            })
+            .build();
+
+        let mut end = State::final_state("end");
+        end.on_entry = vec![Action::raise("entered")];
+        end.on_exit = vec![Action::raise("left")];
+        let mut over = State::final_state("over");
+        over.on_entry = vec![Action::raise("over")];
+        assert_eq!(chart.states[0].children.len(), 2);
+        assert_eq!(chart.states[0].children[1], end);
+        assert_eq!(chart.states[1], over);
+        validate(&chart).unwrap();
+    }
+
+    #[test]
     fn builder_with_delay_and_quorum() {
         let chart = StatechartBuilder::new("pending")
             .state("pending", |s| {

@@ -79,8 +79,10 @@
 //!    `docs/appendix-d.md`, item 5).
 //!
 //!    `resolve` admits some lists that a history record can make illegal.
-//!    A microstep whose entry would leave a configuration that is not legal
-//!    is refused as [`StepError::IllegalEntry`] before it enters anything.
+//!    A microstep whose entry would leave a configuration that is not legal,
+//!    or that takes a transition with one target below another once each
+//!    history state is replaced, is refused as [`StepError::IllegalEntry`]
+//!    before it enters anything.
 //!
 //!    For each state entered, in document order: its `onentry`; then, for a
 //!    compound state entered by default, the content of its `<initial>`;
@@ -192,6 +194,17 @@
 //!   the step ([`StepError::Guard`]) by default; under
 //!   [`Limits::with_guard_errors_as_false`] the interpreter takes it as
 //!   false and queues `error.execution` itself, as the standard does;
+//! - the data of an event. An internal event the caller did not report itself,
+//!   such as `done.state.<id>` for a final state with a `<donedata>` or a send
+//!   to `#_internal` with params, comes back as its name in
+//!   [`Microstep::event`]: the caller keeps the data by name, in the order
+//!   the events were queued;
+//! - `In()` inside executable content. Content runs while states are exited
+//!   and entered (section 3.13: a state leaves the configuration after its
+//!   `onexit`, and joins it before its `onentry`), and the configuration a
+//!   microstep returns is the one after it. The caller takes the states exited
+//!   and entered so far from [`Microstep::exited`] and
+//!   [`Microstep::entered`];
 //! - delay scheduling ([`StepResult::timers`], [`Machine::fire`]);
 //! - content below `<if>` and `<foreach>` that raises an event or sends to
 //!   `#_internal`. [`Machine::step`], [`Machine::fire`] and
@@ -199,6 +212,11 @@
 //!   [`Machine::needs_content`]). The caller runs it between
 //!   [`Machine::begin_initial`] or [`Machine::begin`] and
 //!   [`Machine::resume`], and reports what it raised as [`Raised`];
+//! - what a failed action ends: the rest of its block is not run (section
+//!   4.9), so the caller passes each action it leaves out to [`Micro::skip`],
+//!   which drops the event the interpreter queued for it;
+//! - errors between two actions, in a data item or in a `<donedata>`: the
+//!   caller reports them with [`Micro::raise_before`];
 //! - guards that read what the macrostep writes, through `begin` and
 //!   `resume` (above);
 //! - approvals, answered by [`GuardEvaluator::quorum_met`].
@@ -605,7 +623,7 @@ pub struct Micro {
     outcome: Outcome,
     blocked: Vec<Blocked>,
     queue: VecDeque<Event>,
-    produced: Vec<(usize, Event)>,
+    produced: Vec<Produced>,
     count: usize,
     trace: Vec<TransitionId>,
 }
@@ -639,6 +657,131 @@ impl Micro {
     pub fn blocked(&self) -> &[Blocked] {
         &self.blocked
     }
+
+    /// Record that the caller did not run the action at `index` of
+    /// [`actions`](Self::actions), or that it failed: the event the
+    /// interpreter queued for it is not queued when the step resumes. An
+    /// action that queues no event, and an index past the list, change
+    /// nothing.
+    ///
+    /// When an element of a block of executable content fails, the standard
+    /// has the rest of the block not run (section 4.9). The caller runs the
+    /// content, so it alone sees the failure: it skips the actions after the
+    /// failing one, up to the end of the block, and reports the error event
+    /// as [`Raised`]. A block is the content of one transition, of one
+    /// `<initial>` or history default, or of a state's `<onentry>` or
+    /// `<onexit>`; several `<onentry>` or `<onexit>` elements of one state
+    /// are read into one list, so they are one block here.
+    ///
+    /// ```rust
+    /// # #[cfg(feature = "xml")]
+    /// # {
+    /// use scxml::interpret::{Env, Event, Machine, Raised, guards_by_text};
+    /// use scxml::{parse_xml, resolve};
+    ///
+    /// let ir = resolve(&parse_xml(r#"
+    ///     <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s">
+    ///         <state id="s">
+    ///             <onentry><assign location="total" expr="1 / 0"/><raise event="counted"/></onentry>
+    ///             <transition event="error.execution" target="failed"/>
+    ///             <transition event="counted" target="counted"/>
+    ///         </state>
+    ///         <state id="failed"><transition event="counted" target="counted"/></state>
+    ///         <state id="counted"/>
+    ///     </scxml>
+    /// "#).unwrap()).unwrap();
+    /// let machine = Machine::try_new(&ir).unwrap();
+    /// let guards = guards_by_text(|_| true, |_| true);
+    /// let env = Env::new(&guards);
+    /// let mut micro = machine.begin_initial(&env).unwrap();
+    /// // The assignment, action 0, fails, so the raise after it does not run.
+    /// micro.skip(1);
+    /// let error = Raised { after: 0, event: Event::new("error.execution") };
+    /// let next = machine.resume(micro, &[error], &env).unwrap().unwrap();
+    /// assert_eq!(next.configuration().active, ["failed"]);
+    /// assert!(machine.resume(next, &[], &env).unwrap().is_none());
+    /// # }
+    /// ```
+    pub fn skip(&mut self, index: usize) {
+        self.produced
+            .retain(|p| p.by != By::Action || p.after.checked_sub(1) != Some(index));
+    }
+
+    /// Report an event no action raised: it is queued before the events of
+    /// the action at `index` of [`actions`](Self::actions) and of those after
+    /// it, and before a `done.state.<id>` queued at that place. Events
+    /// reported at one place keep the order of the calls. An `index` past
+    /// the list reports the event after the last action.
+    ///
+    /// It is for what the caller evaluates between two actions, which
+    /// [`Raised`] cannot place: an error in a data item, bound before the
+    /// first action, or in the `<donedata>` of a final state, evaluated after
+    /// that state's `onentry` and before its `done.state.<id>` is queued
+    /// (Appendix D, `enterStates`).
+    ///
+    /// ```rust
+    /// # #[cfg(feature = "xml")]
+    /// # {
+    /// use scxml::interpret::{Env, Event, Machine, guards_by_text};
+    /// use scxml::{parse_xml, resolve};
+    ///
+    /// let ir = resolve(&parse_xml(r#"
+    ///     <scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s">
+    ///         <state id="s" initial="end">
+    ///             <final id="end"><donedata><param name="total" expr="1 / 0"/></donedata></final>
+    ///             <transition event="error.execution" target="failed"/>
+    ///             <transition event="done.state.s" target="done"/>
+    ///         </state>
+    ///         <state id="failed"/>
+    ///         <state id="done"/>
+    ///     </scxml>
+    /// "#).unwrap()).unwrap();
+    /// let machine = Machine::try_new(&ir).unwrap();
+    /// let guards = guards_by_text(|_| true, |_| true);
+    /// let env = Env::new(&guards);
+    /// let mut micro = machine.begin_initial(&env).unwrap();
+    /// // The caller evaluates the `<donedata>` of `end`, which fails.
+    /// micro.raise_before(0, Event::new("error.execution"));
+    /// let next = machine.resume(micro, &[], &env).unwrap().unwrap();
+    /// assert_eq!(next.configuration().active, ["failed"]);
+    /// # }
+    /// ```
+    pub fn raise_before(&mut self, index: usize, event: Event) {
+        let after = index.min(self.actions.len());
+        let at = self
+            .produced
+            .partition_point(|p| p.after < after || (p.after == after && p.by != By::Engine));
+        self.produced.insert(
+            at,
+            Produced {
+                after,
+                by: By::Caller,
+                event,
+            },
+        );
+    }
+}
+
+/// What raised an internal event of a microstep.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum By {
+    /// The last action before it, whose event the interpreter queues.
+    Action,
+    /// The caller, through [`Micro::raise_before`].
+    Caller,
+    /// The interpreter: `done.state.<id>` and `error.execution`.
+    Engine,
+}
+
+/// An internal event of a microstep, queued when the step resumes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Produced {
+    /// The number of the microstep's actions before it.
+    after: usize,
+    /// What raised it.
+    by: By,
+    /// The event.
+    event: Event,
 }
 
 /// An event the caller's actions raised while it ran a microstep's actions:
@@ -1271,6 +1414,15 @@ fn entering(transitions: &[TransitionId]) -> String {
     }
 }
 
+/// What an illegal entry of this `reason` enters, for its text.
+fn entered(reason: &str) -> &'static str {
+    if reason == check::TARGET_BELOW {
+        "targets that are not legal together"
+    } else {
+        "a configuration that is not legal"
+    }
+}
+
 /// Why a step refused.
 ///
 /// Its text shows every id and message of the input escaped and cut at 64
@@ -1376,21 +1528,27 @@ pub enum StepError {
         /// The state it names, when the fault is one state's.
         state: Option<CompactString>,
     },
-    /// A microstep would enter a configuration that is not legal, because
-    /// the records or defaults that replace the history states of a list
-    /// give a state the wrong active children. `resolve` admits such a list
-    /// when some records make it legal. The microstep enters nothing.
+    /// A microstep would enter a configuration that is not legal, or takes a
+    /// transition with a target below another one, because of the records or
+    /// defaults that replace the history states of a list. Section 3.11 of
+    /// the Recommendation allows neither, and the second is refused also
+    /// where the states entered would be a legal configuration. `resolve`
+    /// admits such a list when some records make it legal. The microstep
+    /// enters nothing.
     #[error(
-        "{} a configuration that is not legal: {reason}{}",
+        "{} {}: {reason}{}",
         entering(.transitions),
+        entered(.reason),
         .state.as_ref().map(|s| format!(" '{}'", bounded(s))).unwrap_or_default()
     )]
     IllegalEntry {
         /// The transitions of the microstep; none for the chart's first entry.
         transitions: Vec<TransitionId>,
-        /// What is wrong, in the words of [`Machine::check`].
+        /// What is wrong, in the words of [`Machine::check`], or that a
+        /// target has another target below it.
         reason: &'static str,
-        /// The state at fault; `None` for the chart's top level.
+        /// The state at fault, the upper one of two targets; `None` for the
+        /// chart's top level.
         state: Option<CompactString>,
     },
     /// [`Machine::restore`] or [`Machine::hold_snapshot`] was given a

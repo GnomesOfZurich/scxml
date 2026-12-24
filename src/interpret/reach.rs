@@ -92,8 +92,9 @@ impl GuardEvaluator for Unasked {
 /// state that an eventless transition with a guard that is never false
 /// leaves first. It never leaves out a state that a run enters, since a run's
 /// microstep takes conflict-free transitions, each of which the search
-/// takes alone, in some order. A move the interpreter refuses, on a chart
-/// the full tier of [`ResolvedChart::check`] would refuse, is not taken.
+/// takes alone, in some order. A move the interpreter refuses, as
+/// [`StepError::IllegalEntry`](super::StepError::IllegalEntry) on a chart
+/// `resolve` accepts, is not taken.
 ///
 /// Each pair is expanded once. The work is the pairs visited times the
 /// transitions of their active states, and [`ReachLimits::max_pairs`]

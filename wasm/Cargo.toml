@@ -13,7 +13,7 @@
 name = "scxml-wasm"
 # The root package's version: scripts/ci/check-release-agreement.sh refuses
 # a release while the two differ, and the npm package takes it from here.
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.88"
 # wasm-pack writes the licence and the repository into package.json; the

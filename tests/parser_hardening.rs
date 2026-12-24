@@ -1599,6 +1599,7 @@ fn inline_data_content_is_kept() {
     for (data, attribute) in [
         (r#"<data id="x" expr="1">2</data>"#, "expr"),
         (r#"<data id="x" src="f.json">2</data>"#, "src"),
+        (r#"<data id="x" expr="1" src="f.json"/>"#, "src"),
     ] {
         let xml = data_chart(&format!("<datamodel>{data}</datamodel>"), "");
         assert_eq!(
@@ -1890,6 +1891,32 @@ fn assign_content_done_data_and_the_chart_script_are_read() {
 }
 
 #[test]
+fn a_foreach_or_cancel_without_its_required_attribute_is_refused() {
+    // Sections 4.6.2 and 6.3.1. Previously: each was read as an empty text.
+    for (content, element, attribute) in [
+        (r#"<foreach item="x"/>"#, "foreach", "array"),
+        (r#"<foreach array="xs"/>"#, "foreach", "item"),
+        (r#"<foreach array="xs"><log/></foreach>"#, "foreach", "item"),
+        ("<cancel/>", "cancel", "sendid"),
+    ] {
+        assert_eq!(
+            parse_xml(&in_onentry(content)),
+            Err(ScxmlError::MissingAttribute { element, attribute }),
+            "{content}"
+        );
+    }
+    // Written and empty is the caller's to judge, and `index` is optional.
+    for content in [
+        r#"<foreach array="" item=""/>"#,
+        r#"<foreach array="xs" item="x"/>"#,
+        r#"<cancel sendid=""/>"#,
+        r#"<cancel sendidexpr="last"/>"#,
+    ] {
+        assert!(parse_xml(&in_onentry(content)).is_ok(), "{content}");
+    }
+}
+
+#[test]
 fn both_of_a_pair_are_refused() {
     // Previously: the second was read or skipped.
     let attribute = |element: &str, attribute: &str| {
@@ -2169,7 +2196,13 @@ fn spans_slice_the_source_at_each_start_tag() {
             }
             .unwrap();
             assert!(xml[span.offset..].starts_with("<transition"), "{}", node.id);
+            assert!(xml[span.range()].ends_with('>'), "{}", node.id);
+            assert_eq!(xml[span.range()].matches('>').count(), 1, "{}", node.id);
             assert_eq!(counted(&xml, span.offset), (span.line, span.column));
+            assert_eq!(
+                counted(&xml, span.end.offset),
+                (span.end.line, span.end.column)
+            );
         }
     }
 }
@@ -2250,7 +2283,8 @@ fn span_of_names_the_line_of_an_unknown_target() {
     );
     assert_eq!(scxml::validate_all(&parsed.chart)[0], error);
     let span = parsed.spans.span_of(&error).unwrap();
-    assert_eq!((span.line, span.column), (7, 5));
+    assert_eq!((span.line, span.column), (7, 36));
+    assert_eq!(&xml[span.range()], "nowhere");
     assert_eq!(parsed.spans.span_of(&ScxmlError::Xml("x".into())), None);
 }
 
@@ -3606,5 +3640,67 @@ fn a_prefix_declared_with_the_empty_namespace_name_is_refused() {
     // The default namespace may be undeclared.
     for xml in in_every_place(r#"<e xmlns=""/>"#) {
         assert!(parse_xml(&xml).is_ok(), "{xml}");
+    }
+}
+
+#[test]
+fn content_kept_as_written_is_the_same_after_a_byte_order_mark() {
+    // Previously: the slice of the source was three bytes off.
+    let xml = in_state(r#"<datamodel><data id="d">123456</data></datamodel>"#);
+    let chart = parse_xml(&format!("\u{feff}{xml}")).expect("the document reads");
+    assert_eq!(chart, parse_xml(&xml).expect("the document reads"));
+    // One mark is a signature; a second is text before the document element.
+    refused_as_text(&format!("\u{feff}\u{feff}{xml}"));
+}
+
+/// The state that an attribute of its own tag is reported for has the id the
+/// reader gives it, not the text that writes the id.
+#[test]
+fn an_attribute_is_reported_for_the_id_its_state_is_read_with() {
+    let chart = |attribute: &str| {
+        format!(
+            "<scxml xmlns=\"http://www.w3.org/2005/07/scxml\" xmlns:p=\"urn:p\"><state id=\"&#9;s&#x32; \" {attribute}=\"1\"/></scxml>"
+        )
+    };
+    let refused = scxml::parse_xml(&chart("x")).expect_err("x is no attribute of a state");
+    assert_eq!(
+        refused,
+        ScxmlError::UnexpectedAttribute {
+            element: "state".into(),
+            attribute: "x".into(),
+            state: Some("s2".into()),
+        }
+    );
+    let parsed = scxml::parse_xml_with(&chart("p:x"), &scxml::XmlOptions::default());
+    assert_eq!(
+        parsed.expect("p:x is skipped").warnings,
+        [scxml::Warning::SkippedAttribute {
+            element: "state".into(),
+            attribute: "p:x".into(),
+            state: Some("s2".into()),
+        }]
+    );
+}
+
+/// serde's column of a lone surrogate can lie inside the character after it.
+/// The refusal gives the place all the same, on the first line and below it.
+#[cfg(feature = "json")]
+#[test]
+fn a_lone_surrogate_before_a_wide_character_is_refused_with_its_place() {
+    for wide in ["é", "語", "🦀"] {
+        for escape in ["\\uD800", "\\uDC00", "\\uD800\\u0041"] {
+            for start in ["", "\n", "\n\n  "] {
+                let chart = format!("{start}{{\"name\":\"{escape}{wide}\",\"states\":[]}}");
+                let limits = scxml::sanitize::InputLimits::default();
+                for refusal in [
+                    scxml::parse_json(&chart),
+                    scxml::sanitize::parse_json_untrusted(&chart, &limits),
+                ] {
+                    let text = refusal.expect_err("a lone surrogate").to_string();
+                    let line = 1 + start.matches('\n').count();
+                    assert!(text.contains(&format!(" at line {line} column ")), "{text}");
+                }
+            }
+        }
     }
 }

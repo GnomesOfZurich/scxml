@@ -527,6 +527,43 @@ pub(crate) fn parents_default(index: &IrIndex<'_>, h: usize) -> Vec<usize> {
         .map_or_else(Vec::new, |p| default_of_parent(index, p.index()))
 }
 
+/// Whether some records may put one of the states that replace `targets`
+/// below another, so that an engine compares them at each microstep that
+/// takes the row. What replaces a history state lies below its parent, so a
+/// list is safe when the subtrees of its states, that of the parent for a
+/// history state, are apart; and so must be the lists of the defaults the
+/// history states write, each read once.
+#[cfg(any(feature = "codegen", feature = "interpret"))]
+pub(crate) fn may_overlap(index: &IrIndex<'_>, targets: &[StateId]) -> bool {
+    let mut seen = HashSet::new();
+    let mut lists = vec![targets];
+    while let Some(list) = lists.pop() {
+        let mut spans = Vec::new();
+        for &t in list {
+            let Some(state) = index.states().get(t.index()) else {
+                continue;
+            };
+            let top = if matches!(state.kind, StateKind::History(_)) {
+                if seen.insert(t.index())
+                    && let Some(HistoryDefaultTargets::Written { targets, .. }) =
+                        state.history_default.as_ref().map(|d| &d.targets)
+                {
+                    lists.push(targets);
+                }
+                index.parent(t).unwrap_or(t)
+            } else {
+                t
+            };
+            spans.push((top.index(), index.subtree_end(top).unwrap_or(0)));
+        }
+        spans.sort_unstable();
+        if spans.windows(2).any(|w| w[1].0 < w[0].1) {
+            return true;
+        }
+    }
+    false
+}
+
 /// The states a history child of the state at `p` enters by default when it
 /// writes no transition: a compound state's initial states ([`initial_of`]),
 /// or, when they name a history state, its first child that is not a history

@@ -4,4 +4,4 @@
 #
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
-cc 2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a # the kept seed of the_kept_seed_of_this_file_is_replayed_first: every run replays it before it draws a case
+cc 2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a # the kept seed of the_kept_seed_of_this_file_is_replayed: every run replays it before it draws a case

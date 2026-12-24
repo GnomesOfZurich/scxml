@@ -201,7 +201,7 @@ pub struct Invoke {
     /// The `namelist` or the `<param>` children.
     #[serde(default)]
     pub data: InvokeData,
-    /// The `<finalize>` content.
+    /// The `<finalize>` content; an empty `<finalize>` reads as none.
     #[serde(default)]
     #[cfg_attr(feature = "rkyv", rkyv(omit_bounds))]
     pub finalize: Vec<Action>,

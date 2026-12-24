@@ -6,9 +6,13 @@ What each part of the crate does, with examples. The API reference is on [docs.r
 
 Parse W3C SCXML XML and JSON (feature `json`) into a typed model: `<state>`, `<parallel>`, `<final>`, `<history>`, `<transition>`, `<onentry>`, `<onexit>`, `<datamodel>`, and all W3C executable content (`<if>`, `<foreach>`, `<script>`, `<invoke>`, `<cancel>`). Executable content is kept as action descriptors for round-trip fidelity and never evaluated.
 
+The XML reader keeps source positions. `parse_xml_with` returns a `SpanTable` beside the chart: the range, start and end, of each state, transition and action, of each id and reference to it, and of what a validation error (`span_of`) or a warning (`span_of_warning`, `warning`) is about. `state_at` gives the innermost state around a place. `parse_xml_located` gives the range of a refusal. `parse_xml` records none of it. The JSON and XState readers keep no source positions; their syntax errors name a line and column, or a JSON Pointer, in their text.
+
 ## Validate
 
 Validate structure (duplicate ids, orphan targets, the initial state, final-state rules, compound and parallel rules) and liveness (BFS reachability from the initial state, deadlock detection that accounts for inherited transitions).
+
+`diagnose` reads and validates an XML document for a tool that shows an author what is wrong and where: every error and warning comes with its range in the source. Where `parse_xml` stops at the first refusal, `diagnose` records it and goes on, so a tag that is being written, an element left open or an end tag that does not match hides nothing after it. When a part of the document could not be read, the rules about what a chart lacks are silent. A limit ends the reading, and so does the 1,000th refusal.
 
 ## Resolve
 
@@ -39,6 +43,12 @@ With the `json` feature, `to_json` writes the IR (schema in `schema/resolved-cha
 ## Compose
 
 `compose::compose` places charts as the regions of one new parallel state. Each state id becomes `<part>.<id>` in states, targets, initial lists and `done.state.<id>` descriptors; guards, actions and other event names stay as written. It refuses an empty list of parts, a repeated state, data, send or invoke id, a chart script, and parts whose binding or data model language differ. The composed chart halts only if the caller adds a transition on the parallel state's done event to a top-level final state. `compose` does not validate the result; validate it as any other chart.
+
+## Cut and narrow
+
+`cut::cut` takes one state and everything below it out as a chart of its own. A transition that leaves the part goes to a new top-level final state, and the returned `Part` lists what crossed: the lists that lead out and in, the transitions around the part, the events raised outside that the part takes, and the ids of the data declared outside. While nothing crosses, a run of the part is the whole chart's run seen there. `Part::carries_over` says whether a finding of the part is one of the whole chart.
+
+`cut::narrow` takes a chart and one of its validation errors and returns the smallest part, of the state the error names or of one around it, that has the error in itself. An error no part has, such as a top-level state nothing enters, comes back as `OnlyInContext`. The module documentation has the rules and their limits.
 
 ## Export
 
@@ -146,6 +156,10 @@ assert_eq!(chart.initial, ["a"]);
 ```
 
 The threat model and the default limits are in [SECURITY.md](../SECURITY.md#threat-model).
+
+## Edit with a language server
+
+`lsp/` holds `scxml-lsp`, a language server for SCXML documents: diagnostics with ranges, an outline of the states with the findings in each, go to definition, find references and rename for state ids, hover, and completion. `editors/vscode/` holds the VS Code extension over it. [lsp/README.md](../lsp/README.md) says how to install it.
 
 ## Run in the browser
 

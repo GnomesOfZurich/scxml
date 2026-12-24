@@ -164,6 +164,20 @@ mod tests {
         assert!(std::ptr::eq(pairs[1].1, &chart.states[1]));
     }
 
+    #[test]
+    fn contains_says_whether_a_state_at_any_depth_has_the_id() {
+        let inner = State::compound("b", "c", vec![State::atomic("c")]);
+        let chart = Statechart::new("a", vec![State::compound("a", "b", vec![inner])]);
+        let index = StateIndex::new(&chart);
+        for id in ["a", "b", "c"] {
+            assert!(index.contains(id), "{id}");
+        }
+        for id in ["", "d", "A", "a.b"] {
+            assert!(!index.contains(id), "{id:?}");
+        }
+        assert!(!StateIndex::new(&Statechart::new("a", Vec::new())).contains("a"));
+    }
+
     /// The chain `ids[0] > ids[1] > ...`, each state the only child of the
     /// one before it.
     fn chain(ids: &[String]) -> Statechart {

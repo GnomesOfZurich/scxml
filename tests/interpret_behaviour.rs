@@ -3,7 +3,7 @@
 //! timers, one row per behaviour, each with its full ordered action list.
 
 use scxml::interpret::{
-    ActionRef, Blocked, Configuration, Env, Event, Machine, Phase, StepError, TimerRequest,
+    ActionRef, Blocked, Configuration, Env, Event, Machine, Micro, Phase, StepError, TimerRequest,
     guards_by_text,
 };
 use scxml::{ActionKind, ResolvedChart, parse_xml, resolve};
@@ -503,4 +503,100 @@ fn an_illegal_configuration_passed_to_step_is_refused_by_name() {
     );
     let legal = machine.initial(&env).expect("initial").configuration;
     assert!(machine.step(&legal, &Event::new("go"), &env).is_ok());
+}
+
+/// The events of a chart whose first entry runs a raise, a log and three
+/// raises, and then completes `p`, in the order the run takes them, after `edit` has changed
+/// what the first microstep queues.
+fn order_after(edit: fn(&mut Micro)) -> Vec<String> {
+    let ir = lower(
+        r#"<state id="p" initial="f">
+             <final id="f">
+               <onentry><raise event="e0"/><log label="l"/><raise event="e1"/><raise event="e2"/><raise event="e3"/></onentry>
+             </final>
+             <transition event="*"/>
+           </state>"#,
+        "p",
+    );
+    let machine = Machine::try_new(&ir).expect("admitted");
+    let guards = guards_by_text(|_| true, |_| true);
+    let env = Env::new(&guards);
+    let mut micro = machine.begin_initial(&env).expect("the run starts");
+    edit(&mut micro);
+    let mut order = Vec::new();
+    while let Some(next) = machine.resume(micro, &[], &env).expect("the step resumes") {
+        let event = next.microstep().and_then(|m| m.event.as_ref());
+        order.extend(event.map(|e| e.name.to_string()));
+        micro = next;
+    }
+    order
+}
+
+/// An event the caller reports between two actions comes after the events of
+/// the actions before that place, and before those of the actions after it
+/// and a `done.state.<id>` queued there.
+#[test]
+fn an_event_reported_before_an_action_is_taken_in_its_place() {
+    assert_eq!(
+        order_after(|_| ()),
+        ["e0", "e1", "e2", "e3", "done.state.p"]
+    );
+    for (order, edit) in [
+        (
+            ["x", "e0", "e1", "e2", "e3", "done.state.p"],
+            (|m| m.raise_before(0, Event::new("x"))) as fn(&mut Micro),
+        ),
+        (["e0", "x", "e1", "e2", "e3", "done.state.p"], |m| {
+            m.raise_before(1, Event::new("x"));
+        }),
+        // After the log, which queues nothing.
+        (["e0", "x", "e1", "e2", "e3", "done.state.p"], |m| {
+            m.raise_before(2, Event::new("x"));
+        }),
+        (["e0", "e1", "x", "e2", "e3", "done.state.p"], |m| {
+            m.raise_before(3, Event::new("x"));
+        }),
+        (["e0", "e1", "e2", "e3", "x", "done.state.p"], |m| {
+            m.raise_before(5, Event::new("x"));
+        }),
+        // Past the list, it is after the last action.
+        (["e0", "e1", "e2", "e3", "x", "done.state.p"], |m| {
+            m.raise_before(9, Event::new("x"));
+        }),
+    ] {
+        assert_eq!(order_after(edit), order);
+    }
+    // Two at one place keep the order of the calls.
+    assert_eq!(
+        order_after(|m| {
+            m.raise_before(1, Event::new("x"));
+            m.raise_before(1, Event::new("y"));
+        }),
+        ["e0", "x", "y", "e1", "e2", "e3", "done.state.p"]
+    );
+}
+
+/// A skipped action queues nothing; every other event stays in its place,
+/// the reported ones among them.
+#[test]
+fn a_skipped_action_takes_only_its_own_event_away() {
+    assert_eq!(
+        order_after(|m| m.skip(2)),
+        ["e0", "e2", "e3", "done.state.p"]
+    );
+    assert_eq!(
+        order_after(|m| m.skip(3)),
+        ["e0", "e1", "e3", "done.state.p"]
+    );
+    // The log queues nothing, and there is no action past the list.
+    for edit in [(|m| m.skip(1)) as fn(&mut Micro), |m| m.skip(5)] {
+        assert_eq!(order_after(edit), ["e0", "e1", "e2", "e3", "done.state.p"]);
+    }
+    assert_eq!(
+        order_after(|m| {
+            m.raise_before(1, Event::new("x"));
+            m.skip(0);
+        }),
+        ["x", "e1", "e2", "e3", "done.state.p"]
+    );
 }

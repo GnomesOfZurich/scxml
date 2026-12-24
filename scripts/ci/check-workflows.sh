@@ -97,10 +97,10 @@
 #     tests in the jobs test-parts-ubuntu, test-parts-macos and
 #     test-parts-windows, whose matrix rows pass their `gates` to matrix.sh
 #     and together run each step of that system once: every step of @tests
-#     on Linux, test-all-features, doctest-all-features and
-#     test-wasm-crate-xstate on macOS and Windows, a step that has parts
-#     (test-all-features.<part>) as its parts. A step left out, run in two
-#     rows or not one of the system's steps fails;
+#     on Linux, test-all-features, doctest-all-features,
+#     test-wasm-crate-xstate and test-lsp-crate on macOS and Windows, a step
+#     that has parts (test-all-features.<part>) as its parts. A step left
+#     out, run in two rows or not one of the system's steps fails;
 #   - when the tree has scripts/ci/coverage.sh, measures the coverage in a
 #     job of parts whose matrix rows pass their `part` to coverage.sh --part
 #     and together measure each part `coverage.sh --parts` names once, and
@@ -670,11 +670,11 @@ PY
   local u_rows m_rows w_rows parts_run listing list_exit
   parts_reset() {
     u_rows=("'@tests/proptest'" "'@tests/rest'" "'@tests/feature-sets'")
-    m_rows=("'@tests/proptest'" "'@tests/rest test-wasm-crate-xstate'")
-    w_rows=("'@tests/proptest'" "'@tests/rest test-wasm-crate-xstate'")
+    m_rows=("'@tests/proptest'" "'@tests/rest test-wasm-crate-xstate test-lsp-crate'")
+    w_rows=("'@tests/proptest'" "'@tests/rest test-wasm-crate-xstate test-lsp-crate'")
     parts_run='bash scripts/gates/matrix.sh "$RUNNER_TEMP/r" $GATES'
     list_exit=0
-    listing=$'@tests test-default\n@tests/feature-sets test-default\n@tests test-all-features\n@tests doctest-all-features\n@tests/rest doctest-all-features\n@tests test-wasm-crate-xstate\n@tests/feature-sets test-wasm-crate-xstate\nnamed test-all-features.proptest\n@tests/proptest test-all-features.proptest\nnamed test-all-features.rest\n@tests/rest test-all-features.rest'
+    listing=$'@tests test-default\n@tests/feature-sets test-default\n@tests test-all-features\n@tests doctest-all-features\n@tests/rest doctest-all-features\n@tests test-wasm-crate-xstate\n@tests/feature-sets test-wasm-crate-xstate\n@tests test-lsp-crate\n@tests/feature-sets test-lsp-crate\nnamed test-all-features.proptest\n@tests/proptest test-all-features.proptest\nnamed test-all-features.rest\n@tests/rest test-all-features.rest'
   }
   # parts_job <system> <row...>: a job of test parts with one row per gates value.
   parts_job() {
@@ -708,10 +708,11 @@ PY
   parts pass "test parts that run each step once"
   u_rows=("'@tests/proptest'" "'@tests/rest'"); parts fail "a Linux part dropped" "job 'test-parts-ubuntu' does not run test-default"
   w_rows=("'@tests/proptest'"); parts fail "a Windows part dropped" "job 'test-parts-windows' does not run test-all-features.rest"
+  m_rows=("'@tests/proptest'" "'@tests/rest test-wasm-crate-xstate'"); parts fail "the language server's tests left out on macOS" "job 'test-parts-macos' does not run test-lsp-crate"
   m_rows=("'@tests/proptest'" "'@tests/rest @tests/proptest test-wasm-crate-xstate'"); parts fail "a step in two rows" "job 'test-parts-macos' runs test-all-features.proptest in 2 rows"
   u_rows=("'@tests/proptest'" "'@tests/rest'" "'@tests/feature-sets'" "'@tests/feature-sets'"); parts fail "a part run twice" "job 'test-parts-ubuntu' runs test-default in 2 rows"
   u_rows=("'@tests/proptest'" "'@tests/rest'" "'@tests/feature-sets test-all-features'"); parts fail "a step with parts run whole beside its parts" "job 'test-parts-ubuntu' runs test-all-features, which is not one of its steps"
-  m_rows=("'@tests/proptest'" "'@tests/rest test-wasm-crate-xstate test-default'"); parts fail "a step the system does not run" "job 'test-parts-macos' runs test-default, which is not one of its steps"
+  m_rows=("'@tests/proptest'" "'@tests/rest test-wasm-crate-xstate test-lsp-crate test-default'"); parts fail "a step the system does not run" "job 'test-parts-macos' runs test-default, which is not one of its steps"
   u_rows=("'@tests/proptest'" "'@tests/rest'" "'@tests/nothing'"); parts fail "a part matrix.sh does not name" "runs '@tests/nothing', which scripts/gates/matrix.sh --list does not name"
   u_rows=("'@tests/proptest'" "'@tests/rest'" "''"); parts fail "a row with no gates" "a row of job 'test-parts-ubuntu' names no gates"
   only_systems="ubuntu macos"; parts fail "a system with no job of parts" "there is no job 'test-parts-windows'"

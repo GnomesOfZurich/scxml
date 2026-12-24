@@ -119,10 +119,10 @@ theorem mem_exitSet {cfg : List Nat} {r : Record} {ts : List Transition} {x : Na
     · simp_all
     · split <;> simp_all [mem_union]
 
-/-- The domain of a transition is the root or its source or a proper
-ancestor of its source. -/
-theorem domain_above {r : Record} {t : Transition} {a : Nat} (h : c.domain r t = some (.state a)) :
-    a = t.source ∨ a ∈ c.ancestors t.source := by
+/-- The domain of a transition is the root, the source of an internal
+transition, or a proper ancestor of its source. -/
+theorem domain_from {r : Record} {t : Transition} {a : Nat} (h : c.domain r t = some (.state a)) :
+    (a = t.source ∧ (t.type == .internal) = true) ∨ a ∈ c.ancestors t.source := by
   unfold domain at h
   dsimp only at h
   split at h
@@ -134,6 +134,12 @@ theorem domain_above {r : Record} {t : Transition} {a : Nat} (h : c.domain r t =
       · cases h
         exact Or.inr (List.mem_of_find?_eq_some ‹_›)
       · cases h
+
+/-- The domain of a transition is the root or its source or a proper
+ancestor of its source. -/
+theorem domain_above {r : Record} {t : Transition} {a : Nat} (h : c.domain r t = some (.state a)) :
+    a = t.source ∨ a ∈ c.ancestors t.source :=
+  (c.domain_from h).imp_left And.left
 
 /-- The exit set of one transition. -/
 theorem mem_exitSet_one {cfg : List Nat} {r : Record} {t : Transition} {x : Nat} :

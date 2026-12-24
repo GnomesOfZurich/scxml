@@ -39,6 +39,7 @@ fn input_limits_are_built_through_setters() {
     assert_eq!(defaults.max_targets(), 100_000);
     assert_eq!(defaults.max_targets_per_transition(), 100_000);
     assert_eq!(defaults.max_attribute_bytes(), 1_048_576);
+    assert_eq!(defaults.max_history_steps(), 1_000_000);
 
     let depth = Depth::new(7).unwrap();
     let limits = InputLimits::default()
@@ -49,7 +50,8 @@ fn input_limits_are_built_through_setters() {
         .with_max_actions(4)
         .with_max_targets(5)
         .with_max_targets_per_transition(6)
-        .with_max_attribute_bytes(8);
+        .with_max_attribute_bytes(8)
+        .with_max_history_steps(9);
     assert_eq!(limits.max_input_bytes(), 1);
     assert_eq!(limits.max_states(), 2);
     assert_eq!(limits.max_depth(), depth);
@@ -58,6 +60,7 @@ fn input_limits_are_built_through_setters() {
     assert_eq!(limits.max_targets(), 5);
     assert_eq!(limits.max_targets_per_transition(), 6);
     assert_eq!(limits.max_attribute_bytes(), 8);
+    assert_eq!(limits.max_history_steps(), 9);
     assert_ne!(limits, defaults);
     assert_eq!(defaults, InputLimits::default());
 }
@@ -2256,6 +2259,7 @@ fn resolve_refuses_by_name() {
     assert_eq!(defaults.max_rows(), 1_000_000);
     assert_eq!(defaults.max_entry_ids(), 10_000_000);
     assert_eq!(defaults.max_json_bytes(), 67_108_864);
+    assert_eq!(defaults.max_history_steps(), 1_000_000);
     let shallow = defaults
         .clone()
         .with_max_depth(Depth::new(3).expect("within the ceiling"));

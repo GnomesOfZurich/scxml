@@ -10,12 +10,12 @@ use compact_str::CompactString;
 
 use super::domain::{Taken, effective_domain, substitute};
 use super::{
-    ActionRef, Available, Blocked, Candidate, Configuration, Diagnosis, Env, Event, GuardContext,
-    Micro, Microstep, Outcome, Phase, Raised, Shown, Snapshot, StepError, StepResult, Verdict,
-    Written, check, content,
+    ActionRef, Available, Blocked, By, Candidate, Configuration, Diagnosis, Env, Event,
+    GuardContext, Micro, Microstep, Outcome, Phase, Produced, Raised, Shown, Snapshot, StepError,
+    StepResult, Verdict, Written, check, content,
 };
 use crate::model::{HistoryKind, StateKind};
-use crate::resolve::entry_exit::{Enter, initial_of, real_kids};
+use crate::resolve::entry_exit::{Enter, initial_of, may_overlap, real_kids};
 use crate::resolve::index::IndexTables;
 use crate::resolve::{
     ActionId, Domain, EventDescriptor, Fingerprint, IrError, IrIndex, IrTable, ResolveLimits,
@@ -523,12 +523,14 @@ impl LeanStepResult {
 
 /// What the machine finds of one row, or of the chart's initial entry, the
 /// first time a call needs it, and keeps: the compound states its entry set
-/// enters by default ([`Entering::defaults_of`]), and the leaves of its entry
-/// set ([`entry_leaves`]). Both are functions of the row alone.
+/// enters by default ([`Entering::defaults_of`]), the leaves of its entry set
+/// ([`entry_leaves`]), and whether its targets can stand for a state and one
+/// below it ([`may_overlap`]). Each is a function of the row alone.
 #[derive(Debug, Default)]
 struct Facts {
     by_default: OnceLock<Box<[usize]>>,
     leaves: OnceLock<Box<[StateId]>>,
+    may_overlap: OnceLock<bool>,
 }
 
 /// The facts of each row of `ir`, then of its initial entry, from `cell`,
@@ -1501,7 +1503,8 @@ impl<C: Borrow<ResolvedChart>> Machine<C> {
     /// actions, and of top-level sends to `#_internal` whose event is a
     /// value, itself, so a caller does not pass them again. The events of
     /// an action [`needs_content`](Self::needs_content) marks are the
-    /// caller's to pass.
+    /// caller's to pass. The event of an action the caller did not run is
+    /// left out by [`Micro::skip`] before the call.
     ///
     /// Guards and quorums are asked here, and the microstep counts against
     /// [`Limits::max_microsteps`](super::Limits::max_microsteps), as in a
@@ -1563,12 +1566,12 @@ impl<C: Borrow<ResolvedChart>> Machine<C> {
         let mut fresh: Vec<(usize, u8, Event)> = raised
             .iter()
             .map(|r| (r.after.saturating_add(1), 0, r.event.clone()))
-            .chain(micro.produced.into_iter().map(|(at, e)| (at, 1, e)))
+            .chain(micro.produced.into_iter().map(|p| (p.after, 1, p.event)))
             .collect();
         fresh.sort_by_key(|&(at, rank, _)| (at, rank));
         run.queue = micro.queue;
         for (_, _, event) in fresh {
-            run.enqueue(event)?;
+            run.enqueue(event, By::Engine)?;
         }
         if !run.advance()? {
             return Ok(None);
@@ -1625,8 +1628,9 @@ struct Run<'r> {
     /// step, which returns none.
     records: bool,
     /// For each internal event the current microstep queued, the number of
-    /// its actions before it; those events are the last of `queue`.
-    produced_at: Vec<usize>,
+    /// its actions before it and what raised it; those events are the last of
+    /// `queue`.
+    produced_at: Vec<(usize, By)>,
     /// The marks of the run's selections.
     marks: Lease<'r>,
     /// The machine's facts of each row, then of the chart's initial entry,
@@ -1836,7 +1840,7 @@ impl<'r> Run<'r> {
     ) -> Result<(Vec<Cand>, Vec<Blocked>, bool), StepError> {
         let (cands, blocked, failed) = self.choose(event)?;
         for _ in 0..failed {
-            self.enqueue(Event::new(ERROR_EXECUTION))?;
+            self.enqueue(Event::new(ERROR_EXECUTION), By::Engine)?;
         }
         Ok((cands, blocked, failed > 0))
     }
@@ -2243,7 +2247,7 @@ impl<'r> Run<'r> {
             if self.queues.get(id.index()).copied().unwrap_or(false)
                 && let Some(event) = content::queued_event(action)
             {
-                self.enqueue(Event::new(event.clone()))?;
+                self.enqueue(Event::new(event.clone()), By::Action)?;
             }
         }
         Ok(())
@@ -2264,13 +2268,14 @@ impl<'r> Run<'r> {
         }
     }
 
-    /// Queue an internal event, refusing one past the bound.
-    fn enqueue(&mut self, event: Event) -> Result<(), StepError> {
+    /// Queue an internal event, refusing one past the bound. `by` says what
+    /// raised it.
+    fn enqueue(&mut self, event: Event, by: By) -> Result<(), StepError> {
         let bound = self.env.limits.max_queued_events();
         if self.queue.len() >= bound {
             return Err(StepError::TooManyQueuedEvents { bound });
         }
-        self.produced_at.push(self.actions.len());
+        self.produced_at.push((self.actions.len(), by));
         self.queue.push_back(event);
         Ok(())
     }
@@ -2379,8 +2384,12 @@ impl<'r> Run<'r> {
 
     /// Refuse the microstep of `cands` as [`StepError::IllegalEntry`] when
     /// the states it enters, `entered`, with the active states its exits
-    /// left, are not a legal configuration. `start` marks the chart's first
-    /// entry, which has no candidate.
+    /// left, are not a legal configuration, or when the targets of a
+    /// candidate, each history state replaced, hold a state and one below it
+    /// ([`target_below`](Self::target_below)), which section 3.11 does not
+    /// allow even where the states entered are legal. `start` marks the
+    /// chart's first entry, which has no candidate: `resolve` refuses every
+    /// initial list some records make so.
     ///
     /// The configuration before the microstep is legal, so only the states
     /// whose children change are read, in this order: the domain of each
@@ -2390,7 +2399,8 @@ impl<'r> Run<'r> {
     /// active parent. The active states below a state are one range of each
     /// set ([`below`](Self::below)), so a compound state costs two lookups,
     /// the work is linear in the states entered and their regions, and
-    /// nothing is allocated unless the microstep is refused.
+    /// nothing is allocated unless the microstep is refused or the targets of
+    /// a candidate can overlap.
     fn check_entry(
         &self,
         cands: &[Cand],
@@ -2453,7 +2463,52 @@ impl<'r> Run<'r> {
             }
             kids(s)?;
         }
+        for c in cands {
+            if let Some(s) = self.target_below(c)? {
+                return refuse(check::TARGET_BELOW, Some(s));
+            }
+        }
         Ok(())
+    }
+
+    /// The first state, in document order, among the targets of `c` that has
+    /// another one below it, each history state replaced by its record after
+    /// the exits or by its default; `None` when they lie apart, as they do
+    /// under every record on a row whose facts say so ([`may_overlap`]). The
+    /// states are sorted, and one with another of them below it is followed
+    /// by one, its subtree being one run of positions.
+    fn target_below(&self, c: &Cand) -> Result<Option<usize>, StepError> {
+        let row = self.row(c)?;
+        let holder = Holder::Transition(c.transition);
+        let read = || may_overlap(&self.index, &row.targets);
+        let overlaps = facts_table(self.facts, self.ir)
+            .get(c.transition.index())
+            .map_or_else(read, |facts| *facts.may_overlap.get_or_init(read));
+        if !overlaps {
+            return Ok(None);
+        }
+        let mut states = Vec::new();
+        substitute(
+            &self.index,
+            &self.history,
+            &row.targets,
+            holder,
+            |taken| match taken {
+                Taken::State(s) => states.push(s),
+                Taken::Record(record) => states.extend(record.iter().copied()),
+                Taken::Default(..) => {}
+            },
+        )?;
+        states.sort_unstable();
+        states.dedup();
+        for pair in states.windows(2) {
+            if let &[upper, next] = pair
+                && self.below(upper, holder)?.contains(&next)
+            {
+                return Ok(Some(upper));
+            }
+        }
+        Ok(None)
     }
 
     /// Enter the states of `entered` in document order, as Appendix D's
@@ -2513,7 +2568,7 @@ impl<'r> Run<'r> {
                 continue;
             };
             let parent = self.state(p, Holder::State(s))?;
-            self.enqueue(self.done_event(p.index(), &parent.id))?;
+            self.enqueue(self.done_event(p.index(), &parent.id), By::Engine)?;
             let mut below = p;
             while let Some(g) = self.index.parent(below) {
                 let grand = self.state(g, Holder::State(below.index()))?;
@@ -2522,7 +2577,7 @@ impl<'r> Run<'r> {
                 {
                     break;
                 }
-                self.enqueue(self.done_event(g.index(), &grand.id))?;
+                self.enqueue(self.done_event(g.index(), &grand.id), By::Engine)?;
                 below = g;
             }
         }
@@ -2640,7 +2695,12 @@ impl<'r> Run<'r> {
             outcome,
             blocked,
             queue: self.queue,
-            produced: self.produced_at.into_iter().zip(fresh).collect(),
+            produced: self
+                .produced_at
+                .into_iter()
+                .zip(fresh)
+                .map(|((after, by), event)| Produced { after, by, event })
+                .collect(),
             count: self.micro,
             trace: self.trace,
         })

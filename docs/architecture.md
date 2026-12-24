@@ -112,6 +112,7 @@ src/
   validate/           - structural, liveness and semantic checks, warnings, ValidationReport
   resolve/            - ResolvedChart: the executable IR (transition table, exit and entry sets, canonical form, check, JSON, fingerprint, SourceMap, MoveMap)
   compose.rs          - charts as the regions of one parallel state
+  cut.rs              - one state as a chart of its own, and the smallest part that shows a finding
   interpret/          - reference interpreter over ResolvedChart (feature `interpret`)
   codegen/            - Rust source generation from ResolvedChart (feature `codegen`)
   simulate.rs         - Simulator, a client of the interpreter (feature `interpret`)
@@ -122,12 +123,14 @@ src/
   stats.rs            - StatechartStats metrics
   xstate/             - XState v5 JSON import/export
 wasm/                 - the crate scxml-wasm: the Chart class of the npm package
+lsp/                  - the crate scxml-lsp: the language server, a binary over standard input and output
+editors/vscode/       - the VS Code extension: a thin client that starts scxml-lsp
 schema/               - JSON schemas of the resolved chart, the state graph and the interpreter configuration
 tests/                - roundtrip, W3C subset, properties, IR, interpreter, code generator, XState, edge cases, examples
 examples/             - SCXML examples and five Rust examples: annotations.rs, audit_evidence.rs, compile_to_dispatcher.rs, codegen.rs and resume.rs
 benches/              - criterion benchmarks for parse, validate, export, rkyv, the IR and a step of each engine
 fuzz/                 - fuzz targets (a workspace of its own)
 lean/                 - a Lean 4 model of the interpretation algorithm, its proofs and the oracle the tests compare with (not packaged)
-docs/                 - reference pages: capabilities, architecture, performance, FAQ, where the crate differs from Appendix D
+docs/                 - reference pages: capabilities, architecture, performance, FAQ, where the crate differs from Appendix D, conformance by statement
 demo/                 - single-page HTML live editor + simulator
 ```

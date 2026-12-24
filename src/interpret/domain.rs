@@ -294,6 +294,46 @@ mod tests {
         );
     }
 
+    /// The states read to replace the history states of `targets` in one
+    /// microstep, by a row outside their parents and after each left a record.
+    fn replacements_of(targets: &[&str]) -> u64 {
+        let history = |id: &str| State::history(id, HistoryKind::Deep);
+        let region = |i: usize| {
+            let children = vec![history(&format!("h{i}")), State::atomic(format!("a{i}"))];
+            State::compound(format!("r{i}"), format!("a{i}"), children)
+        };
+        let mut hw = history("hw");
+        hw.transitions.push(Transition::eventless("a0"));
+        let mut w = State::parallel("w", vec![hw, region(0), region(1)]);
+        w.transitions.push(Transition::new("out", "x"));
+        let mut x = State::atomic("x");
+        let mut back = Transition::new("back", "");
+        back.targets = targets.iter().map(|&t| t.into()).collect();
+        x.transitions.push(back);
+        let ir = resolve(&Statechart::new("w", vec![w, x])).expect("resolves");
+        let machine = Machine::try_new(&ir).expect("admitted");
+        let guards = guards_by_text(|_| true, |_| true);
+        let env = Env::new(&guards);
+        let cfg = machine.initial(&env).expect("initial").configuration;
+        let step = |cfg, event| machine.step(cfg, &Event::new(event), &env).expect("step");
+        let outside = step(&cfg, "out").configuration;
+        DOMAIN_STEPS.with(|v| v.set(0));
+        let back = step(&outside, "back").configuration;
+        assert!(back.is_active("a0") && back.is_active("a1"));
+        DOMAIN_STEPS.with(std::cell::Cell::get)
+    }
+
+    #[test]
+    fn the_history_states_of_a_row_are_replaced_once_when_what_they_stand_for_is_apart() {
+        // The entry replaces them. The check for a target below another one
+        // replaces them again only on a row where some record can give one:
+        // `h0` and `hw` can, since the parent of one holds that of the other.
+        assert_eq!(replacements_of(&["hw"]), 1);
+        assert_eq!(replacements_of(&["h0", "h1"]), 2);
+        assert_eq!(replacements_of(&["h0", "a1"]), 1);
+        assert_eq!(replacements_of(&["h0", "hw"]), 4);
+    }
+
     #[test]
     fn the_effective_domains_of_rows_through_one_history_state_are_linear_in_the_rows() {
         // Every region's first state has a row on `back` into `hw`, whose

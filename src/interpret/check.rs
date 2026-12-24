@@ -25,6 +25,9 @@ pub(super) const SECOND_TOP: &str = "a second active top-level state";
 pub(super) const COMPOUND: &str = "a compound state without exactly one active child";
 /// A parallel state with a region that is not active.
 pub(super) const PARALLEL: &str = "a parallel state without every region active";
+/// A row whose targets, each history state replaced, hold a state and one
+/// below it, which section 3.11 allows no state specification.
+pub(super) const TARGET_BELOW: &str = "a target with another target below it";
 /// A record keyed by a state that is not a history state.
 const NOT_HISTORY: &str = "a record of a state that is not a history state";
 /// A recorded state a history state of its kind never records.
@@ -509,8 +512,9 @@ impl<C: Borrow<ResolvedChart>> Machine<C> {
     /// refuses as [`StepError::IllegalEntry`] an entry that would leave a
     /// compound state or the chart without exactly one active child, a
     /// parallel state missing a region, or an entered state without its
-    /// parent. Some history lists `resolve` admits reach such an entry under
-    /// some records.
+    /// parent, and an entry by targets one of which lies below another once
+    /// each history state is replaced. Some history lists `resolve` admits
+    /// reach such an entry under some records.
     ///
     /// On a chart the full tier of [`ResolvedChart::check`] admits, every
     /// configuration a call returns passes this check. On a chart only the

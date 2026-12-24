@@ -894,6 +894,39 @@ pub fn events_for(ir: &ResolvedChart, seed: u64) -> String {
         .collect()
 }
 
+/// The runs of [`script_for`] that [`micro_script_for`] takes.
+pub const MICRO_RUNS: usize = RUNS / 4;
+
+/// The first [`MICRO_RUNS`] runs of [`script_for`] taken microstep by
+/// microstep: each event goes through
+/// `MICRO`, which prints the outcome, the event, the rows, the exited and
+/// entered states, the configuration, the records and the ordered actions of
+/// every microstep, and every fourth one through `SKIP`, in which the caller
+/// skips actions and raises an event between two. `ASKED` after each prints
+/// the guards and quorums asked, in order.
+pub fn micro_script_for(ir: &ResolvedChart, seed: u64) -> String {
+    let mut out = String::new();
+    let (mut runs, mut events) = (0, 0);
+    for line in script_for(ir, seed).lines() {
+        if line == "TIMERS" || line.starts_with("FIRE ") {
+            continue;
+        }
+        if line.starts_with("RUN ") || line.starts_with("BEGIN ") {
+            runs += 1;
+            if runs > MICRO_RUNS {
+                break;
+            }
+            out.push_str(line);
+        } else {
+            events += 1;
+            out.push_str(if events % 4 == 0 { "SKIP " } else { "MICRO " });
+            out.push_str(line.strip_prefix("LOOP ").unwrap_or(line));
+        }
+        out.push_str("\nASKED\n");
+    }
+    out
+}
+
 /// Whether a step of `ir` refuses an action whose events only the caller
 /// sees ([`marked_action`]).
 pub fn marked(ir: &ResolvedChart) -> bool {
@@ -1232,7 +1265,8 @@ pub mod interpreter {
     /// `TIMERS` prints the timers of the last step, initial or fire, as
     /// [`timers`] does, `FIRE <row>` fires a row, and `BEGIN <seed>` starts
     /// a run through `begin_initial`, each microstep's marked content raising
-    /// what [`content_raised`] gives, as `LOOP`, `MICRO` and `HOST` do.
+    /// what [`content_raised`] gives, as `LOOP`, `MICRO`, `HOST` and `SKIP`
+    /// do.
     /// `SET <active> <records>` sets a configuration the
     /// caller writes: the active ids joined by `,`, then each record as
     /// `<history>:<ids>`, joined by `;`; it prints `SET`, or `SET refused`
@@ -1506,13 +1540,15 @@ pub mod interpreter {
             }
             step.fetch_add(1, Ordering::Relaxed);
             counts.steps += 1;
-            for (prefix, kind) in [("LOOP ", 0), ("MICRO ", 1), ("HOST ", 2)] {
+            for (prefix, kind) in [("LOOP ", 0), ("MICRO ", 1), ("HOST ", 2), ("SKIP ", 1)] {
                 let Some(name) = event.strip_prefix(prefix) else {
                     continue;
                 };
                 // The step as its first microstep and every one that
                 // follows, the actions of each run before the next: for
-                // `HOST`, an `<assign>` makes every guard hold.
+                // `HOST`, an `<assign>` makes every guard hold; for `SKIP`,
+                // every second action is skipped, and the caller raises an
+                // event before the second action of the first microstep.
                 let mut actions = Vec::new();
                 let mut micros = Vec::new();
                 let mut taken: Vec<Microstep> = Vec::new();
@@ -1535,6 +1571,14 @@ pub mod interpreter {
                         });
                         if kind == 2 && assigned {
                             *fixed_guards.lock().expect("the guard answers") = Some(true);
+                        }
+                        if prefix == "SKIP " {
+                            for index in (1..micro.actions().len()).step_by(2) {
+                                micro.skip(index);
+                            }
+                            if micros.len() == 1 {
+                                micro.raise_before(1, Event::new("extra"));
+                            }
                         }
                         let raised = content_raised(&machine, ir, micro.actions());
                         let here = micro.configuration().clone();
@@ -1955,6 +1999,7 @@ fn faulty(error: &ConfigError) -> &'static str {{
         ConfigError::TwoActiveChildren {{ state, .. }}
         | ConfigError::NoActiveChild {{ state }}
         | ConfigError::MissingRegion {{ state, .. }}
+        | ConfigError::TargetBelow {{ state, .. }}
         | ConfigError::ParentNotActive {{ state, .. }} => state,
         _ => "",
     }}
@@ -2235,7 +2280,7 @@ pub fn run(text: &str) {{
             continue;
         }}
         guards.step.set(guards.step.get() + 1);
-        let looped = ["LOOP ", "MICRO ", "HOST "]
+        let looped = ["LOOP ", "MICRO ", "HOST ", "SKIP "]
             .iter()
             .enumerate()
             .find_map(|(kind, p)| line.strip_prefix(p).map(|name| (kind, name)));
@@ -2259,6 +2304,14 @@ pub fn run(text: &str) {{
                     if kind == 2 && assigned {{
                         guards.fixed.set(Some(true));
                     }}
+                    if kind == 3 {{
+                        for index in (1..micro.actions().len()).step_by(2) {{
+                            micro.skip(index);
+                        }}
+                        if micros.len() == 1 {{
+                            micro.raise_before(1, "extra");
+                        }}
+                    }}
                     let raised = content_raised(micro.actions());
                     let here = micro.config().clone();
                     match Config::resume(micro, &raised, &guards)? {{
@@ -2272,7 +2325,7 @@ pub fn run(text: &str) {{
             match (&result, kind) {{
                 (Err(e), _) => println!("{{}}", refusal(e)),
                 (Ok(end), 0) => println!("{{}}", config_line(end, &actions)),
-                (Ok(_), 1) => println!("{{}}", micros.join(" / ")),
+                (Ok(_), 1 | 3) => println!("{{}}", micros.join(" / ")),
                 (Ok(end), _) => println!("{{}} {{}}", config_line(end, &[]), micros.len()),
             }}
             if let Ok(end) = result {{

@@ -584,6 +584,42 @@ fn xstate_untrusted_refuses_charts_over_the_limits() {
     parse_xstate_untrusted(nested, &InputLimits::default()).unwrap();
 }
 
+/// XState enters a history node without a target through its parent's initial,
+/// so a machine whose initial is that node, or another, enters a history node
+/// as a state; the readers refuse it.
+#[test]
+fn a_history_state_that_would_enter_a_history_state_is_not_written() {
+    for initial in ["h", "g"] {
+        let mut g = State::history("g", HistoryKind::Shallow);
+        g.transitions.push(Transition::eventless("a"));
+        let h = State::history("h", HistoryKind::Shallow);
+        let p = State::compound("p", initial, vec![State::atomic("a"), g, h]);
+        let chart = Statechart::new("p", vec![p]);
+        let err = refused(to_xstate(&chart), "XStateMismatch::HistoryDefault");
+        assert!(
+            matches!(&err, ScxmlError::XStateMismatch { state: Some(s), .. } if s == "h"),
+            "{err:?}"
+        );
+    }
+}
+
+/// The lenient reader keeps a bare name that is no state's, for `validate`
+/// to name; written as a target, it would give a machine that neither XState
+/// nor a reader of this crate takes.
+#[test]
+fn a_target_that_names_no_state_is_not_written() {
+    let json = r#"{"id":"m","initial":"a","states":{"a":{"on":{"GO":["a","nowhere"]}}}}"#;
+    let chart = parse_xstate(json).unwrap();
+    assert_eq!(
+        to_xstate(&chart),
+        Err(ScxmlError::UnknownTarget {
+            state: "a".into(),
+            transition: 1,
+            target: "nowhere".into()
+        })
+    );
+}
+
 #[test]
 fn xstate_untrusted_refuses_invalid_charts() {
     let json = r#"{"id":"m","initial":"a","states":{"a":{"on":{"GO":"nowhere"}}}}"#;
@@ -3947,7 +3983,7 @@ const REFUSALS: &[(&str, &str, bool)] = &[
     ("EmptyEventDescriptor", "X", false),
     ("ChildrenNotAllowed", "LS", true),
     ("CompoundNoInitial", "LSX", false),
-    ("UnknownTarget", "LS", false),
+    ("UnknownTarget", "LSX", false),
     ("UnknownInitial", "S", false),
     ("InvalidInitial", "S", false),
     ("InitialNotAllowed", "SX", false),
@@ -4130,6 +4166,7 @@ fn refusal_name(err: &ScxmlError) -> String {
                 Limit::ElementNesting => "ElementNesting",
                 Limit::JsonNesting => "JsonNesting",
                 Limit::EntryIds => "EntryIds",
+                Limit::HistorySteps => "HistorySteps",
             };
             return format!("LimitExceeded::{what}");
         }
@@ -5934,6 +5971,18 @@ fn the_reserved_form_refuses_what_the_model_cannot_hold() {
             "MissingKey",
             "/states/a/entry/0/params",
         ),
+        // Without params, the place is the action, which the input has.
+        (
+            r#"{"type":"scxml.raise"}"#,
+            "MissingKey",
+            "/states/a/entry/0",
+        ),
+        (
+            r#"{"type":"scxml.if","params":null}"#,
+            "MissingKey",
+            "/states/a/entry/0",
+        ),
+        (r#""scxml.cancel""#, "MissingKey", "/states/a/entry/0"),
         (
             r#"{"type":"scxml.send","params":{"event":"e","eventexpr":"x"}}"#,
             "UnexpectedKey",

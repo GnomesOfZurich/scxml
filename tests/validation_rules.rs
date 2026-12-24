@@ -1379,7 +1379,7 @@ fn the_report_places_its_errors() {
     let xml = "<scxml xmlns=\"http://www.w3.org/2005/07/scxml\" initial=\"a\">\n  <state id=\"a\">\n\n\n\n\n    <transition event=\"go\" target=\"nowhere\"/>\n  </state>\n</scxml>";
     let report = scxml::validate::validate_report_for_input(xml, &XmlOptions::default());
     assert!(
-        report.errors[0].ends_with(" (line 7, column 5)"),
+        report.errors[0].ends_with(" (line 7, column 36)"),
         "{:?}",
         report.errors
     );

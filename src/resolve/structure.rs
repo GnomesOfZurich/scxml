@@ -2,10 +2,10 @@
 //! of `validate`, written once for a sink that keeps the first error and for
 //! one that collects them.
 
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 
-use crate::error::{Field, Result, ScxmlError, TextFault};
+use crate::error::{Field, Limit, Result, ScxmlError, TextFault};
 use crate::model::action::nested_lists;
 use crate::model::transition::TransitionType;
 use crate::model::{
@@ -26,6 +26,12 @@ pub(crate) struct Sink {
     first_only: bool,
     errors: Vec<ScxmlError>,
     omitted: usize,
+    /// The pre-order position of the state the rules are checking, `None`
+    /// for the chart.
+    state: Option<usize>,
+    /// That position for each error, in a sink that keeps it.
+    #[cfg(feature = "xml")]
+    states: Option<Vec<Option<usize>>>,
 }
 
 impl Sink {
@@ -35,6 +41,9 @@ impl Sink {
             first_only: true,
             errors: Vec::new(),
             omitted: 0,
+            state: None,
+            #[cfg(feature = "xml")]
+            states: None,
         }
     }
 
@@ -45,7 +54,26 @@ impl Sink {
             first_only: false,
             errors: Vec::new(),
             omitted: 0,
+            state: None,
+            #[cfg(feature = "xml")]
+            states: None,
         }
+    }
+
+    /// A sink that collects every error, up to the cap, with the position of
+    /// the state it is about, which tells two states with one id apart.
+    #[cfg(feature = "xml")]
+    pub(crate) fn collect_placed() -> Self {
+        Self {
+            states: Some(Vec::new()),
+            ..Self::collect()
+        }
+    }
+
+    /// The errors reported from here on are about the state at the pre-order
+    /// position `state`, or about the chart.
+    pub(crate) fn at(&mut self, state: Option<usize>) {
+        self.state = state;
     }
 
     /// Report one error. `Err(Stop)` tells the rule to stop.
@@ -56,6 +84,10 @@ impl Sink {
         }
         if self.errors.len() < MAX_COLLECTED_ERRORS {
             self.errors.push(error);
+            #[cfg(feature = "xml")]
+            if let Some(states) = &mut self.states {
+                states.push(self.state);
+            }
         } else {
             self.omitted += 1;
         }
@@ -68,6 +100,15 @@ impl Sink {
             Some(e) => Err(e),
             None => Ok(()),
         }
+    }
+
+    /// The list of [`Self::into_list`] with the position of the state each
+    /// error is about, from a sink that keeps it.
+    #[cfg(feature = "xml")]
+    pub(crate) fn into_placed_list(mut self) -> Vec<(ScxmlError, Option<usize>)> {
+        let states = self.states.take().unwrap_or_default();
+        let states = states.into_iter().chain(std::iter::repeat(None));
+        self.into_list().into_iter().zip(states).collect()
     }
 
     /// The collected errors, with one closing line when some were omitted.
@@ -107,9 +148,33 @@ pub(crate) struct PreOrder<'a> {
     /// What the history rows of [`illegal_set`] read, built the first time
     /// a list names a history state.
     facts: OnceCell<ListFacts>,
+    /// The most steps [`illegal_set`] may take through the defaults of
+    /// history states, over every list of the chart.
+    max_history_steps: usize,
 }
 
 impl<'a> PreOrder<'a> {
+    /// The same states, with a bound on the steps through the defaults of
+    /// history states: [`check_structure`] refuses a chart that needs more.
+    pub(crate) fn with_max_history_steps(mut self, value: usize) -> Self {
+        self.max_history_steps = value;
+        self
+    }
+
+    /// Reports the steps past the bound, before the answer for a list that
+    /// was given up.
+    fn check_history_steps(&self, sink: &mut Sink) -> std::result::Result<(), Stop> {
+        if self.facts.get().is_none_or(ListFacts::within) {
+            return Ok(());
+        }
+        sink.push(ScxmlError::LimitExceeded {
+            what: Limit::HistorySteps,
+            limit: self.max_history_steps,
+            actual: self.max_history_steps.saturating_add(1),
+        })?;
+        Err(Stop)
+    }
+
     /// Number the states of `chart`, from its walk, which keeps its own
     /// stack, so a deep chart cannot overflow the call stack.
     pub(crate) fn new(chart: &'a Statechart) -> Self {
@@ -117,6 +182,7 @@ impl<'a> PreOrder<'a> {
             nodes: Vec::new(),
             first: HashMap::new(),
             facts: OnceCell::new(),
+            max_history_steps: usize::MAX,
         };
         let mut open: Vec<usize> = Vec::new();
         for visit in chart.walk() {
@@ -239,7 +305,8 @@ impl SetTree for PreOrder<'_> {
     }
 
     fn facts(&self) -> &ListFacts {
-        self.facts.get_or_init(|| ListFacts::new(self))
+        self.facts
+            .get_or_init(|| ListFacts::new(self, self.max_history_steps))
     }
 
     fn note_parent_step(&self) {
@@ -336,6 +403,10 @@ pub(crate) struct ListFacts {
     /// Whether the members of two defaults can stand together, by the
     /// owners of the defaults; built on demand.
     agree: RefCell<HashMap<(usize, usize), bool>>,
+    /// The steps taken through the defaults of history states, and the most
+    /// that may be: past it the answer for a list is not read.
+    steps: Cell<usize>,
+    max_steps: usize,
 }
 
 impl ListFacts {
@@ -344,7 +415,7 @@ impl ListFacts {
     /// default: its initial states inside it, or its first child that is
     /// not a history state when the list is empty or names a history state;
     /// a parallel state's is every region.
-    pub(crate) fn new<T: SetTree + ?Sized>(tree: &T) -> Self {
+    pub(crate) fn new<T: SetTree + ?Sized>(tree: &T, max_steps: usize) -> Self {
         let n = tree.state_count();
         let parent = |i: usize| tree.parent_of(i).filter(|&p| p < i);
         let mut resting = vec![0_u8; n];
@@ -434,7 +505,20 @@ impl ListFacts {
             unforced,
             loose: RefCell::new(HashMap::new()),
             agree: RefCell::new(HashMap::new()),
+            steps: Cell::new(0),
+            max_steps,
         }
+    }
+
+    /// Counts `steps` more, and returns whether the test may go on.
+    fn take_steps(&self, steps: usize) -> bool {
+        self.steps.set(self.steps.get().saturating_add(steps));
+        self.within()
+    }
+
+    /// Whether the steps taken are within their bound.
+    pub(crate) fn within(&self) -> bool {
+        self.steps.get() <= self.max_steps
     }
 
     /// The nearest of the state at `state` and its ancestors that is a
@@ -570,7 +654,9 @@ pub(crate) enum Site {
 ///   above the source holds only the child the source lies in.
 /// - **A default.** For the default a history state writes, and for the
 ///   chart's initial list, which only the first entry takes: no record,
-///   below the parent too.
+///   below the parent too. A default can also be read while its parent
+///   stays active and states below the parent have left records, which this
+///   does not judge.
 ///
 /// # Rule
 ///
@@ -609,16 +695,18 @@ pub(crate) enum Site {
 ///
 /// Each step refuses only with a record state that makes the list illegal,
 /// so the rule refuses no list that every record state leaves legal. It is
-/// exact for initial lists, defaults, and rows that pin no parent and whose
-/// source forces no parent of the list active. It admits, and leaves to the
-/// run, three cases where some record states make the list illegal: below
-/// a pinned parent, or one the source forces active, the defaults of the
-/// parents nested inside it, which step 2 leaves out; a parent that the
+/// exact for initial lists, for defaults read with no record below their
+/// parent, and for rows that pin no parent and whose source forces no
+/// parent of the list active. It admits, and leaves to the run, four cases
+/// where some record states make the list illegal: below a pinned parent, or
+/// one the source forces active, the defaults of the parents nested inside
+/// it, which step 2 leaves out; a parent that the
 /// domain keeps only for some records, which the domain with each history
 /// state standing for itself does not show, such as a compound parent whose
-/// list also holds a history state of a parent above it; and two parents
+/// list also holds a history state of a parent above it; two parents
 /// nested inside a kept parent whose records a pair of the rows does not
-/// relate.
+/// relate; and a default read while its parent stays active and holds
+/// records below it.
 ///
 /// # Cost
 ///
@@ -949,8 +1037,10 @@ impl<'t, T: SetTree + ?Sized> Records<'t, T> {
                 targets.push(position);
             }
         }
-        self.lcca(source, internal, &targets)
-            .is_some_and(|d| self.tree.holds(p, d))
+        self.facts.take_steps(targets.len())
+            && self
+                .lcca(source, internal, &targets)
+                .is_some_and(|d| self.tree.holds(p, d))
     }
 }
 
@@ -1059,7 +1149,11 @@ impl<'t, T: SetTree + ?Sized> Records<'t, T> {
                 parent: p,
             });
             list.clear();
-            if !tree.written(h, &mut list) {
+            let writes = tree.written(h, &mut list);
+            if !self.facts.take_steps(via.len() + list.len()) {
+                break;
+            }
+            if !writes {
                 continue;
             }
             for &x in list.iter().rev() {
@@ -1111,13 +1205,25 @@ impl<'t, T: SetTree + ?Sized> Records<'t, T> {
     ) -> Option<(usize, usize)> {
         let tree = self.tree;
         for &(state, written) in &self.states {
+            if !self.facts.take_steps(taken.len()) {
+                return None;
+            }
             for t in taken {
                 if self.beside(state, self.facts.members(t.owner), false) {
                     return Some((written, t.origin));
                 }
             }
         }
-        for (i, a) in taken.iter().enumerate() {
+        if self.listed.len() == 1 {
+            // All that follows compares what two listed states stand for.
+            return None;
+        }
+        // The defaults one listed state stands for are not compared.
+        let several = taken.windows(2).any(|t| t[0].origin != t[1].origin);
+        for (i, a) in taken.iter().enumerate().filter(|_| several) {
+            if !self.facts.take_steps(taken.len() - i) {
+                return None;
+            }
             for b in taken.get(i + 1..).unwrap_or(&[]) {
                 if a.origin != b.origin && a.owner != b.owner && !self.agree(a.owner, b.owner) {
                     return Some((a.origin, b.origin));
@@ -1125,6 +1231,10 @@ impl<'t, T: SetTree + ?Sized> Records<'t, T> {
             }
         }
         for (i, &(q, origin)) in placeholders.iter().enumerate() {
+            let others = self.states.len() + taken.len() + placeholders.len();
+            if !self.facts.take_steps(others) {
+                return None;
+            }
             for &(state, written) in &self.states {
                 if self.at_or_below(q, state)
                     || (!tree.holds(q, state)
@@ -1194,6 +1304,9 @@ impl<'t, T: SetTree + ?Sized> Records<'t, T> {
         let mut merged: Vec<(usize, u8)> = Vec::new();
         merged.extend(self.facts.members(a).iter().map(|&m| (m, 1)));
         merged.extend(self.facts.members(b).iter().map(|&m| (m, 2)));
+        if !self.facts.take_steps(merged.len()) {
+            return true;
+        }
         merged.sort_unstable();
         let mut runs: Vec<(usize, u8)> = Vec::with_capacity(merged.len());
         for (m, tag) in merged {
@@ -1220,19 +1333,24 @@ impl<'t, T: SetTree + ?Sized> Records<'t, T> {
     /// record and a listed state or a default, some record state breaks.
     fn records_disagree(&mut self, members: &[Member], taken: &[Taken]) -> Option<(usize, usize)> {
         let tree = self.tree;
-        let mut parents: Vec<(usize, Kinds)> = Vec::new();
+        // Each parent with whether the list itself names a child of it.
+        let mut parents: Vec<(usize, Kinds, bool)> = Vec::new();
         for m in members {
             let kind = tree.history(m.history);
+            let named = m.root.is_none();
             match parents.last_mut() {
-                Some((p, kinds)) if *p == m.parent => kinds.add(kind, m.origin),
+                Some((p, kinds, listed)) if *p == m.parent => {
+                    kinds.add(kind, m.origin);
+                    *listed |= named;
+                }
                 _ => {
                     let mut kinds = Kinds::default();
                     kinds.add(kind, m.origin);
-                    parents.push((m.parent, kinds));
+                    parents.push((m.parent, kinds, named));
                 }
             }
         }
-        for &(p, kinds) in &parents {
+        for &(p, kinds, _) in &parents {
             let pin = self.hold(p).record == Some(true);
             if let Some(pair) = self.beside_records(p, kinds, pin, taken) {
                 return Some(pair);
@@ -1243,19 +1361,25 @@ impl<'t, T: SetTree + ?Sized> Records<'t, T> {
                 return Some((shallow, deep));
             }
         }
-        // Each parent against its nearest enclosing one: the parents are in
-        // document order, so the enclosing ones are on a stack.
-        let mut stack: Vec<(usize, Kinds)> = Vec::new();
-        for &(q, kinds) in &parents {
-            while stack.last().is_some_and(|&(p, _)| !tree.holds(p, q)) {
+        // Each parent against the enclosing ones up to the nearest the list
+        // names: one that only a default names holds its records beside the
+        // others only while the parent of that default holds none, so it
+        // stands for no parent above it. The parents are in document order,
+        // so the enclosing ones are on a stack.
+        let mut stack: Vec<(usize, Kinds, bool)> = Vec::new();
+        for &(q, kinds, listed) in &parents {
+            while stack.last().is_some_and(|&(p, _, _)| !tree.holds(p, q)) {
                 stack.pop();
             }
-            if let Some(&(p, outer)) = stack.last()
-                && let Some(pair) = self.nested(p, outer, q, members)
-            {
-                return Some(pair);
+            for &(p, outer, listed) in stack.iter().rev() {
+                if let Some(pair) = self.nested(p, outer, q, members) {
+                    return Some(pair);
+                }
+                if listed {
+                    break;
+                }
             }
-            stack.push((q, kinds));
+            stack.push((q, kinds, listed));
         }
         None
     }
@@ -1282,6 +1406,9 @@ impl<'t, T: SetTree + ?Sized> Records<'t, T> {
             if let Some(origin) = self.record_beside(p, kinds, pin, w) {
                 return Some((origin, written));
             }
+        }
+        if !self.facts.take_steps(taken.len()) {
+            return None;
         }
         for t in taken {
             let free = t.kept
@@ -1401,7 +1528,7 @@ impl<'t, T: SetTree + ?Sized> Records<'t, T> {
     }
 
     /// The history children `outer` of `p` against the history children
-    /// `inner` of `q`, the nearest parent inside `p` among the list's.
+    /// `inner` of `q`, a parent inside `p`.
     fn nested(
         &mut self,
         p: usize,
@@ -1495,6 +1622,9 @@ impl<'t, T: SetTree + ?Sized> Records<'t, T> {
                 continue;
             };
             let members = self.facts.members(self.facts.owner(x, px));
+            if !self.facts.take_steps(1 + members.len()) {
+                break;
+            }
             if members.iter().any(|&w| {
                 !tree.is_atomic(w)
                     || tree
@@ -1724,6 +1854,7 @@ pub(crate) fn check_structure(
     // (the readers split targets and initial lists at white space, so none
     // can name it), and each repeat of an id after its first.
     for (i, node) in order.nodes.iter().enumerate() {
+        sink.at(Some(i));
         if node.state.id.is_empty() {
             sink.push(ScxmlError::EmptyStateId { index: i })?;
         }
@@ -1747,6 +1878,7 @@ pub(crate) fn check_structure(
     // The chart's initial list: a chart with no state has nothing to enter,
     // and each id of a non-empty list names a state. An empty list on a
     // chart with states is the default entry, its first top-level state.
+    sink.at(None);
     if chart.states.is_empty() {
         let first = chart.initial.first().map_or("", |id| id.as_str());
         sink.push(ScxmlError::InvalidInitial(first.to_string()))?;
@@ -1757,7 +1889,9 @@ pub(crate) fn check_structure(
             }
         }
         let ids: Vec<&str> = chart.initial.iter().map(|id| id.as_str()).collect();
-        if let Some((first, second)) = order.illegal_pair(&ids, Site::Chart) {
+        let illegal = order.illegal_pair(&ids, Site::Chart);
+        order.check_history_steps(sink)?;
+        if let Some((first, second)) = illegal {
             sink.push(ScxmlError::IllegalInitialSet {
                 state: None,
                 first: first.to_string(),
@@ -1770,6 +1904,7 @@ pub(crate) fn check_structure(
     // subtree is not checked.
     let mut i = 0;
     while let Some(node) = order.nodes.get(i) {
+        sink.at(Some(i));
         if node.depth > max_depth {
             sink.push(ScxmlError::DepthLimitExceeded {
                 state: node.state.id.to_string(),
@@ -1786,6 +1921,7 @@ pub(crate) fn check_structure(
 
     // Transition targets, and each transition's targets as a legal set.
     for (i, node) in order.nodes.iter().enumerate() {
+        sink.at(Some(i));
         for (transition, t) in node.state.transitions.iter().enumerate() {
             for target in &t.targets {
                 if order.first_index(target).is_none() {
@@ -1805,7 +1941,9 @@ pub(crate) fn check_structure(
                     internal: t.transition_type == TransitionType::Internal,
                 }
             };
-            if let Some((first, second)) = order.illegal_pair(&ids, site) {
+            let illegal = order.illegal_pair(&ids, site);
+            order.check_history_steps(sink)?;
+            if let Some((first, second)) = illegal {
                 sink.push(ScxmlError::IllegalTargetSet {
                     state: node.state.id.to_string(),
                     transition,
@@ -1954,7 +2092,9 @@ fn check_state(
                 }
             }
             let ids: Vec<&str> = state.initial.iter().map(|id| id.as_str()).collect();
-            if let Some((first, second)) = order.illegal_pair(&ids, Site::Initial) {
+            let illegal = order.illegal_pair(&ids, Site::Initial);
+            order.check_history_steps(sink)?;
+            if let Some((first, second)) = illegal {
                 sink.push(ScxmlError::IllegalInitialSet {
                     state: Some(id()),
                     first: first.to_string(),
@@ -2066,6 +2206,7 @@ fn check_history_defaults_enter(
 ) -> std::result::Result<(), Stop> {
     for h in histories_reaching_a_cycle(order) {
         if let Some(node) = order.nodes.get(h).filter(|node| node.depth <= max_depth) {
+            sink.at(Some(h));
             sink.push(ScxmlError::HistoryDefaultCycle(node.state.id.to_string()))?;
         }
     }
@@ -2110,6 +2251,69 @@ fn note_descendant_visit() {
 mod tests {
     use super::*;
     use crate::model::Transition;
+
+    /// The parallel state `p` of `n` deep history states and `n` atomic
+    /// regions. With `chained`, each default names the region of its number
+    /// and the next history state; without, the last names every other
+    /// history state, each of which names its region, and `s` has `n`
+    /// transitions to that last one beside the first region.
+    fn defaults_to_follow(n: usize, chained: bool) -> Statechart {
+        let mut s = State::atomic("s");
+        let mut children: Vec<State> = Vec::new();
+        for i in 0..n {
+            let mut default = Transition::eventless(format!("r{i}"));
+            if chained && i + 1 < n {
+                default.targets.push(format!("h{}", i + 1).into());
+            }
+            if !chained && i + 1 == n {
+                default.targets = (0..i).map(|j| format!("h{j}").into()).collect();
+            }
+            let mut h = State::history(format!("h{i}"), HistoryKind::Deep);
+            h.transitions.push(default);
+            children.push(h);
+            let mut row = Transition::new("go", format!("h{}", n - 1));
+            row.targets.push("r0".into());
+            s.transitions.extend((!chained).then_some(row));
+        }
+        children.extend((0..n).map(|i| State::atomic(format!("r{i}"))));
+        Statechart::new("s", vec![s, State::parallel("p", children)])
+    }
+
+    #[test]
+    fn the_steps_through_history_defaults_stop_at_their_bound() {
+        const MOST: usize = 1_000_000;
+        // The steps of the structural pass under a bound, and its answer.
+        let steps = |chart: &Statechart, most: usize| {
+            let order = PreOrder::new(chart).with_max_history_steps(most);
+            let mut sink = Sink::first_error();
+            let _ = check_structure(chart, &order, crate::DEFAULT_MAX_DEPTH, &mut sink);
+            let taken = order.facts.get().map_or(0, |facts| facts.steps.get());
+            (taken, sink.into_result())
+        };
+        for chained in [true, false] {
+            let [short, long] = [500, 1_000].map(|n| defaults_to_follow(n, chained));
+            let (few, answer) = steps(&short, usize::MAX);
+            assert_eq!(answer, Ok(()));
+            let (many, answer) = steps(&long, usize::MAX);
+            assert_eq!(answer, Ok(()));
+            // As many states as the untrusted readers take by default.
+            let (stopped, answer) = steps(&defaults_to_follow(4_999, chained), MOST);
+            eprintln!("{few} steps, {many} for twice the chart, stopped at {stopped}");
+            assert!(many > MOST && many > 3 * few, "{few} then {many} steps");
+            assert!((MOST..MOST + 10_000).contains(&stopped), "{stopped}");
+            let refusal = ScxmlError::LimitExceeded {
+                what: Limit::HistorySteps,
+                limit: MOST,
+                actual: MOST + 1,
+            };
+            assert_eq!(answer, Err(refusal));
+            assert_eq!(
+                steps(&long, many),
+                (many, Ok(())),
+                "the bound is reached, not passed"
+            );
+        }
+    }
 
     /// A parallel state of `regions` regions, each holding one atomic
     /// state, and a state whose transition targets every one of them.

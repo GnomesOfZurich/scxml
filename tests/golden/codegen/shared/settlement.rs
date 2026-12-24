@@ -773,6 +773,10 @@ fn through(_id: usize) -> &'static [usize] {
     &[]
 }
 
+fn overlapping(_id: usize) -> &'static [usize] {
+    &[]
+}
+
 /// The rows of `through` that are internal, in order.
 const INTERNAL_ROWS: &[usize] = &[];
 
@@ -1235,6 +1239,10 @@ impl engine::Tables for Chart {
 
     fn through(id: usize) -> &'static [usize] {
         through(id)
+    }
+
+    fn overlapping(id: usize) -> &'static [usize] {
+        overlapping(id)
     }
 
     fn internal_row(id: usize) -> bool {

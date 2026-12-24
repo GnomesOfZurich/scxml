@@ -331,6 +331,41 @@ fn history_states_of_one_parent_that_disagree_are_refused() {
     }
 }
 
+/// A history state of a parent that a default of the list also reaches does
+/// not hide a listed history state above it. `p` was left with `b` active and
+/// entered again, so `outer` holds `b`; `inner` holds nothing, and its default
+/// enters `a` through `q`: `p` would get two children. The parent of `middle`,
+/// which only the default of `outer` names, lies between the two.
+#[test]
+fn a_parent_that_only_a_default_names_does_not_hide_the_one_above_it() {
+    let chart = |default: &str| {
+        wrap(
+            &format!(
+                r#"<state id="p" initial="b">
+  <transition event="go" target="inner outer" type="internal"/>
+  <transition event="out" target="z"/>
+  <state id="a">
+    <history id="middle" type="deep"><transition target="inner"/></history>
+    <parallel id="q"><history id="inner" type="deep"/><state id="r"/></parallel>
+  </state>
+  <history id="outer" type="deep"><transition target="{default}"/></history>
+  <state id="b"/>
+</state>
+<state id="z"><transition event="back" target="p"/></state>"#
+            ),
+            "p",
+        )
+    };
+    let expected = ScxmlError::IllegalTargetSet {
+        state: "p".into(),
+        transition: 0,
+        first: "inner".into(),
+        second: "outer".into(),
+    };
+    // The default that names `inner` itself reaches no parent in between.
+    refused_by_every_reader(&chart("inner"), &expected);
+    refused_by_every_reader(&chart("middle"), &expected);
+}
 // ── The exhaustive comparison with the transcription ───────────────────────────
 
 /// An atomic state with a row back to `o`.

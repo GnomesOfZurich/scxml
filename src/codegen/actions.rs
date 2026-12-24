@@ -7,6 +7,8 @@
 //! parameters of a custom action) is a constant of its own, so that each
 //! field of a descriptor is a short expression that never breaks.
 
+use std::collections::HashMap;
+
 use super::emit::ARRAY_WIDTH;
 use super::names::escaped;
 use crate::model::{Action, ActionKind, Content, ParamValue, SendMessage, ValueOrExpr};
@@ -219,10 +221,13 @@ fn slice_const(lead: &str, lits: &[Lit], width: usize) -> Vec<String> {
 /// The tables of a chart's action descriptors: the texts, the nested lists
 /// and `ACTIONS`.
 pub(super) struct Descriptors<'g> {
-    /// The guard table, whose position names a `Guard` variant.
-    guards: &'g [compact_str::CompactString],
+    /// The first position in the guard table of each condition, without the
+    /// white space around it; the position names a `Guard` variant.
+    guards: HashMap<&'g str, usize>,
     /// Every text, in order of first use.
     texts: Vec<String>,
+    /// The position of each text in `texts`.
+    text_at: HashMap<String, usize>,
     /// The nested lists, each a constant: its name, its type and its
     /// literals.
     nested: Vec<(String, &'static str, Vec<Lit>)>,
@@ -238,9 +243,14 @@ pub(super) struct Descriptors<'g> {
 
 impl<'g> Descriptors<'g> {
     pub(super) fn new(guards: &'g [compact_str::CompactString]) -> Self {
+        let mut first = HashMap::with_capacity(guards.len());
+        for (n, guard) in guards.iter().enumerate() {
+            first.entry(guard.trim()).or_insert(n);
+        }
         Self {
-            guards,
+            guards: first,
             texts: Vec::new(),
+            text_at: HashMap::new(),
             nested: Vec::new(),
             plain: Vec::new(),
             messages: Vec::new(),
@@ -256,11 +266,13 @@ impl<'g> Descriptors<'g> {
 
     /// `TEXT[n]` for `text`, entered in the table on its first use.
     fn text(&mut self, text: &str) -> String {
-        let n = match self.texts.iter().position(|t| t == text) {
-            Some(n) => n,
+        let n = match self.text_at.get(text) {
+            Some(&n) => n,
             None => {
+                let n = self.texts.len();
                 self.texts.push(text.to_string());
-                self.texts.len() - 1
+                self.text_at.insert(text.to_string(), n);
+                n
             }
         };
         format!("TEXT[{n}]")
@@ -296,7 +308,7 @@ impl<'g> Descriptors<'g> {
 
     /// `Some(Guard::ALL[n])` for a condition the guard table holds at `n`.
     fn guard(&self, cond: &str) -> String {
-        match self.guards.iter().position(|g| g.trim() == cond.trim()) {
+        match self.guards.get(cond.trim()) {
             Some(n) => format!("Some(Guard::ALL[{n}])"),
             None => "None".to_string(),
         }

@@ -16,7 +16,7 @@ pub mod xml;
 /// Adapter that wraps an `io::Write` sink so it can be used with the `write_*`
 /// export functions (which require `fmt::Write`).
 ///
-/// ```rust,no_run
+/// ```rust
 /// # #[cfg(feature = "xml")]
 /// # {
 /// use scxml::export::{IoAdapter, dot::write_dot};
@@ -29,8 +29,10 @@ pub mod xml;
 ///     </scxml>
 /// "#).unwrap();
 ///
-/// let mut file = std::fs::File::create("chart.dot").unwrap();
-/// write_dot(&chart, &mut IoAdapter::new(&mut file)).unwrap();
+/// // Any `io::Write`: a file, a socket, or bytes in memory.
+/// let mut out: Vec<u8> = Vec::new();
+/// write_dot(&chart, &mut IoAdapter::new(&mut out)).unwrap();
+/// assert!(out.starts_with(b"digraph"));
 /// # }
 /// ```
 pub struct IoAdapter<W> {

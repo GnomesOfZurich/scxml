@@ -2763,3 +2763,29 @@ fn main() {{
         "{stdout}"
     );
 }
+
+/// The time of generating is held to fifty times that of the same chart whose
+/// actions share one text: a search of the texts so far for each action
+/// takes far longer, so a slow machine does not decide it.
+#[test]
+fn a_chart_of_many_action_texts_is_generated_in_linear_time() {
+    let chart = |text: fn(usize) -> String| {
+        let mut s = State::atomic("s");
+        s.on_entry = (0..40_000)
+            .map(|i| scxml::Action::log(Some(text(i).into()), None))
+            .collect();
+        resolve(&Statechart::new("s", vec![s])).expect("the chart resolves")
+    };
+    let time = |ir: &scxml::ResolvedChart| {
+        let one = |_| {
+            let started = std::time::Instant::now();
+            generate(ir, &CodegenOptions::default()).expect("the chart generates");
+            started.elapsed()
+        };
+        (0..3).map(one).min().unwrap_or_default()
+    };
+    let base = time(&chart(|_| "a text of the length of one".into()));
+    let took = time(&chart(|i| format!("a text of many, number {i:05}")));
+    println!("{took:?} against {base:?}");
+    assert!(took <= base * 50, "{took:?} against {base:?}");
+}

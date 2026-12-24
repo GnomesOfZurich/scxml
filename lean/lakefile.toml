@@ -8,10 +8,11 @@ defaultTargets = ["ScxmlCore", "scxml-oracle"]
 name = "ScxmlCore"
 roots = ["ScxmlCore", "ScxmlCore.AxiomAudit"]
 
-# The reader of the IR's JSON envelope and of event scripts.
+# The reader of the IR's JSON envelope and of event scripts, and the oracle's
+# entry module, listed so that the axiom audit, which imports it, waits for it.
 [[lean_lib]]
 name = "ScxmlOracle"
-roots = ["ScxmlOracle.Read"]
+roots = ["ScxmlOracle.Read", "ScxmlOracle.Main"]
 
 # The model as a command-line oracle: see ScxmlOracle/Main.lean.
 [[lean_exe]]

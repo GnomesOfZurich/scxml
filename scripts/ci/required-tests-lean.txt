@@ -1,6 +1,11 @@
-# The test the Lean model job must run and pass, in the form of
+# The tests the Lean model job must run and pass, in the form of
 # required-tests.txt: the step of scripts/gates/matrix.sh whose log holds
-# the test, a space, and the test's name. The test is ignored by default, so
+# the test, a space, and the test's name. The tests are ignored by default, so
 # a rename, a filter or a lost #[ignore] would otherwise leave the job
 # running no test and passing.
 lean-oracle the_interpreter_and_the_validator_agree_with_the_lean_model
+lean-oracle compose_builds_the_chart_the_lean_model_composes
+lean-oracle configuration_graph_builds_the_graph_of_the_lean_model
+lean-oracle flatten_lists_what_the_lean_model_lists_and_keeps_the_runs_it_says
+lean-oracle charts_the_crate_calls_equivalent_are_equivalent_in_the_lean_model
+lean-oracle the_interpreter_refuses_the_runs_the_lean_model_refuses_and_no_other

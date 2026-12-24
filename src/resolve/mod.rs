@@ -617,8 +617,19 @@ pub fn resolve(chart: &Statechart) -> Result<ResolvedChart> {
 /// left out; a history state without one takes its parent's default entry
 /// ([`HistoryDefaultTargets::ParentsDefault`]).
 pub fn resolve_with(chart: &Statechart, limits: &ResolveLimits) -> Result<ResolvedChart> {
+    resolve_within(chart, limits, usize::MAX)
+}
+
+/// [`resolve_with`], refusing a chart whose lists take more than
+/// `max_history_steps` steps through the defaults of history states as
+/// [`LimitExceeded`](ScxmlError::LimitExceeded) of [`Limit::HistorySteps`].
+pub(crate) fn resolve_within(
+    chart: &Statechart,
+    limits: &ResolveLimits,
+    max_history_steps: usize,
+) -> Result<ResolvedChart> {
     let max_depth = limits.max_depth().get();
-    let order = structure::PreOrder::new(chart);
+    let order = structure::PreOrder::new(chart).with_max_history_steps(max_history_steps);
     let mut sink = structure::Sink::first_error();
     let _ = structure::check_structure(chart, &order, max_depth, &mut sink);
     sink.into_result()?;

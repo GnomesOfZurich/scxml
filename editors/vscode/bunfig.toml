@@ -1,0 +1,6 @@
+[install]
+# Refuse to resolve a package version published less than seven days ago
+# (604800 seconds). This guards resolution only: a version the committed
+# lockfile already holds is installed as locked.
+minimumReleaseAge = 604800
+exact = true

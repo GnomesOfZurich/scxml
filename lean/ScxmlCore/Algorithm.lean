@@ -112,6 +112,13 @@ def effTargetsAux (r : Record) : Nat → List Nat → List Nat → List Nat
 def effTargets (r : Record) (ts : List Nat) : List Nat :=
   effTargetsAux c r c.histFuel [] ts
 
+/-- Whether the list `ts`, each history state replaced under the record `r`,
+holds a state and one below it. Section 3.11 calls no such list a legal state
+specification, and the crate refuses a microstep that takes a row with one
+(reading "A state above another one"). -/
+def nests (r : Record) (ts : List Nat) : Bool :=
+  (c.effTargets r ts).any fun x => (c.effTargets r ts).any fun y => c.isDescendant y x
+
 /-- The history states whose default `effTargetsAux r fuel seen ts` takes,
 in the order met: those it replaces with no record to restore. -/
 def effDefaultsAux (r : Record) : Nat → List Nat → List Nat → List Nat

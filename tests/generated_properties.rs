@@ -2,15 +2,17 @@
 //! generated, and compared with the interpreter.
 //!
 //! The charts are drawn from the generator of `tests/common/chart_gen.rs` on a
-//! fixed ChaCha seed, so that every run draws the same ones: `PROPTEST_CASES`
-//! of them, [`DEFAULT_CASES`] when it is not set. Each is resolved and
+//! fixed ChaCha seed, or on `PROPTEST_RNG_SEED` when it is set, so that every
+//! run draws the same ones: `PROPTEST_CASES` of them, [`DEFAULT_CASES`] when
+//! it is not set. Each is resolved and
 //! generated twice, as a module with its own engine and as a module of the
 //! shared mode with the one engine module they all name. The modules are
 //! compiled with one driver, [`CHUNK`] charts to a `rustc` run, and each
 //! module replays the seeded event scripts of `tests/codegen_differential.rs`
 //! with its scripted guards, quorums, timers and the content a caller runs;
 //! every line it prints must be the line the interpreter prints for the same
-//! script.
+//! script. Each script replays its events twice, once step by step and once
+//! microstep by microstep with the guards asked.
 //!
 //! The generator names the variants of a module after the chart's texts and
 //! refuses a text that gives no Rust identifier, or two texts that give one;
@@ -19,8 +21,8 @@
 //! overrides a caller writes, and generates again.
 //!
 //! A difference names the case, the engine mode and the first line that
-//! differs, and prints the chart drawn: the case number reproduces it, since
-//! the seed is fixed.
+//! differs, and prints the chart drawn: the case number and the seed
+//! reproduce it.
 #![cfg(all(feature = "codegen", feature = "interpret", feature = "xml"))]
 
 // Public, so that the items a test here does not use are not dead code.
@@ -36,8 +38,9 @@ use std::process::Command;
 
 use harness::interpreter::lines as interpreter_lines;
 use harness::{
-    COMPILE_DEADLINE, Has, gen_engine, multi_driver_source, output_within, output_within_for,
-    rustc, script_for, shared_multi_driver_source, shared_opts, work_dir, write_into,
+    COMPILE_DEADLINE, Has, gen_engine, micro_script_for, multi_driver_source, output_within,
+    output_within_for, rustc, script_for, shared_multi_driver_source, shared_opts, work_dir,
+    write_into,
 };
 use proptest::strategy::{Strategy, ValueTree};
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
@@ -110,13 +113,23 @@ struct Drawn {
     script: String,
 }
 
-/// `count` charts drawn on the fixed seed, each resolved. A chart that
+/// The generator of the charts: on `PROPTEST_RNG_SEED`, or on the fixed seed.
+fn rng() -> TestRng {
+    match std::env::var("PROPTEST_RNG_SEED") {
+        Ok(seed) => {
+            let mut bytes = [0; 32];
+            let seed: u64 = seed.parse().expect("PROPTEST_RNG_SEED is a number");
+            bytes[..8].copy_from_slice(&seed.to_le_bytes());
+            TestRng::from_seed(RngAlgorithm::ChaCha, &bytes)
+        }
+        Err(_) => TestRng::deterministic_rng(RngAlgorithm::ChaCha),
+    }
+}
+
+/// `count` charts drawn on [`rng`], each resolved. A chart that
 /// `resolve` refuses is counted and drawn past; the count is bounded.
 fn drawn(count: usize) -> Vec<Drawn> {
-    let mut runner = TestRunner::new_with_rng(
-        Config::default(),
-        TestRng::deterministic_rng(RngAlgorithm::ChaCha),
-    );
+    let mut runner = TestRunner::new_with_rng(Config::default(), rng());
     let strategy = chart_gen::arb_chart();
     let mut out = Vec::new();
     let mut refused = 0;
@@ -130,7 +143,12 @@ fn drawn(count: usize) -> Vec<Drawn> {
             Ok(ir) => {
                 // A bound of 50 microsteps keeps each refused step of a chart
                 // that cycles short on both sides.
-                let script = format!("LIMITS 50 10000 1000\n{}", script_for(&ir, seed_of(case)));
+                let seed = seed_of(case);
+                let script = format!(
+                    "LIMITS 50 10000 1000\n{}{}",
+                    script_for(&ir, seed),
+                    micro_script_for(&ir, seed)
+                );
                 out.push(Drawn {
                     case,
                     chart,
@@ -265,7 +283,13 @@ fn differences(
     let exe = build(&dir, label, &modules, engine);
     let lines: Vec<_> = charts
         .iter()
-        .map(|d| interpreter_lines(&d.ir, &d.script))
+        .map(|d| {
+            // A guard or an event may hold a line break, which splits its
+            // line here as it does in the driver's output.
+            let (lines, counts) = interpreter_lines(&d.ir, &d.script);
+            let lines: Vec<String> = lines.join("\n").lines().map(String::from).collect();
+            (lines, counts)
+        })
         .collect();
     let steps = lines.iter().map(|(_, c)| c.steps).sum();
     let moved = lines.iter().map(|(_, c)| c.moved).sum();
