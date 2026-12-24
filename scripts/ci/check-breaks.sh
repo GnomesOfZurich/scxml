@@ -157,6 +157,8 @@ def units_of_page(text):
 
 def units_of_changelog(text):
     out, section, heading, entry = [], 0, "", None
+    # An Unreleased section with no text under it is passed over.
+    text = re.sub(r"(?m)^## \[Unreleased\]\n\s*(?=^## )", "", text, count=1)
     for l in text.splitlines():
         if l.startswith("## "):
             section += 1
@@ -323,6 +325,8 @@ self_test() {
   local row=$'| Callers of `ScxmlError::InvalidStateKind` | a | b | c |'
   local line=$'## [Unreleased]\n\n### Breaking\n\n- `ScxmlError::InvalidStateKind` is gone.\n\n## [0.2.3] - 2026-01-01'
   case_ pass "a break with a row and a line passes" "OK: each of the 1 break(s)" "$one" "$row" "$line"
+  case_ pass "an empty Unreleased section is passed over" "OK: each of the 1 break(s)" "$one" "$row" \
+    $'## [Unreleased]\n\n## [0.3.0] - 2026-02-02\n\n### Breaking\n\n- `ScxmlError::InvalidStateKind` is gone.\n\n## [0.2.3] - 2026-01-01'
   case_ fail "a break with no row fails" "no row: enum_variant_missing ScxmlError::InvalidStateKind" "$one" $'| Callers of `ScxmlError::Other` | a | b | c |' "$line"
   case_ fail "a break with a row and no changelog line fails" "no changelog line: enum_variant_missing ScxmlError::InvalidStateKind" "$one" "$row" \
     $'## [Unreleased]\n\n### Added\n\n- `ScxmlError::InvalidStateKind` is gone.\n\n## [0.2.3] - 2026-01-01\n\n### Breaking\n\n- `ScxmlError::InvalidStateKind` is gone.'

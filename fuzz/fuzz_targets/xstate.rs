@@ -3,8 +3,9 @@
 //! through the sanitizer's check and the exporter. resolve runs on every
 //! chart either importer returns, whether the check accepts it or not.
 //!
-//! A chart the untrusted importer accepts must pass `validate`, which its
-//! last check applies. The exporter may refuse such a chart: its refusals
+//! `validate_all` must find nothing in a chart the untrusted importer accepts
+//! but ids that are no NCNames, since a state key is any JavaScript property
+//! name and becomes the state's id as it is. The exporter may refuse such a chart: its refusals
 //! include forms the importer reads, such as siblings JavaScript lists in
 //! another order. A machine the exporter writes must read back through
 //! `parse_xstate`, since every key it writes is one the importers read; it
@@ -23,7 +24,8 @@
 use libfuzzer_sys::fuzz_target;
 use scxml::parse::sanitize::{InputLimits, check};
 use scxml::xstate::{parse_xstate_untrusted, parse_xstate_with, to_xstate_with};
-use scxml::{Depth, State, Statechart};
+
+use scxml::{Depth, ScxmlError, State, Statechart, TextFault};
 
 /// The machine of a chart that holds `chart`'s data model and one final
 /// state, as `to_xstate` writes it, if it writes it.
@@ -31,6 +33,16 @@ fn context_of(chart: &Statechart) -> Option<String> {
     let alone = Statechart::new("only", vec![State::final_state("only")])
         .with_datamodel(chart.datamodel.clone());
     scxml::to_xstate(&alone).ok()
+}
+
+/// Whether `error` refuses an id for a character that no NCName holds there,
+/// white space excepted, which the importer refuses as well.
+fn is_a_key(error: &ScxmlError) -> bool {
+    matches!(
+        error,
+        ScxmlError::UnsafeIdentifier { fault: TextFault::Character(c), .. }
+            if !matches!(c, ' ' | '\t' | '\r' | '\n')
+    )
 }
 
 fuzz_target!(|data: &[u8]| {
@@ -46,8 +58,11 @@ fuzz_target!(|data: &[u8]| {
         }
     }
     if let Ok(chart) = parse_xstate_untrusted(text, &InputLimits::default()) {
-        if let Err(e) = scxml::validate(&chart) {
-            panic!("parse_xstate_untrusted accepted a chart that validate refuses: {e}");
+        for e in scxml::validate_all(&chart) {
+            assert!(
+                is_a_key(&e),
+                "parse_xstate_untrusted accepted a chart that validate refuses: {e}"
+            );
         }
         let _ = scxml::resolve(&chart);
         if let Ok(exported) = scxml::to_xstate(&chart) {

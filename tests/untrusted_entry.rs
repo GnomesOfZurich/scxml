@@ -6,8 +6,8 @@ use scxml::model::statechart::Extension;
 use scxml::parse::sanitize::{InputLimits, check, check_draft, parse_json_untrusted};
 use scxml::{
     Action, ActionKind, Content, DataItem, DataValue, DoneData, ElseIf, Field, Invoke, InvokeData,
-    InvokeSource, Param, ParamValue, ScxmlError, SendMessage, State, Statechart, TextFault,
-    Transition, ValueOrExpr, parse_json,
+    InvokeSource, Param, ParamValue, ResolveLimits, ResolvedChart, ScxmlError, SendMessage, State,
+    Statechart, TextFault, Transition, ValueOrExpr, parse_json,
 };
 
 fn error_text(result: Result<Statechart, ScxmlError>) -> String {
@@ -95,6 +95,67 @@ fn targets_and_initial_ids_are_counted() {
             actual: 2,
         })
     );
+}
+
+/// A legal chart: `n` history states of `p`, each with the next one as its
+/// default and the last with the child `a`.
+fn chain_of_history_defaults(n: usize) -> Statechart {
+    let mut children: Vec<State> = (0..n)
+        .map(|i| {
+            let mut h = State::history(format!("h{i}"), scxml::HistoryKind::Deep);
+            let next = (i + 1 < n).then(|| format!("h{}", i + 1));
+            h.transitions
+                .push(Transition::eventless(next.unwrap_or("a".into())));
+            h
+        })
+        .collect();
+    let row = |id: &str, event: &str, to: &str| {
+        let mut s = State::atomic(id);
+        s.transitions.push(Transition::new(event, to));
+        s
+    };
+    children.push(row("a", "back", "s"));
+    let p = State::compound("p", "a", children);
+    Statechart::new("s", vec![row("s", "go", "h0"), p])
+}
+
+#[test]
+fn a_long_chain_of_history_defaults_is_refused_at_its_limit_and_reads_past_a_raised_one() {
+    let refused_at = |limit: usize| {
+        Err(ScxmlError::LimitExceeded {
+            what: scxml::Limit::HistorySteps,
+            limit,
+            actual: limit + 1,
+        })
+    };
+    let defaults = InputLimits::default();
+    let raised = defaults.clone().with_max_history_steps(usize::MAX);
+    let chart = chain_of_history_defaults(1_200);
+    let json = serde_json::to_string(&chart).unwrap();
+    assert_eq!(
+        parse_json_untrusted(&json, &defaults).map(|_| ()),
+        refused_at(1_000_000)
+    );
+    assert_eq!(check(&chart, &defaults), refused_at(1_000_000));
+    assert_eq!(check_draft(&chart, &defaults), refused_at(1_000_000));
+    // Without limits the chart is legal, and a raised limit reads it.
+    assert_eq!(scxml::validate(&chart), Ok(()));
+    let resolved = scxml::resolve(&chart).unwrap();
+    assert_eq!(resolved.check(), Ok(()));
+    assert_eq!(parse_json_untrusted(&json, &raised), Ok(chart));
+    // The same for the JSON of the resolved chart.
+    let json = resolved.to_json_string().unwrap();
+    let raised = ResolveLimits::default().with_max_history_steps(usize::MAX);
+    assert_eq!(
+        ResolvedChart::from_json(&json).map(|_| ()),
+        refused_at(1_000_000)
+    );
+    assert_eq!(ResolvedChart::from_json_with(&json, &raised), Ok(resolved));
+
+    let short = chain_of_history_defaults(20);
+    let tight = defaults.clone().with_max_history_steps(100);
+    assert_eq!(check(&short, &tight), refused_at(100));
+    assert_eq!(check(&short, &defaults), Ok(()));
 }
 
 #[test]

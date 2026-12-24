@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use compact_str::CompactString;
 use serde::{Deserialize, Serialize};
 
@@ -88,7 +90,10 @@ pub fn flatten(chart: &Statechart) -> (Vec<FlatState>, Vec<FlatTransition>) {
     };
     let mut states = Vec::with_capacity(state_count);
     let mut transitions = Vec::with_capacity(trans_count);
-    let entered = crate::resolve::chart_default_entry(chart);
+    let entered: HashSet<&str> = crate::resolve::chart_default_entry(chart)
+        .iter()
+        .map(|id| id.as_str())
+        .collect();
 
     for visit in chart.walk() {
         let Visit::Enter {
@@ -104,7 +109,7 @@ pub fn flatten(chart: &Statechart) -> (Vec<FlatState>, Vec<FlatTransition>) {
             id: state.id.clone(),
             kind: state.kind,
             parent: parent.map(|p| p.id.clone()),
-            initial: entered.contains(&state.id),
+            initial: entered.contains(state.id.as_str()),
             depth: u32::try_from(depth).unwrap_or(u32::MAX),
         });
         for t in &state.transitions {

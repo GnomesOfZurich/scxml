@@ -111,6 +111,15 @@ pub fn validate_liveness_with_index(chart: &Statechart, index: &StateIndex<'_>) 
     sink.into_result()
 }
 
+/// Every unreachable state of `chart`, by the rules of
+/// [`validate_liveness`], in document order and up to the cap of a list.
+pub(crate) fn unreachable_states(chart: &Statechart) -> Vec<ScxmlError> {
+    let mut sink = Sink::collect();
+    let order = PreOrder::new(chart);
+    let _ = check_reachability(chart, &order, &order, false, &mut sink);
+    sink.into_list()
+}
+
 /// The liveness rules, written once for both sinks: every unreachable state
 /// in document order, then every deadlocked state in document order.
 pub(crate) fn check_liveness(
@@ -368,6 +377,7 @@ fn check_reachability<'a, T: Tree<'a>>(
             continue;
         }
         if !tree.was_reached(&reached, order, i) {
+            sink.at(Some(i));
             sink.push(ScxmlError::Unreachable(node.state.id.to_string()))?;
         }
     }
@@ -412,6 +422,7 @@ fn check_deadlocks(order: &PreOrder<'_>, sink: &mut Sink) -> std::result::Result
         inherited.push(from_above);
         if node.state.kind == StateKind::Atomic && node.state.transitions.is_empty() && !from_above
         {
+            sink.at(Some(i));
             sink.push(ScxmlError::Deadlock(node.state.id.to_string()))?;
         }
     }

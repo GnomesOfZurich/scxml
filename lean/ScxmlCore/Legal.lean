@@ -13,18 +13,18 @@ root, the `<scxml>` element, is active and holds one child).
 `Chart.Apart` is the relation of two states of a legal state specification:
 neither is an ancestor of the other and their nearest common ancestor is a
 parallel state. `Chart.HistorySeparated` is the condition on lists of
-targets that name history states under which the proofs hold. In every list
-of targets the chart writes, a history state stands for its parent, and that
-parent must be apart from every other state of the list, with three
-exceptions: two history states of one parent and one kind whose defaults are
-apart (`Chart.twins`); a history state beside a state each of its records
-holds (`Chart.beside`); and, in an initial list or the targets of a
-transition from outside the outer parent, the history states of nested
-parents whose records come from one configuration (`Chart.nestPair`). The
-condition is sufficient for section 3.11's rule and stricter than it. It
-refuses some lists the rule allows, such as a shallow and a deep history
-state of one parent whose children are all atomic, and the theorem says
-nothing of a chart that writes one.
+targets that name history states under which the proofs hold. Every two
+targets must stand for states apart under every record a run can hold when
+the list is read (`Chart.separatedPair`). A history state is judged by what
+its parent's configurations can record and by its default
+(`Chart.blankTargets`). What is known of the records depends on whether the
+history state's parent is active then: it is not for an initial list, nor
+for a transition that leaves the parent (`Chart.leaves`). When the
+transition's source is active only with the parent, the transition exits the
+parent (`Chart.exits`), and the record is that of the configuration it was
+taken in. The condition is
+sufficient for section 3.11's rule and stricter than it, and the theorem
+says nothing of a chart it refuses.
 
 This module holds the definitions and the facts about the tree they rest on;
 `ScxmlCore/Configuration.lean` proves that every configuration a run of
@@ -134,16 +134,32 @@ def anchor (x : Nat) : Nat :=
 def apart (x y : Nat) : Bool :=
   !c.isDescendant x y && !c.isDescendant y x && c.commonParallel x y
 
-/-- Two history states of one parent and of one kind whose defaults name no
-history state and are apart where they differ. Each exit of the parent
-records both from one configuration, so they restore the same states, and
-before any exit their defaults enter states that can be active together. -/
-def twins (a b : Nat) : Bool :=
-  c.isHistory a && c.kind a == c.kind b && c.parent a == c.parent b &&
-    (c.historyDefault a).1.all (fun x => !c.isHistory x) &&
-    (c.historyDefault b).1.all (fun x => !c.isHistory x) &&
-    (c.historyDefault a).1.all (fun x => (c.historyDefault b).1.all (fun y =>
-        x == y || c.apart x y))
+/-- Each state of `l` is each state of `l'` or apart from it. -/
+def allApart (l l' : List Nat) : Bool := l.all (fun x => l'.all (fun y => x == y || c.apart x y))
+
+/-- The states a target stands for while nothing is recorded: itself, or a
+history state's default, followed through the history states it names. -/
+def blankTargets (h : Nat) : List Nat := c.effTargets [] [h]
+
+/-- `settledAux n h`: the default of `h`, followed through at most `n`
+history states, names states and history states of `h`'s own parent only. -/
+def settledAux : Nat → Nat → Bool
+  | 0, _ => false
+  | n + 1, h => (c.historyDefault h).1.all (fun x =>
+      !c.isHistory x || (c.parent x == c.parent h && settledAux n x))
+
+/-- The default of the history state `h` leads through no history state of
+another parent. Every exit of a parent records all of its history children,
+so where `h` holds nothing its default stands for `blankTargets h`. -/
+def settled (h : Nat) : Bool := c.settledAux (c.size + 1) h
+
+/-- Every record of the history state `h` holds atomic states only: `h` is
+deep, or every child of its parent is atomic. -/
+def recordsAtomic (h : Nat) : Bool :=
+  c.kind h == .history .deep ||
+    (match c.parent h with
+      | some p => (c.childStates p).all c.isAtomic
+      | none => false)
 
 /-- `forcedAux n p x`: the walk up from `x` reaches `p` within `n` steps,
 and each state it passes above `x`, `p` included, is a parallel state or has
@@ -160,90 +176,208 @@ def forcedAux : Nat → Nat → Nat → Bool
 child that is not a history state. -/
 def forced (p x : Nat) : Bool := c.forcedAux c.size p x
 
+/-! In the pairs below, the flag of a history state says that its parent is
+not active when the list is read. Then no history state below the parent
+holds a record unless the history state does, and nested records agree. -/
+
+/-- Two history states of one parent that record alike, being of one kind or
+recording atomic states only, and whose defaults enter states apart. -/
+def twins (idle : Bool) (a b : Nat) : Bool :=
+  c.isHistory a && c.isHistory b && c.parent a == c.parent b &&
+    (c.kind a == c.kind b || (c.recordsAtomic a && c.recordsAtomic b)) &&
+    (idle || (c.settled a && c.settled b)) && c.allApart (c.blankTargets a) (c.blankTargets b)
+
 /-- A history state `a` beside a state `b` that each of its records restores
 and its default leaves apart: `b` is not a history state, lies below `a`'s
 parent `p`, and every legal configuration that holds `p` holds it; `a` is
-deep and `b` atomic, or `a` is shallow and `b` a child of `p`; and `a`'s
-default names no history state, and each state it names is `b` or apart
-from `b`. -/
-def beside (a b : Nat) : Bool :=
+deep and `b` atomic, or `a` is shallow and `b` a child of `p`; and each state
+`a`'s default enters is `b` or apart from `b`. -/
+def beside (idle : Bool) (a b : Nat) : Bool :=
   c.isHistory a && !c.isHistory b &&
     (match c.parent a with
       | none => false
       | some p => c.forced p b &&
         (if c.kind a = .history .deep then c.isAtomic b else c.parent b == some p)) &&
-    (c.historyDefault a).1.all (fun d => !c.isHistory d && (d == b || c.apart d b))
+    (idle || c.settled a) && c.allApart (c.blankTargets a) [b]
 
-/-- Two states of a list of targets: two states that are not history states,
-which `Chart.specPair` judges; `twins`; states whose anchors are distinct
-and apart; or a history state `beside` a state. -/
-def separatedPair (a b : Nat) : Bool :=
-  (!c.isHistory a && !c.isHistory b) || c.twins a b ||
-    (c.anchor a != c.anchor b && c.apart (c.anchor a) (c.anchor b)) ||
-    c.beside a b || c.beside b a
+/-- Every state a history state can stand for where its default stands for
+`blankTargets`: what some configuration can record for it, and its default. -/
+def standsFor (b : Nat) : List Nat :=
+  match c.parent b with
+  | none => []
+  | some q =>
+    (if c.kind b = .history .deep then
+      (List.range c.size).filter (fun x => c.isAtomic x && c.isDescendant x q)
+    else c.childStates q) ++ c.blankTargets b
 
-/-- Every two states of the list form a `separatedPair`. -/
-def separated : List Nat → Bool
-  | [] => true
-  | a :: rest => rest.all (fun b => c.separatedPair a b) && separated rest
+/-- A history state `a` beside a history state `b` that stands only for
+states `a` can stand `beside`. -/
+def covers (idleA idleB : Bool) (a b : Nat) : Bool :=
+  c.isHistory b && (idleB || c.settled b) && (c.standsFor b).all (c.beside idleA a)
 
 /-- History states of nested parents whose records, taken from one
 configuration, enter states apart: `a` is a deep history state of `p`, and
 `b` a history state of a state `q` that every legal configuration holding
-`p` holds (`forced`), deep, or shallow with children that are all atomic;
-neither default names a history state, and the states the two defaults
-name are one state or apart. -/
+`p` holds (`forced`), that records atomic states only; and the defaults of
+the two enter states apart. -/
 def nestPair (a b : Nat) : Bool :=
   c.isHistory a && c.isHistory b && c.kind a == .history .deep &&
     (match c.parent a, c.parent b with
-      | some p, some q => c.forced p q &&
-        (c.kind b == .history .deep || (c.childStates q).all c.isAtomic)
+      | some p, some q => c.forced p q
       | _, _ => false) &&
-    (c.historyDefault a).1.all (fun x => !c.isHistory x) &&
-    (c.historyDefault b).1.all (fun x => !c.isHistory x) &&
-    (c.historyDefault a).1.all (fun x => (c.historyDefault b).1.all (fun y =>
-        x == y || c.apart x y))
+    c.recordsAtomic b && c.allApart (c.blankTargets a) (c.blankTargets b)
 
-/-- Two states of an initial list: a `separatedPair`, or a `nestPair` in
-either order. An initial list is taken when nothing below the state that
-writes it is active, so the records of nested parents below it agree. -/
-def initialPair (a b : Nat) : Bool :=
-  c.separatedPair a b || c.nestPair a b || c.nestPair b a
+/-- The pairs that depend on which of the two is the outer one. -/
+def leansOn (idleA idleB : Bool) (a b : Nat) : Bool :=
+  c.beside idleA a b || c.covers idleA idleB a b || (idleA && c.nestPair a b)
 
-/-- `s` lies outside the parent of the history state `a`: it is neither
-the parent nor below it. -/
-def outside (s a : Nat) : Bool :=
+/-- Two states of a list of targets: two states that are not history states,
+which `Chart.specPair` judges; states whose anchors are distinct and apart;
+`twins`; or a pair of which one `leansOn` the other. -/
+def separatedPair (idleA idleB : Bool) (a b : Nat) : Bool :=
+  (!c.isHistory a && !c.isHistory b) ||
+    (c.anchor a != c.anchor b && c.apart (c.anchor a) (c.anchor b)) ||
+    c.twins (idleA && idleB) a b || c.leansOn idleA idleB a b || c.leansOn idleB idleA b a
+
+/-- Two states of an initial list. It is taken when nothing below the state
+that writes it is active. -/
+def initialPair (a b : Nat) : Bool := c.separatedPair true true a b
+
+/-- `freeAux n h`: whatever the records are, the default of `h`, followed
+through at most `n` history states, enters states apart from each other. -/
+def freeAux : Nat → Nat → Bool
+  | 0, _ => false
+  | n + 1, h => c.settled h ||
+      ((c.historyDefault h).1.all (fun x => !c.isHistory x || freeAux n x) &&
+        allPairs (c.separatedPair false false) (c.historyDefault h).1)
+
+/-- A target that can be taken while its parent is active: a history state
+whose default enters states apart whatever is recorded below the parent. -/
+def free (x : Nat) : Bool := !c.isHistory x || c.freeAux (c.size + 1) x
+
+/-- Whether a record of the history state `h` of `p` can lie below the state
+`z` below `p`: `h` is deep, and `p` forces no state beside `z`, which would
+put a state beside `z` in each record. -/
+def recordFits (p h z : Nat) : Bool :=
+  c.kind h == .history .deep && (List.range c.size).all (fun b =>
+    c.isHistory b || !c.forced p b || b == z || c.isDescendant b z || c.isDescendant z b)
+
+/-- Whether the default of the history state `h` can lie below `z`: each
+state it names that is not a history state does. -/
+def defaultFits (h z : Nat) : Bool :=
+  (c.historyDefault h).1.all (fun y => c.isHistory y || c.isDescendant y z)
+
+/-- Whether the targets of `t` may all lie below `z`: each that is not a
+history state does, and the parent of each history state is `z`, below it,
+or above it with a record or a default that fits below `z`. -/
+def mayHold (t : Transition) (z : Nat) : Bool :=
+  t.targets.all (fun x =>
+    if c.isHistory x then
+      c.anchor x == z || c.isDescendant (c.anchor x) z ||
+        (c.isDescendant z (c.anchor x) && (c.recordFits (c.anchor x) x z || c.defaultFits x z))
+    else c.isDescendant x z)
+
+/-- The transition `t` leaves the parent `p` of the history state `a`: no
+compound state from its source up, the source itself for an internal
+transition only, is `p` or below `p` and `mayHold` the targets. So the
+domain holds `p`, and `p` is not active when the entry reads the record. -/
+def leaves (t : Transition) (a : Nat) : Bool :=
   match c.parent a with
-  | some p => !(s == p || c.isDescendant s p)
   | none => false
+  | some p =>
+    (if t.type == .internal then t.source :: c.ancestors t.source
+      else c.ancestors t.source).all (fun z =>
+        !(c.isCompound z && (z == p || c.isDescendant z p) && c.mayHold t z))
 
-/-- Two targets of a transition from `s`: a `separatedPair`, or a
-`nestPair`, in either order, whose outer parent does not hold `s`. The
-transition then exits the outer parent if it is active, so the records of
-nested parents agree when the entry reads them. -/
-def rowPair (s a b : Nat) : Bool :=
-  c.separatedPair a b || (c.nestPair a b && c.outside s a) || (c.nestPair b a && c.outside s b)
+/-- Every legal configuration that holds `s` holds `b`: `b` is `s`, a state
+above it, or `forced` by one of these. -/
+def brings (s b : Nat) : Bool :=
+  !c.isHistory b && (s :: c.ancestors s).any (fun z => z == b || c.forced z b)
+
+/-- The transition `t` exits the parent of the history state `a` whenever it
+is taken: it `leaves` the parent, and its source `brings` it. So the entry
+reads for `a` what that exit recorded, from the configuration `t` was taken
+in, and never the default. -/
+def exits (t : Transition) (a : Nat) : Bool :=
+  c.isHistory a && c.leaves t a &&
+    (match c.parent a with
+      | none => false
+      | some p => c.brings t.source p)
+
+/-- Every record of the history state `a` taken from a configuration that
+holds `s` holds atomic states only: every record of it does, or `s` `brings`
+an atomic child of its compound parent, the one child active then. -/
+def recordsAtomicFrom (s a : Nat) : Bool :=
+  c.recordsAtomic a ||
+    (match c.parent a with
+      | none => false
+      | some p => c.isCompound p &&
+          (c.childStates p).any (fun x => c.isAtomic x && c.brings s x))
+
+/-- A history state `a` whose parent `t` `exits`, beside a state that stands
+for states of the configuration `t` is taken in too: a second such history
+state, of the same parent and kind or both recording atomic states only; or
+a state the source `brings`, atomic when `a` records atomic states only, or
+a child of the parent of a shallow `a`. -/
+def exitPair (t : Transition) (a b : Nat) : Bool :=
+  c.exits t a &&
+    ((c.exits t b && ((c.kind a == c.kind b && c.parent a == c.parent b) ||
+        (c.recordsAtomicFrom t.source a && c.recordsAtomicFrom t.source b))) ||
+      (c.brings t.source b && ((c.recordsAtomicFrom t.source a && c.isAtomic b) ||
+        (c.kind a != .history .deep && c.parent b == c.parent a))))
+
+/-- Two targets of the transition `t`: a `separatedPair`, each history state
+idle when `t` `leaves` its parent, or an `exitPair`. -/
+def rowPair (t : Transition) (a b : Nat) : Bool :=
+  c.separatedPair (c.leaves t a) (c.leaves t b) a b || c.exitPair t a b || c.exitPair t b a
 
 /-- A condition on the history states of the lists of targets, sufficient
-for the proofs and stricter than section 3.11's rule for targets: the
-chart's initial list and the initial list of each state are pairwise
-`initialPair`, the default each history state writes is `separated`, and
-the targets of each transition are pairwise `rowPair` from its source. -/
+for the proofs and stricter than section 3.11's rule for targets. With
+nothing recorded, the chart's initial list, and each history state's
+default, enters states apart. The initial list of each state is pairwise
+`initialPair` and the targets of each transition are pairwise `rowPair`. A
+transition that may not leave the parent of a history state it targets needs
+its default `free`. -/
 def HistorySeparated : Prop :=
-  allPairs c.initialPair c.initial = true ∧
-  (∀ s, s < c.size →
-    allPairs c.initialPair (c.st s).initial = true ∧ c.separated (c.writtenTargets s) = true) ∧
-  (∀ t, t < c.tsize → allPairs (c.rowPair (c.tr t).source) (c.tr t).targets = true)
+  c.allApart (c.effTargets [] c.initial) (c.effTargets [] c.initial) = true ∧
+  (∀ s, s < c.size → allPairs c.initialPair (c.st s).initial = true ∧
+    c.allApart (c.blankTargets s) (c.blankTargets s) = true) ∧
+  (∀ t, t < c.tsize → allPairs (c.rowPair (c.tr t)) (c.tr t).targets = true ∧
+    (c.tr t).targets.all (fun x => c.leaves (c.tr t) x || c.free x) = true)
 
 instance : Decidable c.HistorySeparated := by
   unfold HistorySeparated
   exact inferInstance
+
+/-- The part of `HistorySeparated` that is about entries by default: the
+chart's initial list, the initial list of each state and the default of each
+history state. -/
+def EntrySeparated : Prop :=
+  c.allApart (c.effTargets [] c.initial) (c.effTargets [] c.initial) = true ∧
+  ∀ s, s < c.size → allPairs c.initialPair (c.st s).initial = true ∧
+    c.allApart (c.blankTargets s) (c.blankTargets s) = true
+
+instance : Decidable c.EntrySeparated := by
+  unfold EntrySeparated
+  exact inferInstance
+
+/-- `EntrySeparated` as a `Bool`. -/
+def entrySeparated : Bool := decide c.EntrySeparated
+
+variable {c} in
+theorem HistorySeparated.entry (h : c.HistorySeparated) : c.EntrySeparated := ⟨h.1, h.2.1⟩
 
 /-- `HistorySeparated` as a `Bool`, for `#guard`. -/
 def historySeparated : Bool := decide c.HistorySeparated
 
 theorem apart_iff {x y : Nat} : c.apart x y = true ↔ c.Apart x y := by
   simp [apart, Apart, and_assoc]
+
+theorem allApart_iff {l l' : List Nat} :
+    c.allApart l l' = true ↔ ∀ x ∈ l, ∀ y ∈ l', x ≠ y → c.Apart x y := by
+  simp only [allApart, List.all_eq_true, Bool.or_eq_true, beq_iff_eq, c.apart_iff]
+  exact ⟨fun h x hx y hy hne => (h x hx y hy).resolve_left hne,
+    fun h x hx y hy => Classical.or_iff_not_imp_left.2 (h x hx y hy)⟩
 
 /-! ## The tree of a well-formed chart -/
 
@@ -417,6 +551,10 @@ theorem kind_cases (s : Nat) :
         c.isParallel s = false) := by
   unfold isAtomic isCompound isParallel isHistory
   cases c.kind s <;> simp
+
+theorem not_parallel_of_compound {s : Nat} (h : c.isCompound s = true) :
+    c.isParallel s = false := by
+  simp_all [isCompound, isParallel]
 
 /-- A state with a child is a compound or a parallel state. -/
 theorem compound_or_parallel_of_child (hwf : c.WF) {x s : Nat} (hp : c.parent x = some s) :

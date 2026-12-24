@@ -474,6 +474,8 @@ jobs:
           fi
           sbom scxml.cdx.json sbom.cdx.json
           sbom "$1" sbom-wasm.cdx.json
+          # The language server in lsp/ is not released, so its SBOM is dropped.
+          rm -f -- lsp/*.cdx.json
 
       - name: Record the sums of the files
         run: |

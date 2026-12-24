@@ -4,13 +4,14 @@
 # silenced; this check holds it in every place a build takes one from:
 #   - any `allow` or `expect` lint attribute (`#[allow(..)]`,
 #     `#![allow(..)]`, `#[expect(..)]`, or either inside a `cfg_attr`) in a
-#     .rs file under src/ or wasm/src/ (the library and the bindings),
+#     .rs file under src/, wasm/src/ or lsp/src/ (the library, the
+#     bindings and the language server),
 #     outside comments and string literals (raw and raw byte strings
 #     included), unless the line is listed in ADMITTED below with the reason
 #     it cannot be fixed;
 #   - a lint set to "allow" or "expect" in the [lints.*] or
 #     [workspace.lints.*] tables of Cargo.toml or the [lints.*] tables of
-#     wasm/Cargo.toml, as a string or as a table with a level (a member's
+#     wasm/Cargo.toml and lsp/Cargo.toml, as a string or as a table with a level (a member's
 #     `[lints] workspace = true` takes the workspace's table and is no
 #     suppression);
 #   - rustflags or rustdocflags in .cargo/config.toml (any table, string or
@@ -54,6 +55,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 find_allows() {
   local dirs=("$root/src")
   [[ -d "$root/wasm/src" ]] && dirs+=("$root/wasm/src")
+  [[ -d "$root/lsp/src" ]] && dirs+=("$root/lsp/src")
   find "${dirs[@]}" -name '*.rs' -type f -exec perl -0777 -ne '
     s{ (?<![A-Za-z0-9_])[bc]?r(\#*)".*?"\1 | "(?:\\.|[^"\\])*" | b?'"'"'(?:\\.|[^'"'"'\\])'"'"' | //[^\n]* | /\*.*?\*/ }
      { (my $m = $&) =~ s/[^\n]/ /g; $m }gsex;
@@ -121,7 +123,7 @@ def lint_tables(doc):
     return tables
 
 
-for rel, required in (("Cargo.toml", True), ("wasm/Cargo.toml", False)):
+for rel, required in (("Cargo.toml", True), ("wasm/Cargo.toml", False), ("lsp/Cargo.toml", False)):
     manifest = load(rel, required)
     if manifest is None:
         continue
@@ -365,7 +367,7 @@ check() {
     fi
   done <<< "$hits"
   if [[ $failed -eq 0 ]]; then
-    echo "OK: no lint suppression in src/, wasm/src/, the manifests, the cargo configuration or the scripts beyond the admitted lines"
+    echo "OK: no lint suppression in src/, wasm/src/, lsp/src/, the manifests, the cargo configuration or the scripts beyond the admitted lines"
   fi
   return $failed
 }
@@ -453,6 +455,13 @@ self_test() {
   printf '#[allow(dead_code)]\nfn f() {}\n' > "$dir/wasm/src/lib.rs"
   printf '%s' "$manifest" > "$dir/Cargo.toml"
   judge fail "an allow attribute in the bindings" "REFUSED   wasm/src/lib.rs:1"
+  mkdir -p "$dir/lsp/src"
+  printf 'fn f() {}\n' > "$dir/wasm/src/lib.rs"
+  printf '#[expect(dead_code)]\nfn f() {}\n' > "$dir/lsp/src/main.rs"
+  judge fail "an expect attribute in the language server" "REFUSED   lsp/src/main.rs:1"
+  printf 'fn f() {}\n' > "$dir/lsp/src/main.rs"
+  printf '[lints.rust]\ndead_code = "allow"\n' > "$dir/lsp/Cargo.toml"
+  judge fail "a lint allowed in the language server's manifest" "lsp/Cargo.toml: [lints.rust] dead_code is set to allow"
 
   expect_script fail "an exported RUSTFLAGS that allows warnings" "RUSTFLAGS is set with a flag that silences lints" ci/x.sh 'export RUSTFLAGS="-A warnings"'
   expect_script fail "RUSTFLAGS capping lints before a command" "RUSTFLAGS is set with a flag that silences lints" ci/x.sh 'RUSTFLAGS="--cap-lints allow" cargo build'

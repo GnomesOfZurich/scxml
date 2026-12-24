@@ -1,0 +1,28 @@
+# The language server of the scxml library: a native binary that speaks the
+# Language Server Protocol over standard input and output. The crate is not
+# published to crates.io, and it has its own version: it is not part of the
+# release of the library and the npm package.
+#
+# rust-version is the library's, so that the resolver picks releases that
+# build on it.
+
+[package]
+name = "scxml-lsp"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/GnomesOfZurich/scxml"
+description = "A language server for W3C SCXML statecharts, over the scxml library."
+publish = false
+
+[dependencies]
+scxml = { path = "..", default-features = false, features = ["xml"] }
+serde_json = "1.0.157"
+
+[dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+
+# The workspace's lint tables (the unused-dependency lint and the `coverage` cfg), in Cargo.toml.
+[lints]
+workspace = true

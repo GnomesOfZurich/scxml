@@ -3811,10 +3811,10 @@ fn event_labels_with_wildcards_and_spaces_are_escaped_by_every_exporter() {
         .collect();
     for event in events {
         assert!(
-            edge_texts.contains(&event.to_string()),
+            edge_texts.iter().any(|held| held == event),
             "{event}\n{diagram}"
         );
-        assert!(lines.contains(&event.to_string()), "{event}\n{diagram}");
+        assert!(lines.iter().any(|held| held == event), "{event}\n{diagram}");
     }
     // XML: every attribute reads back as written.
     let xml = to_xml(&chart).unwrap();

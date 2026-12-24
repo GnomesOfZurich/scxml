@@ -235,9 +235,13 @@ fn validate_report_for_input_validates_at_the_depth_its_reader_reads() {
     // Under the default options the reader refuses the document.
     let report = scxml::validate_report_for_input(&document, &XmlOptions::default());
     assert!(!report.valid);
+    let at = document.find("<state id=\"l65\"").expect("the state") + 1;
     assert_eq!(
         report.errors,
-        vec![too_deep(65, DEFAULT_MAX_DEPTH).to_string()]
+        vec![format!(
+            "{} (line 1, column {at})",
+            too_deep(65, DEFAULT_MAX_DEPTH)
+        )]
     );
 
     // With limits, their depth limit is the one the chart is read and

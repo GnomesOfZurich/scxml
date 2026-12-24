@@ -1,4 +1,4 @@
-//! Typed ISO 8601 durations for the `delay` extension.
+//! Typed durations for `delay`: ISO 8601, and the CSS2 time of a `<send>`.
 
 use std::fmt;
 
@@ -14,7 +14,8 @@ use crate::model::is_xml_space;
 /// fixed length). `PT30M` and `PT0H30M` parse to equal values.
 ///
 /// The components are read through the methods named as them. A duration is
-/// built by [`parse`](Self::parse), or from its [`IsoDurationParts`] by
+/// built by [`parse`](Self::parse) or
+/// [`parse_css_time`](Self::parse_css_time), or from its [`IsoDurationParts`] by
 /// `IsoDuration::try_from` ([`TryFrom`]), which refuses a
 /// [`nanos`](Self::nanos) of 1,000,000,000 or more, so that no value holds
 /// one. serde reads a duration through `try_from`, and so does rkyv's
@@ -211,23 +212,28 @@ impl fmt::Display for IsoDuration {
     }
 }
 
-/// A text that [`IsoDuration::parse`] does not read, or components that
-/// `IsoDuration::try_from` refuses, with what is wrong with it.
+/// A text that [`IsoDuration::parse`] or [`IsoDuration::parse_css_time`]
+/// does not read, or components that `IsoDuration::try_from` refuses, with
+/// what is wrong with it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ParseDurationError {
     /// What is wrong with the text.
     reason: &'static str,
+    /// The form the text was read as.
+    form: &'static str,
 }
+
+/// The form [`IsoDuration::parse`] reads.
+const ISO_FORM: &str = "PnYnMnWnDTnHnMnS, with a fraction on the seconds only";
+
+/// The form [`IsoDuration::parse_css_time`] reads.
+const CSS_FORM: &str = "ns or nms, such as 1.5s or 250ms";
 
 impl fmt::Display for ParseDurationError {
     /// What is wrong first, so that a message cut to its first characters
     /// (as a JSON reader's is) still says it, then the form of a duration.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{} (a duration is written PnYnMnWnDTnHnMnS, with a fraction on the seconds only)",
-            self.reason
-        )
+        write!(f, "{} (a duration is written {})", self.reason, self.form)
     }
 }
 
@@ -256,7 +262,10 @@ impl std::error::Error for Unresolvable {}
 
 /// The refusal of `parse` for `reason`.
 fn refused<T>(reason: &'static str) -> Result<T, ParseDurationError> {
-    Err(ParseDurationError { reason })
+    Err(ParseDurationError {
+        reason,
+        form: ISO_FORM,
+    })
 }
 
 impl IsoDuration {
@@ -384,6 +393,77 @@ impl IsoDuration {
         Self::try_from(out)
     }
 
+    /// Parse a CSS2 time, the form section 6.2.2 of the Recommendation gives
+    /// the `delay` of a `<send>`: a number with `s` or `ms` directly after
+    /// it, in either case (`1s`, `.5s`, `250ms`). The value holds whole
+    /// seconds and [`nanos`](Self::nanos) only, so it is always
+    /// [`fixed`](Self::fixed), and [`Display`](fmt::Display) writes it in
+    /// the ISO 8601 form.
+    ///
+    /// White space around the text is removed as [`parse`](Self::parse)
+    /// removes it. Refuses anything else: another unit or none, a number
+    /// with a minus sign, with no digit or with no digit after its full
+    /// stop, a fraction finer than a nanosecond (more than nine digits
+    /// before `s`, six before `ms`), or more than `u32::MAX` seconds.
+    ///
+    /// ```rust
+    /// use scxml::IsoDuration;
+    ///
+    /// assert_eq!(IsoDuration::parse_css_time("1.5s"), IsoDuration::parse("PT1.5S"));
+    /// assert_eq!(IsoDuration::parse_css_time("90000ms"), IsoDuration::parse("PT90S"));
+    /// assert!(IsoDuration::parse_css_time("PT1S").is_err());
+    /// ```
+    pub fn parse_css_time(text: &str) -> Result<Self, ParseDurationError> {
+        const NANOS_PER_SECOND: u128 = 1_000_000_000;
+        let refused = |reason| {
+            Err(ParseDurationError {
+                reason,
+                form: CSS_FORM,
+            })
+        };
+        let text = text.trim_matches(is_xml_space);
+        let Some(number) = text.strip_suffix(['s', 'S']) else {
+            return refused("it does not end with s or ms");
+        };
+        // The digits a fraction may have: down to a nanosecond.
+        let (number, places) = match number.strip_suffix(['m', 'M']) {
+            Some(number) => (number, FRACTION_DIGITS - 3),
+            None => (number, FRACTION_DIGITS),
+        };
+        let number = number.strip_prefix('+').unwrap_or(number);
+        let (whole, fraction) = match number.split_once('.') {
+            Some((_, "")) => return refused("a fraction has no digit"),
+            Some(split) => split,
+            None if number.is_empty() => return refused("a unit has no number before it"),
+            None => (number, ""),
+        };
+        let mut value: u128 = 0;
+        for c in whole.chars().chain(fraction.chars()) {
+            let Some(digit) = c.to_digit(10) else {
+                return refused("a number holds a character that is no digit");
+            };
+            value = value.saturating_mul(10).saturating_add(digit.into());
+        }
+        let missing = u32::try_from(fraction.len())
+            .ok()
+            .and_then(|written| places.checked_sub(written));
+        let Some(missing) = missing else {
+            return refused("a fraction is finer than a nanosecond");
+        };
+        let nanos = value.saturating_mul(10u128.pow(missing));
+        let (Ok(seconds), Ok(nanos)) = (
+            u32::try_from(nanos / NANOS_PER_SECOND),
+            u32::try_from(nanos % NANOS_PER_SECOND),
+        ) else {
+            return refused("a number does not fit in 32 bits");
+        };
+        Self::try_from(IsoDurationParts {
+            seconds,
+            nanos,
+            ..IsoDurationParts::default()
+        })
+    }
+
     /// Years (`nY`).
     pub const fn years(&self) -> u32 {
         self.years
@@ -477,6 +557,54 @@ impl std::str::FromStr for IsoDuration {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    #[test]
+    fn a_css2_time_is_a_number_with_s_or_ms() {
+        let css = |text: &str| IsoDuration::parse_css_time(text).map(|d| d.to_string());
+        for (text, expected) in [
+            ("1s", "PT1S"),
+            ("0s", "PT0S"),
+            ("007s", "PT7S"),
+            ("+2S", "PT2S"),
+            (".5s", "PT0.5S"),
+            ("1.000000001s", "PT1.000000001S"),
+            ("250ms", "PT0.25S"),
+            ("0.000001Ms", "PT0.000000001S"),
+            ("\t90000ms\n", "PT90S"),
+            ("4294967295.999999999s", "PT4294967295.999999999S"),
+            ("4294967295999mS", "PT4294967295.999S"),
+        ] {
+            assert_eq!(css(text), Ok(expected.to_string()), "{text:?}");
+        }
+        let long = format!("{}s", "9".repeat(400));
+        for (text, reason) in [
+            ("", "it does not end with s or ms"),
+            ("1", "it does not end with s or ms"),
+            ("PT1S", "a number holds a character that is no digit"),
+            ("s", "a unit has no number before it"),
+            ("+ms", "a unit has no number before it"),
+            ("1.s", "a fraction has no digit"),
+            (".ms", "a fraction has no digit"),
+            ("-1s", "a number holds a character that is no digit"),
+            ("++1s", "a number holds a character that is no digit"),
+            ("1 s", "a number holds a character that is no digit"),
+            ("1.5.5s", "a number holds a character that is no digit"),
+            ("\u{0661}s", "a number holds a character that is no digit"),
+            ("1.0000000001s", "a fraction is finer than a nanosecond"),
+            ("1.0000001ms", "a fraction is finer than a nanosecond"),
+            ("4294967296s", "a number does not fit in 32 bits"),
+            ("4294967296000ms", "a number does not fit in 32 bits"),
+            (&long, "a number does not fit in 32 bits"),
+        ] {
+            assert_eq!(
+                css(text).map_err(|e| e.to_string()),
+                Err(format!(
+                    "{reason} (a duration is written ns or nms, such as 1.5s or 250ms)"
+                )),
+                "{text:?}"
+            );
+        }
+    }
 
     /// The duration of `parts`, which the test keeps in range.
     fn built(parts: IsoDurationParts) -> IsoDuration {

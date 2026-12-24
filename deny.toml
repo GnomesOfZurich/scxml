@@ -41,8 +41,8 @@ exceptions = [
 # Two versions of one crate in the tree fail the check, unless the pair is
 # listed under skip below with its reason.
 multiple-versions = "deny"
-# In the root graph the bindings crate (wasm/, publish = false) names the
-# library by path, with no version; the fuzz crate does the same in its own
+# In the root graph the bindings crate (wasm/) and the language server
+# (lsp/), both publish = false, name the library by path, with no version; the fuzz crate does the same in its own
 # graph, checked through scripts/gates/check-fuzz-supply-chain.sh.
 allow-wildcard-paths = true
 wildcards = "deny"

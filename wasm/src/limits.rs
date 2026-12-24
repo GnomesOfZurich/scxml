@@ -17,7 +17,7 @@ use crate::payloads::Failure;
 pub const JSON_BYTES_FACTOR: usize = 16;
 
 /// The keys of a `limits` object, in the order the declarations list them.
-pub const LIMIT_KEYS: [&str; 9] = [
+pub const LIMIT_KEYS: [&str; 10] = [
     "maxInputBytes",
     "maxJsonBytes",
     "maxStates",
@@ -26,6 +26,7 @@ pub const LIMIT_KEYS: [&str; 9] = [
     "maxActions",
     "maxTargets",
     "maxTargetsPerTransition",
+    "maxHistorySteps",
     "maxAttributeBytes",
 ];
 
@@ -98,6 +99,7 @@ impl Limits {
                 "maxActions" => input.with_max_actions(number),
                 "maxTargets" => input.with_max_targets(number),
                 "maxTargetsPerTransition" => input.with_max_targets_per_transition(number),
+                "maxHistorySteps" => input.with_max_history_steps(number),
                 // The last of LIMIT_KEYS, the key checked above.
                 _ => input.with_max_attribute_bytes(number),
             };

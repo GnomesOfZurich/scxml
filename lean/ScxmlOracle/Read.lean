@@ -1,6 +1,7 @@
 import Lean.Data.Json
 import ScxmlCore.WellFormed
 import ScxmlCore.Run
+import ScxmlCore.Flatten
 
 /-!
 # Reading the IR's JSON envelope and an event script
@@ -13,6 +14,8 @@ leaves out: an action other than `<raise>`, a delay, a quorum, an
 invocation, data, a chart script or done data. The precomputed exit and
 entry sets the IR stores (`exit_entry`, `initial_entry`, `default_entry` and
 a history default's `entry`) are not read: the model computes them.
+
+It also reads the two lists the crate's `flatten` gives of a chart.
 
 A guard is named by its text in the IR's guard table, which holds each
 distinct text once.
@@ -143,6 +146,26 @@ def chart (text : String) : Read Chart := do
     initial := ← nats (← get c "initial")
     states := (← (← arr (← get c "states")).mapM (state actions)).toArray
     transitions := (← (← arr (← get c "transitions")).mapM (transition guards actions)).toArray }
+
+/-- A text, or none for null. -/
+def optStr (j : Json) : Read (Option String) :=
+  match j with
+  | .null => pure none
+  | _ => some <$> str j
+
+/-- The two lists of the crate's `flatten`: a pair of lists of rows, each
+transition with its descriptors and its guard as the IR writes them. -/
+def flat (text : String) : Read Flat := do
+  let [states, transitions] ← arr (← Json.parse text) | throw "not a pair of lists"
+  let states ← (← arr states).mapM fun j => do
+    return ({ id := ← str (← get j "id"), kind := ← kind (← get j "kind")
+              parent := ← optStr (← get j "parent"), initial := ← (← get j "initial").getBool?
+              depth := ← nat (← get j "depth") } : FlatState)
+  let transitions ← (← arr transitions).mapM fun j => do
+    return ({ source := ← str (← get j "source"), target := ← str (← get j "target")
+              descriptors := ← (← arr (← get j "descriptors")).mapM descriptor
+              guard := ← optStr (← get j "guard") } : FlatTransition)
+  return { states, transitions }
 
 /-- One step of a script: an external event, or none for the macrostep
 alone, and the guards that hold for its macrostep. -/

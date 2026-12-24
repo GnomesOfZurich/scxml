@@ -65,18 +65,6 @@ namespace Chart
 
 variable (c : Chart)
 
-theorem inside_trans {x y : Nat} {d : Dom} (hxy : c.isDescendant x y = true)
-    (hy : c.inside y d = true) : c.inside x d = true := by
-  cases d with
-  | root => rfl
-  | state b => exact c.isDescendant_trans hxy hy
-
-theorem inside_of_under {x y : Nat} {d : Dom} (hxy : c.Under x y)
-    (hy : c.inside y d = true) : c.inside x d = true := by
-  rcases hxy with rfl | hxy
-  · exact hy
-  · exact c.inside_trans hxy hy
-
 /-- The proper ancestors of `t` that `addAncestorStatesToEnter` enters, up to
 `B` and within the domain: those inside `B`. -/
 theorem mem_ancestorsWithin_iff {t : Nat} {B dom : Dom} (ht : c.inside t B = true)
@@ -139,6 +127,20 @@ theorem Rooted.congr (hwf : c.WF) {E E' : List Nat} {s : Nat} (h : c.Rooted E s)
   · obtain ⟨y, hy, hyE, hu'⟩ := h.compound x ((he x hu).2 hx) hu hc
     exact ⟨y, hy, (he y (child hu hy)).1 hyE, fun z hz hzE => hu' z hz ((he z (child hu hz)).2 hzE)⟩
   · exact (he y (child hu hy)).1 (h.parallel x ((he x hu).2 hx) hu hp y hy)
+
+/-- A state entered with nothing below it is atomic. -/
+theorem Rooted.atomic (hwf : c.WF) {E : List Nat} {s : Nat} (h : c.Rooted E s) (hs : s < c.size)
+    (hnh : c.isHistory s = false) (nodesc : ∀ x ∈ E, c.isDescendant x s = false) :
+    c.isAtomic s = true := by
+  rcases c.kind_cases s with ⟨h1, -⟩ | ⟨hc, -⟩ | ⟨hp, -⟩ | ⟨hh, -⟩
+  · exact h1
+  · obtain ⟨y, hy, hyE, -⟩ := h.compound s h.root (Under.refl c _) hc
+    exact absurd (c.isDescendant_of_parent hwf ((c.mem_childStates_iff hwf).1 hy).1)
+      (by rw [nodesc y hyE]; simp)
+  · obtain ⟨y, hy⟩ := List.exists_mem_of_ne_nil _ (c.childStates_ne_nil hwf hs (Or.inr hp))
+    have := nodesc y (h.parallel s h.root (Under.refl c _) hp y hy)
+    simp [c.isDescendant_of_parent hwf ((c.mem_childStates_iff hwf).1 hy).1] at this
+  · simp [hh] at hnh
 
 /-- `x` is a child of the domain `d`: a top-level state for the root. -/
 def domChild : Dom → Nat → Prop
@@ -428,17 +430,7 @@ theorem Phase2.region (hwf : c.WF) {r : Record} {dom : Dom} {g : Nat} (hD : c.De
           · exact e1 ▸ h.targets t' ht'
           · simp [nodesc t' (h.targets t' ht').root] at e1
         · exact hro
-      have hat : c.isAtomic ch = true := by
-        rcases c.kind_cases ch with ⟨h1, -⟩ | ⟨hc, -⟩ | ⟨hp, -⟩ | ⟨hh, -⟩
-        · exact h1
-        · obtain ⟨y, hy, hyE, -⟩ := hro.compound ch hin (Under.refl c _) hc
-          exact absurd (c.isDescendant_of_parent hwf ((c.mem_childStates_iff hwf).1 hy).1)
-            (by rw [nodesc y hyE]; simp)
-        · obtain ⟨y, hy⟩ := List.exists_mem_of_ne_nil _
-            (c.childStates_ne_nil hwf hchl (Or.inr hp))
-          have := nodesc y (hro.parallel ch hin (Under.refl c _) hp y hy)
-          simp [c.isDescendant_of_parent hwf ((c.mem_childStates_iff hwf).1 hy).1] at this
-        · simp [hh] at hnh
+      have hat := hro.atomic c hwf hchl hnh nodesc
       rw [c.addDesc_atomic hat]
       have he : ∀ x, x ∈ e.states ↔ x ∈ ins ch e.states := fun x => by
         rw [mem_ins]
@@ -629,10 +621,7 @@ theorem Phase2.legal (hwf : c.WF) {B : Dom} {T E0 E : List Nat} (ctx : c.ListCtx
     · exact (h.targets t ht).compound x hx hu hc
     · obtain ⟨ch0, hch0, hu0⟩ := c.exists_child_toward (c.isDescendant_iff.2 ha)
       have hch0i : c.inside ch0 B = true := c.inside_trans (c.isDescendant_of_parent hwf hch0) hxi
-      have hnp : c.isParallel x = false := by
-        rcases c.kind_cases x with ⟨-, h1, -⟩ | ⟨-, -, h1, -⟩ | ⟨-, -, h1, -⟩ |
-          ⟨-, -, -, h1⟩ <;>
-          simp_all
+      have hnp := c.not_parallel_of_compound hc
       refine ⟨ch0, (c.mem_childStates_iff hwf).2 ⟨hch0, (nonHist ht hu0).2⟩,
         aboveIn ht hu0 hch0i, fun z hz hzE => ?_⟩
       obtain ⟨hzp, -⟩ := (c.mem_childStates_iff hwf).1 hz
@@ -719,11 +708,7 @@ theorem Phase2.legal (hwf : c.WF) {B : Dom} {T E0 E : List Nat} (ctx : c.ListCtx
       · refine absurd (ctx.compat t1 ht1 t ht e) ?_
         rcases ctx.kind with rfl | ⟨b, rfl, hb⟩
         · exact c.not_apart_of_tops hwf hyd hwd hyw hu1 hwu
-        · have hnp : c.isParallel b = false := by
-            rcases c.kind_cases b with ⟨-, h1, -⟩ | ⟨-, -, h1, -⟩ | ⟨-, -, h1, -⟩ |
-              ⟨-, -, -, h1⟩ <;>
-              simp_all
-          exact c.not_apart_of_children hwf hnp hyd hwd hyw hu1 hwu
+        · exact c.not_apart_of_children hwf (c.not_parallel_of_compound hb) hyd hwd hyw hu1 hwu
 
 /-! ## The induction on fuel -/
 
@@ -761,9 +746,33 @@ theorem listSpec_of (hwf : c.WF) {r : Record} {dom : Dom} {g : Nat}
   obtain ⟨f1, f2, f3⟩ := key
   exact ⟨fun x hx => f2 x (k1 x hx), f1.within, f1.legal c hwf ctx f3⟩
 
+/-- The initial list of a compound state inside the domain is entered as a
+list below the state. -/
+theorem initial_ctx (hwf : c.WF) (hent : c.EntrySeparated) {r : Record} (hr : c.RecordGood r)
+    {dom : Dom} (hnb : c.NestBelow r dom) {s : Nat} (hs : s < c.size) (hc : c.isCompound s = true)
+    (hsdom : c.inside s dom = true) {E : List Nat} (hfresh : ∀ x ∈ E, ¬c.Under x s) :
+    c.ListCtx (.state s) (c.effTargets r (c.st s).initial) (ins s E) := by
+  have hcall := Call.top c hwf (ts := (c.st s).initial) fun x hx =>
+    c.targetList_lt (c.compound_initial hwf hs hc) hx
+  obtain ⟨hini_ne, hini_desc⟩ := c.compound_facts hwf hs hc
+  obtain ⟨facts, -⟩ := c.eff_facts hwf hr _ _ _ hcall
+  refine ⟨Or.inr ⟨s, rfl, hc⟩, c.effTargetsAux_nodup r _ _ _,
+    c.eff_ne_nil hwf hcall hini_ne,
+    c.initial_compat hwf hent hr hnb hs (c.compound_initial hwf hs hc) fun x hx q hq =>
+      c.inside_of_under (c.parent_under (hini_desc x hx) hq) hsdom,
+    fun y hy => ?_, fun x hx => ?_⟩
+  · obtain ⟨h1, h2, x, hx, ho⟩ := facts y hy
+    refine ⟨h1, h2, ?_⟩
+    rcases ho with ⟨-, rfl⟩ | ⟨-, p, hp, hyp⟩
+    · exact hini_desc y hx
+    · exact c.desc_of_desc_under hyp (c.parent_under (hini_desc x hx) hp)
+  · rcases mem_ins.1 hx with rfl | hx
+    · exact c.not_desc_self _
+    · exact Bool.eq_false_iff.2 fun h => hfresh x hx (Or.inr h)
+
 /-- The descents at `f + 1`, from the entry of a list and the descents at
 `f`. -/
-theorem descSpec_step (hwf : c.WF) (hsep : c.HistorySeparated) {r : Record}
+theorem descSpec_step (hwf : c.WF) (hent : c.EntrySeparated) {r : Record}
     (hr : c.RecordGood r) {dom : Dom} (hnb : c.NestBelow r dom) {f : Nat} (hL : c.ListSpec r dom f)
     (hD : c.DescSpec r dom f) : c.DescSpec r dom (f + 1) := by
   intro s e hs hnh hsdom hfuel hfresh
@@ -793,34 +802,7 @@ theorem descSpec_step (hwf : c.WF) (hsep : c.HistorySeparated) {r : Record}
       · simp [c.not_desc_of_atomic hwf hat] at hd
   · -- A compound state: its initial list, entered below it.
     simp only [hc, ite_true]
-    have hcall := Call.top c hwf (ts := (c.st s).initial) fun x hx =>
-      c.targetList_lt (c.compound_initial hwf hs hc) hx
-    have hpk := c.kindOk_of hwf hs
-    unfold kindOk at hpk
-    dsimp only at hpk
-    rw [c.kind_of_isCompound hc] at hpk
-    simp only [Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true] at hpk
-    have hini_ne : (c.st s).initial ≠ [] := by simpa using hpk.1.1.1.2
-    have hini_desc : ∀ x ∈ (c.st s).initial, c.isDescendant x s = true := hpk.1.2
-    obtain ⟨facts, -⟩ := c.eff_facts hwf hsep hr _ _ _ hcall
-    have ctx : c.ListCtx (.state s) (c.effTargets r (c.st s).initial)
-        (ins s e.states) := by
-      refine ⟨Or.inr ⟨s, rfl, hc⟩, c.effTargetsAux_nodup r _ _ _,
-        c.eff_ne_nil hwf hsep hr hcall hini_ne,
-        c.eff_compat hwf hsep hr _ _ _ hcall
-          (c.goodListR_of (c.compound_initial hwf hs hc) c.initialPair
-            (c.initialPair_good hnb fun x hx q hq =>
-              c.inside_of_under (c.parent_under (hini_desc x hx) hq) hsdom)
-            (hsep.2.1 s hs).1),
-        fun y hy => ?_, fun x hx => ?_⟩
-      · obtain ⟨h1, h2, x, hx, ho⟩ := facts y hy
-        refine ⟨h1, h2, ?_⟩
-        rcases ho with ⟨-, rfl⟩ | ⟨-, p, hp, hyp⟩
-        · exact hini_desc y hx
-        · exact c.desc_of_desc_under hyp (c.parent_under (hini_desc x hx) hp)
-      · rcases mem_ins.1 hx with rfl | hx
-        · exact c.not_desc_self _
-        · exact notDesc x hx
+    have ctx := c.initial_ctx hwf hent hr hnb hs hc hsdom hfresh
     obtain ⟨k, l, lb⟩ := hL (.state s) _ ⟨ins s e.states, ins s e.defaultEntry,
         union e.historyContent (c.effDefaults r (c.st s).initial), e.outOfFuel⟩ ctx
       (Or.inr ⟨s, rfl, hsdom⟩) (by simp only [bnd]; omega)
@@ -945,13 +927,13 @@ theorem descSpec_step (hwf : c.WF) (hsep : c.HistorySeparated) {r : Record}
   · simp [hh] at hnh
 
 /-- **The entry procedures enter what is legal**, at every fuel. -/
-theorem entry_spec (hwf : c.WF) (hsep : c.HistorySeparated) {r : Record} (hr : c.RecordGood r)
+theorem entry_spec (hwf : c.WF) (hent : c.EntrySeparated) {r : Record} (hr : c.RecordGood r)
     (dom : Dom) (hnb : c.NestBelow r dom) : ∀ f, c.DescSpec r dom f ∧ c.ListSpec r dom f
   | 0 => ⟨fun _ _ _ _ _ h => absurd h (Nat.not_lt_zero _),
           fun _ _ _ _ _ h => absurd h (by omega)⟩
   | f + 1 => by
-    obtain ⟨hD, hL⟩ := entry_spec hwf hsep hr dom hnb f
-    have hD1 := c.descSpec_step hwf hsep hr hnb hL hD
+    obtain ⟨hD, hL⟩ := entry_spec hwf hent hr dom hnb f
+    have hD1 := c.descSpec_step hwf hent hr hnb hL hD
     exact ⟨hD1, c.listSpec_of hwf hD1 hD⟩
 
 end Chart

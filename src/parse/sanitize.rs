@@ -30,7 +30,7 @@ use crate::model::{
 use crate::validate::IdRule;
 
 /// The longest value accepted in an identifier position, in bytes.
-const MAX_IDENTIFIER_BYTES: usize = 256;
+pub(crate) const MAX_IDENTIFIER_BYTES: usize = 256;
 
 /// The longest extension name accepted, in bytes: the XML writers write the
 /// name after `gnomes:`, and the untrusted XML reader bounds an attribute
@@ -51,7 +51,8 @@ const MAX_FREEFORM_BYTES: usize = 4096;
 /// already bounded by its position's length, so `max_attribute_bytes` adds
 /// nothing there. Data items, params and invokes are bounded by the input
 /// bytes only. The defaults refuse nothing that the untrusted entries
-/// accept at their other defaults.
+/// accept at their other defaults, but for
+/// [`max_history_steps`](Self::max_history_steps).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct InputLimits {
     max_input_bytes: usize,
@@ -62,6 +63,7 @@ pub struct InputLimits {
     max_targets: usize,
     max_targets_per_transition: usize,
     max_attribute_bytes: usize,
+    max_history_steps: usize,
 }
 
 impl InputLimits {
@@ -190,6 +192,39 @@ impl InputLimits {
         self.max_attribute_bytes = value;
         self
     }
+
+    /// Maximum number of steps through the defaults of history states
+    /// (default: 1,000,000), over every target and initial list of the chart
+    /// that names a history state: the ids each default followed holds, and
+    /// the comparisons of what the list then stands for.
+    ///
+    /// The steps can grow with the square of the chart, or faster: many
+    /// transitions into history states that share a long default, or a long
+    /// chain of defaults that each name the next history state. An untrusted
+    /// reader stops such a chart at this bound, as
+    /// [`LimitExceeded`](ScxmlError::LimitExceeded) of
+    /// [`Limit::HistorySteps`]. [`validate`](crate::validate::validate),
+    /// [`resolve`](crate::resolve()) and
+    /// `parse_xml` have no such bound: they refuse nothing for it, and take
+    /// the time the steps need.
+    ///
+    /// A caller sets it in these places: here, for the untrusted readers,
+    /// [`check`] and [`check_draft`], and through
+    /// `XmlOptions::with_limits` or `XmlOptions::untrusted` for `diagnose` and
+    /// `validate_report_for_input`; in
+    /// [`ResolveLimits`](crate::ResolveLimits::with_max_history_steps) for
+    /// `ResolvedChart::from_json_with`; and as `maxHistorySteps` in the
+    /// `limits` of the npm package's `Chart.fromXml`, `Chart.fromJson`,
+    /// `Chart.fromXstate` and `Chart.validateXml`.
+    pub const fn max_history_steps(&self) -> usize {
+        self.max_history_steps
+    }
+
+    /// The same limits with another [`max_history_steps`](Self::max_history_steps).
+    pub const fn with_max_history_steps(mut self, value: usize) -> Self {
+        self.max_history_steps = value;
+        self
+    }
 }
 
 impl Default for InputLimits {
@@ -203,6 +238,7 @@ impl Default for InputLimits {
             max_targets: 100_000,
             max_targets_per_transition: 100_000,
             max_attribute_bytes: 1_048_576,
+            max_history_steps: 1_000_000,
         }
     }
 }
@@ -240,9 +276,10 @@ const DEFAULT_INPUT_DEPTH: Depth = match Depth::new(20) {
 ///    [`ScxmlError::DepthLimitExceeded`]); it also refuses a DOCTYPE
 ///    declaration in any letter case as [`ScxmlError::ForbiddenDeclaration`]
 ///    (prevents entity expansion attacks),
-///    element and attribute names longer than 256 bytes, any extension
-///    element the parser does not read where it stands, and an extension
-///    attribute where the model has no place for it; an extension attribute
+///    element and attribute names and state ids longer than 256 bytes (an id
+///    with the refusal [`check`] has for it), any extension element the
+///    parser does not read where it stands, and an extension attribute
+///    where the model has no place for it; an extension attribute
 ///    of the chart, a state or a transition is kept as the element's
 ///    [`Extension`] data
 /// 2. Runs [`check`] on the chart: limits, structural and liveness
@@ -311,15 +348,15 @@ pub fn parse_json_untrusted(json: &str, limits: &InputLimits) -> Result<Statecha
 ///    states the entry sets of the transitions and of the history defaults
 ///    would list, counted by [`crate::resolve_with`] against
 ///    `max_transitions` (its doc says how the default entries and the
-///    initial entry are bounded);
+///    initial entry are bounded), and the steps through the defaults of
+///    history states against `max_history_steps`;
 /// 2. the rules of [`crate::validate::validate`], with `max_depth` in place
 ///    of its depth limit, so that a chart within `max_depth` is not refused
 ///    for a depth past [`crate::DEFAULT_MAX_DEPTH`];
 /// 3. identifiers: ids, guards, targets, the chart version and custom
 ///    action names and parameter names are non-empty and hold only
 ///    `A-Z a-z 0-9 _ - . :` (the delays of transitions and sends are parsed
-///    by validation, as [`IsoDuration::parse`](crate::IsoDuration::parse)
-///    reads them, and refused there as [`ScxmlError::InvalidDelay`]); a
+///    by validation and refused there as [`ScxmlError::InvalidDelay`]); a
 ///    guard is one such identifier, a named predicate the caller resolves.
 ///    An event attribute is a list of event descriptors separated by
 ///    spaces, as SCXML reads it: each token is `*`, or a name of those
@@ -630,7 +667,7 @@ fn check_limits(chart: &Statechart, limits: &InputLimits) -> Result<Option<Scxml
         .with_max_states(usize::MAX)
         .with_max_rows(usize::MAX)
         .with_max_entry_ids(limits.max_transitions.saturating_add(defaults));
-    match crate::resolve::resolve_with(chart, &budget) {
+    match crate::resolve::resolve_within(chart, &budget, limits.max_history_steps) {
         Ok(resolved) => {
             let entered = transition_entries(&resolved);
             if entered > limits.max_transitions {
@@ -646,6 +683,12 @@ fn check_limits(chart: &Statechart, limits: &InputLimits) -> Result<Option<Scxml
             limits.max_transitions.saturating_add(1),
             limits.max_transitions,
         )),
+        Err(
+            refusal @ ScxmlError::LimitExceeded {
+                what: Limit::HistorySteps,
+                ..
+            },
+        ) => Err(refusal),
         Err(refusal) => Ok(Some(refusal)),
     }
 }
@@ -844,6 +887,12 @@ fn validate_identifier(id: &str, context: Field, at: At<'_>) -> Result<()> {
         return Err(at.identifier(context, id, too_long(id, MAX_IDENTIFIER_BYTES)));
     }
     Ok(())
+}
+
+/// The check of [`check`] for the id of a state.
+#[cfg(feature = "xml")]
+pub(crate) fn check_state_id(id: &str) -> Result<()> {
+    validate_identifier(id, Field::StateId, At::state(id))
 }
 
 /// Check an event attribute as a list of SCXML event descriptors: each

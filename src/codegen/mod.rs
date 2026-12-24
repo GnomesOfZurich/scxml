@@ -84,8 +84,9 @@
 //! * `StepError` names a guard that failed with the caller's error `E`, the
 //!   bound a call passed: microsteps (`Livelock`), actions (`TooManyActions`)
 //!   or queued internal events (`TooManyQueuedEvents`), or a microstep whose
-//!   entry would leave a configuration that is not legal (`IllegalEntry`,
-//!   with the `ConfigError` that says why).
+//!   entry would leave a configuration that is not legal, or whose targets,
+//!   each history state replaced, lie one below another (`IllegalEntry`, with
+//!   the `ConfigError` that says why).
 //! * `Limits::default()` holds `MAX_MICROSTEPS`, `MAX_ACTIONS` and
 //!   `MAX_QUEUED_EVENTS`: the interpreter's defaults unless
 //!   [`CodegenOptions::with_max_microsteps`],

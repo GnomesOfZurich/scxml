@@ -344,3 +344,145 @@ fn invoke_is_stored_as_a_descriptor() {
         }] if t == "scxml" && s == "child.scxml"
     ));
 }
+
+// ── The README's departures from the Recommendation ─────────────────────────
+
+/// A chart whose state `s1` holds `content`.
+fn holding(content: &str) -> String {
+    format!(
+        r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s1">
+            <state id="s1">{content}<transition event="done" target="pass"/></state>
+            <final id="pass"/>
+        </scxml>"#
+    )
+}
+
+/// Sections 3.8 and 3.9: each handler is a block of its own. The model holds
+/// one list, in document order, with nothing between the handlers.
+#[test]
+fn the_handlers_of_one_state_are_one_list() {
+    let events = |actions: &[scxml::Action]| {
+        actions
+            .iter()
+            .map(|action| match &action.kind {
+                scxml::ActionKind::Raise { event } => event.to_string(),
+                other => panic!("not a raise: {other:?}"),
+            })
+            .collect::<Vec<_>>()
+    };
+    let chart = parse_xml(&holding(
+        r#"<onentry><raise event="a"/></onentry><onexit><raise event="x"/></onexit>
+           <onentry><raise event="b"/></onentry><onexit><raise event="y"/></onexit>"#,
+    ))
+    .unwrap();
+    assert_eq!(events(&chart.states[0].on_entry), ["a", "b"]);
+    assert_eq!(events(&chart.states[0].on_exit), ["x", "y"]);
+}
+
+/// Section 6.2.2 gives a send's delay as a CSS2 time, a number with `s` or
+/// `ms`. The reader and `resolve` keep it as written and `validate` accepts
+/// it, beside the ISO 8601 form that no other processor reads (README,
+/// "Departures from the Recommendation"). A transition's `delay` is the
+/// crate's own attribute and takes ISO 8601 only.
+#[test]
+fn a_send_delay_is_a_css2_time_or_an_iso_8601_duration() {
+    let with = |delay: &str| {
+        holding(&format!(
+            r#"<onentry><if cond="g"><send event="e" delay="{delay}"/></if></onentry>"#
+        ))
+    };
+    let limits = scxml::sanitize::InputLimits::default();
+    let accepted = [
+        "1s", "0s", "500ms", "1.5s", ".5s", "0.25ms", "+2s", "1S", "10Ms", " 1s ", "PT1S", "P1D",
+    ];
+    for delay in accepted {
+        let chart = parse_xml(&with(delay)).unwrap();
+        assert_eq!(validate(&chart), Ok(()), "{delay:?}");
+        assert!(scxml::resolve(&chart).is_ok(), "{delay:?}");
+        let read = scxml::sanitize::parse_untrusted(&with(delay), &limits);
+        assert_eq!(read.as_ref(), Ok(&chart), "{delay:?}");
+        let scxml::ActionKind::If { actions, .. } = &chart.states[0].on_entry[0].kind else {
+            panic!("the <if> is read");
+        };
+        assert!(
+            matches!(
+                &actions[0].kind,
+                scxml::ActionKind::Send { delay: Some(scxml::ValueOrExpr::Value(kept)), .. }
+                    if kept == delay
+            ),
+            "{delay:?} is kept as written"
+        );
+    }
+    let refused = [
+        "", "1", "s", "ms", ".s", "1.s", "-1s", "1 s", "1m", "1h", "1sec", "1,5s", "1e3s",
+        "1.5.5s", "PT", "soon",
+    ];
+    for delay in refused {
+        let chart = parse_xml(&with(delay)).unwrap();
+        assert_eq!(
+            validate(&chart),
+            Err(scxml::ScxmlError::InvalidDelay {
+                state: chart.states[0].id.to_string(),
+                transition: None,
+                delay: delay.into(),
+            }),
+            "{delay:?}"
+        );
+        assert!(scxml::resolve(&chart).is_ok(), "{delay:?}");
+        let read = scxml::sanitize::parse_untrusted(&with(delay), &limits);
+        assert!(read.is_err(), "{delay:?}");
+    }
+    let row = parse_xml(&holding(r#"<transition target="pass" delay="1s"/>"#)).unwrap();
+    for refusal in [validate(&row).err(), scxml::resolve(&row).err()] {
+        assert!(
+            matches!(&refusal, Some(scxml::ScxmlError::InvalidDelay { delay, .. }) if delay == "1s"),
+            "{refusal:?}"
+        );
+    }
+}
+
+/// Section 6.5.2 gives an empty `<finalize>` a meaning, and the model has no
+/// place for it: it reads as no `<finalize>` (README, "Departures from the
+/// Recommendation").
+#[test]
+fn an_empty_finalize_reads_as_none() {
+    let read = |finalize: &str| {
+        scxml::parse_xml(&format!(
+            r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0"><state id="s"><invoke src="u" namelist="x">{finalize}</invoke></state></scxml>"#
+        ))
+        .expect("the document is read")
+    };
+    let without = read("");
+    assert_eq!(without.states[0].invokes.len(), 1);
+    for empty in ["<finalize/>", "<finalize> <!-- none --> </finalize>"] {
+        assert_eq!(read(empty), without, "{empty}");
+    }
+    assert_ne!(read(r#"<finalize><log expr="x"/></finalize>"#), without);
+}
+
+/// Constraints the Recommendation puts on conformant documents and no reader
+/// of the crate checks, as `docs/conformance.md` lists them.
+#[test]
+fn constraints_on_documents_that_no_reader_checks() {
+    for content in [
+        // 3.5.1, a transition with none of its three attributes.
+        "<transition/>",
+        // 6.5.2, a raise in a finalize.
+        r#"<invoke src="u"><finalize><raise event="e"/></finalize></invoke>"#,
+        // 6.2.2, a delay on a send to the internal queue.
+        r##"<onentry><send event="e" target="#_internal" delay="PT1S"/></onentry>"##,
+        // 5.10, a data id that begins with an underscore.
+        r#"<datamodel><data id="_x"/></datamodel>"#,
+        // 3.14, an id unique among sends but shared with a state.
+        r#"<onentry><send event="e" id="s1"/></onentry>"#,
+        // 5.4.2, an assign with neither `expr` nor content.
+        r#"<onentry><assign location="x"/></onentry>"#,
+    ] {
+        let chart = parse_xml(&holding(content)).unwrap();
+        assert_eq!(validate(&chart), Ok(()), "{content}");
+        assert!(scxml::resolve(&chart).is_ok(), "{content}");
+    }
+    // 3.2.1, a version other than 1.0.
+    let chart = parse_xml(&holding("").replace("1.0", "2.0")).unwrap();
+    assert_eq!(validate(&chart), Ok(()));
+}

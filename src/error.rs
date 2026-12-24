@@ -14,8 +14,9 @@ use crate::resolve::{EventDescriptor, IrError, IsoDuration};
 /// `Xml`, `Json`, `XState` and `Archive` print their prefix and then their
 /// payload unaltered. No other text is API.
 ///
-/// A typed refusal of the XML reader carries no position: each names the
-/// state or the parent element it stands in.
+/// A typed refusal of the XML reader carries no position itself: each names
+/// the state or the parent element it stands in, and `parse_xml_located`
+/// returns it with its range in the source.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ScxmlError {
     // ── Parse and format errors ─────────────────────────────────────
@@ -604,6 +605,12 @@ pub enum Limit {
     /// by `InputLimits::max_transitions`; `actual` is their count, or the
     /// limit plus one when the build stopped before the count ended.
     EntryIds,
+    /// Steps through the defaults of history states, over every list of the
+    /// chart that names one: bounded by `InputLimits::max_history_steps` in
+    /// the untrusted entries and by `ResolveLimits::max_history_steps` in
+    /// `ResolvedChart::from_json_with`. `actual` is the limit plus one, since
+    /// the count stops there.
+    HistorySteps,
 }
 
 impl fmt::Display for Limit {
@@ -625,6 +632,7 @@ impl fmt::Display for Limit {
             Self::ElementNesting => "element nesting",
             Self::JsonNesting => "JSON nesting",
             Self::EntryIds => "states listed by entry sets",
+            Self::HistorySteps => "steps through history defaults",
         })
     }
 }

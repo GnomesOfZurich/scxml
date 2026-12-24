@@ -5,7 +5,7 @@
 //! - Validating that a roundtrip (parse → export → parse) is lossless
 //! - Comparing compiled output against expected definitions
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use compact_str::CompactString;
@@ -295,22 +295,30 @@ impl<'a> Found<'a> {
 /// `children_before` is compared by the place it gives, so two counts that
 /// place a transition alike are equal: a count above the number of children
 /// counts as that number, and a transition stands no earlier than the one
-/// written before it.
+/// written before it. Two equal places are different where the children
+/// before them are, history states aside: a transition taken with one of a
+/// state below its source runs its content before or after that one's by
+/// which of the children it stands after.
 ///
 /// States are matched by ID (semantic diff), not by array
 /// position; sibling states with one id, which only a chart that skips
 /// validation holds, are matched in turn, the k-th with the k-th. The order
 /// of the children that are not history states is reported where the
 /// standard gives it a meaning: for a compound state without an explicit
-/// initial, whose first such child is its default entry, and for a parallel
-/// state, whose regions are entered and exited and whose conflicting
-/// transitions are chosen in document order. The k-th data item with an id
+/// initial, whose first such child is its default entry, for one whose
+/// initial names a history state while a history child writes no
+/// transition, whose default is then the first such child, and for a
+/// parallel state, whose regions are entered and exited and whose
+/// conflicting transitions are chosen in document order. The order of the
+/// history children is reported where the defaults of two or more run
+/// actions, which run in document order. The k-th data item with an id
 /// is matched with the k-th with that id on the other side, and their order
 /// is reported, since under early binding it is the order in which they are
 /// initialised. When a state's transition count differs, each transition
 /// without an equal partner on the other side is reported as added (at
 /// `<state>.transitions.new[k]`) or removed (at `<state>.transitions.old[j]`),
-/// with a description of its content, and a change in the order of
+/// with a description of its content and its place, a transition that is
+/// equal but for its place being both, and a change in the order of
 /// the transitions kept on both sides, which is their priority, is reported
 /// at `<state>.transitions`. The pairing takes time linear in the number of
 /// transitions.
@@ -408,6 +416,11 @@ pub fn diff(a: &Statechart, b: &Statechart) -> Vec<Difference> {
     // order they are reported. A pair reports its own differences and then
     // pushes the level of its children, so a state's subtree is reported in
     // full before the next item of its level, as a recursion would.
+    let histories: BTreeSet<&str> = a
+        .iter_all_states()
+        .filter(|s| is_history(s))
+        .map(|s| s.id.as_str())
+        .collect();
     let top = found.paths.at(ROOT, Seg::Field("states"));
     let mut levels = vec![level(states, &b.states, top, &mut found.paths).into_iter()];
     while let Some(items) = levels.last_mut() {
@@ -416,7 +429,7 @@ pub fn diff(a: &Statechart, b: &Statechart) -> Vec<Difference> {
                 levels.pop();
             }
             Some(Item::Pair(state_a, state_b, node)) => {
-                diff_state(state_a, state_b, node, &mut found);
+                diff_state(state_a, state_b, node, &histories, &mut found);
                 let children = found.paths.at(node, Seg::Field("children"));
                 let next = level(
                     &state_a.children,
@@ -590,8 +603,15 @@ fn describe_data(item: &DataItem, position: usize) -> String {
 }
 
 /// The differences of two states matched by id, at the path of `node`,
-/// but those of their children, which the caller compares next.
-fn diff_state<'a>(a: &'a State, b: &'a State, node: usize, found: &mut Found<'a>) {
+/// but those of their children, which the caller compares next. `histories`
+/// holds the ids of the first chart's history states.
+fn diff_state<'a>(
+    a: &'a State,
+    b: &'a State,
+    node: usize,
+    histories: &BTreeSet<&str>,
+    found: &mut Found<'a>,
+) {
     let State {
         id: _,
         kind,
@@ -623,9 +643,10 @@ fn diff_state<'a>(a: &'a State, b: &'a State, node: usize, found: &mut Found<'a>
     compare(Step::Invokes(invokes, &b.invokes, list), found);
     let data = found.paths.at(node, Seg::Field("datamodel"));
     diff_data(data, &datamodel.items, &b.datamodel.items, found);
+    let crossed = crossed(a, b);
     diff_transitions(
-        (transitions, &places(a)),
-        (&b.transitions, &places(b)),
+        (transitions, &places(a, &crossed, true)),
+        (&b.transitions, &places(b, &crossed, false)),
         node,
         found,
     );
@@ -633,35 +654,98 @@ fn diff_state<'a>(a: &'a State, b: &'a State, node: usize, found: &mut Found<'a>
     // Children are matched by id, so their order is not compared, except
     // where the standard gives it a meaning: a compound state without an
     // explicit initial enters its first child that is not a history state,
-    // and a parallel state enters and exits its regions, and selects among
-    // their conflicting transitions, in document order (SCXML 1.0 Appendix D:
-    // entryOrder, exitOrder, selectTransitions and removeConflictingTransitions).
-    // A history state is never entered, so its place is not compared.
+    // and so does a history child without a transition when the initial
+    // names a history state; and a parallel state enters and exits its
+    // regions, and selects among their conflicting transitions, in document
+    // order (SCXML 1.0 Appendix D: entryOrder, exitOrder, selectTransitions
+    // and removeConflictingTransitions).
     let order_matters = |s: &State| match s.kind {
-        StateKind::Compound => s.initial.is_empty(),
+        StateKind::Compound => {
+            s.initial.is_empty()
+                || s.initial.iter().any(|id| histories.contains(id.as_str()))
+                    && s.children
+                        .iter()
+                        .any(|c| is_history(c) && c.transitions.is_empty())
+        }
         StateKind::Parallel => true,
         _ => false,
     };
+    // A history state is never entered, so its place is compared only among
+    // those whose defaults run actions: where a microstep takes two such
+    // defaults, their actions run in document order.
+    let acting = |c: &State| is_history(c) && c.transitions.iter().any(|t| !t.actions.is_empty());
+    let order = |s: &State, keep: &dyn Fn(&State) -> bool| -> Vec<String> {
+        s.children
+            .iter()
+            .filter(|c| keep(c))
+            .map(|c| format!("{:?}", c.id))
+            .collect()
+    };
+    let (mut old, mut new) = (Vec::new(), Vec::new());
     if a.kind == b.kind && order_matters(a) && order_matters(b) {
-        let order = |s: &State| -> Vec<String> {
-            s.children
-                .iter()
-                .filter(|c| !matches!(c.kind, StateKind::History(_)))
-                .map(|c| format!("{:?}", c.id))
-                .collect()
-        };
-        let (old, new) = (order(a), order(b));
-        if old != new {
-            found.push(
-                node,
-                &[Seg::Field("children")],
-                DiffKind::Changed {
-                    old: old.join(", "),
-                    new: new.join(", "),
-                },
-            );
+        let entered = |c: &State| !is_history(c);
+        let (before, after) = (order(a, &entered), order(b, &entered));
+        if before != after {
+            old.extend(before);
+            new.extend(after);
         }
     }
+    let (before, after) = (order(a, &acting), order(b, &acting));
+    if before.len() == after.len() && before != after {
+        old.extend(before);
+        new.extend(after);
+    }
+    if old != new {
+        found.push(
+            node,
+            &[Seg::Field("children")],
+            DiffKind::Changed {
+                old: old.join(", "),
+                new: new.join(", "),
+            },
+        );
+    }
+}
+
+fn is_history(state: &State) -> bool {
+    matches!(state.kind, StateKind::History(_))
+}
+
+/// A child that stands before a transition in one chart and after it in the
+/// other, and whether it is the first chart where it stands before.
+type Crossed<'a> = Option<(&'a str, bool)>;
+
+/// For each number `k` of children, a child that is among the first `k` of
+/// one of the two states alone. A history state is none, since its
+/// transition is never selected, nor is a child only one of the states has,
+/// which is reported as such.
+fn crossed<'a>(a: &'a State, b: &'a State) -> Vec<Crossed<'a>> {
+    if a.transitions.is_empty() || b.transitions.is_empty() {
+        return Vec::new();
+    }
+    let ids = |s: &'a State| -> BTreeSet<&'a str> {
+        let entered = s.children.iter().filter(|c| !is_history(c));
+        entered.map(|c| c.id.as_str()).collect()
+    };
+    let (in_a, in_b) = (ids(a), ids(b));
+    // How often each id was met in `a` less how often in `b`, where the two
+    // counts differ.
+    let mut apart: BTreeMap<&str, i64> = BTreeMap::new();
+    let mut out = vec![None];
+    for (x, y) in a.children.iter().zip(&b.children) {
+        for (child, step) in [(x, 1), (y, -1)] {
+            let id = child.id.as_str();
+            if in_a.contains(id) && in_b.contains(id) {
+                let count = apart.entry(id).or_insert(0);
+                *count += step;
+                if *count == 0 {
+                    apart.remove(id);
+                }
+            }
+        }
+        out.push(apart.first_key_value().map(|(&id, &n)| (id, n > 0)));
+    }
+    out
 }
 
 /// Two lists of ids compared by position, at the list `list`: an id
@@ -1131,42 +1215,37 @@ fn describe_invoke(invoke: &Invoke) -> String {
 /// Each list comes with the places of its transitions ([`places`]), which
 /// the comparison and the descriptions use for `children_before`.
 fn diff_transitions<'a>(
-    (a, places_a): (&'a [Transition], &[u32]),
-    (b, places_b): (&'a [Transition], &[u32]),
+    (a, places_a): (&'a [Transition], &[Place<'_>]),
+    (b, places_b): (&'a [Transition], &[Place<'_>]),
     node: usize,
     found: &mut Found<'a>,
 ) {
     let list = found.paths.at(node, Seg::Field("transitions"));
-    let place = |places: &[u32], j: usize| places.get(j).copied().unwrap_or(0);
     if a.len() == b.len() {
-        for (j, (ta, tb)) in a.iter().zip(b).enumerate() {
+        let pairs = a.iter().zip(places_a).zip(b.iter().zip(places_b));
+        for (j, (old, new)) in pairs.enumerate() {
             note_comparison();
             let at = found.paths.at(list, Seg::Index(j));
-            diff_transition(
-                (ta, place(places_a, j)),
-                (tb, place(places_b, j)),
-                at,
-                found,
-            );
+            diff_transition(old, new, at, found);
         }
         return;
     }
     let mut by_content = buckets::Buckets::new(
         b.iter()
-            .enumerate()
-            .map(|(k, t)| describe_transition(t, place(places_b, k))),
+            .zip(places_b)
+            .map(|(t, place)| describe_transition(t, place)),
     );
     let mut matched = vec![false; b.len()];
     // (position in a, position in b) of each pair, in the order of a.
     let mut pairs: Vec<(usize, usize)> = Vec::new();
-    for (j, ta) in a.iter().enumerate() {
+    for (j, (ta, place)) in a.iter().zip(places_a).enumerate() {
         // Equal transitions have equal descriptions, so an equal partner is
         // under this key if there is one. The comparison keeps two unequal
         // transitions with the same description, if there were such, apart.
-        let description = describe_transition(ta, place(places_a, j));
+        let description = describe_transition(ta, place);
         let partner = by_content.take(&description).filter(|&k| {
             note_comparison();
-            same_transition((ta, place(places_a, j)), (&b[k], place(places_b, k)))
+            same_transition((ta, place), (&b[k], &places_b[k]))
         });
         match partner {
             Some(k) => {
@@ -1180,13 +1259,13 @@ fn diff_transitions<'a>(
             ),
         }
     }
-    for (k, tb) in b.iter().enumerate() {
+    for (k, (tb, place)) in b.iter().zip(places_b).enumerate() {
         if !matched[k] {
             found.push(
                 list,
                 &[Seg::New(k)],
                 DiffKind::Added {
-                    value: describe_transition(tb, place(places_b, k)),
+                    value: describe_transition(tb, place),
                 },
             );
         }
@@ -1204,12 +1283,34 @@ fn diff_transitions<'a>(
     }
 }
 
+/// Where a transition stands among the children of its state: after `count`
+/// of them. Where [`crossed`] gives a child for that number, which stands
+/// before the transition in one of the two charts alone, `child` names it,
+/// and is true where it stands before.
+#[derive(Clone, Copy, PartialEq)]
+struct Place<'a> {
+    count: u32,
+    child: Crossed<'a>,
+}
+
+impl fmt::Display for Place<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self { count, child } = self;
+        match child {
+            None => write!(f, "{count}"),
+            Some((id, true)) => write!(f, "{count}, after {id:?}"),
+            Some((id, false)) => write!(f, "{count}, before {id:?}"),
+        }
+    }
+}
+
 /// Where each transition of `state` stands among its children, as `resolve`
 /// orders it and the XML writer writes it: after the largest
 /// `children_before` of it and the transitions written before it, and no
 /// later than after the last child. Two counts that place a transition
-/// alike compare equal.
-fn places(state: &State) -> Vec<u32> {
+/// alike compare equal, unless `crossed` gives a child that tells the two
+/// places apart. `first` says whether `state` is of the first chart.
+fn places<'a>(state: &State, crossed: &[Crossed<'a>], first: bool) -> Vec<Place<'a>> {
     let children = u32::try_from(state.children.len()).unwrap_or(u32::MAX);
     let mut reach = 0;
     state
@@ -1217,7 +1318,11 @@ fn places(state: &State) -> Vec<u32> {
         .iter()
         .map(|t| {
             reach = reach.max(t.children_before).min(children);
-            reach
+            let child = usize::try_from(reach).ok().and_then(|k| *crossed.get(k)?);
+            Place {
+                count: reach,
+                child: child.map(|(id, in_a)| (id, in_a == first)),
+            }
         })
         .collect()
 }
@@ -1225,7 +1330,10 @@ fn places(state: &State) -> Vec<u32> {
 /// Whether two transitions are equal, field by field. Their actions are
 /// compared by [`same_actions`], and their places ([`places`]) come beside
 /// them.
-fn same_transition((a, place_a): (&Transition, u32), (b, place_b): (&Transition, u32)) -> bool {
+fn same_transition(
+    (a, place_a): (&Transition, &Place<'_>),
+    (b, place_b): (&Transition, &Place<'_>),
+) -> bool {
     let Transition {
         event,
         guard,
@@ -1378,10 +1486,11 @@ fn note_path_segments(segments: usize) {
 }
 
 /// Compare two transitions field by field, each with its place ([`places`])
-/// in place of its `children_before`.
+/// in place of its `children_before`. Two places after one number of
+/// children differ by a child alone, and the texts name it.
 fn diff_transition<'a>(
-    (a, place_a): (&'a Transition, u32),
-    (b, place_b): (&'a Transition, u32),
+    (a, place_a): (&'a Transition, &Place<'_>),
+    (b, place_b): (&'a Transition, &Place<'_>),
     node: usize,
     found: &mut Found<'a>,
 ) {
@@ -1410,7 +1519,12 @@ fn diff_transition<'a>(
     found.changed_debug(node, &[Seg::Field("delay")], delay, &b.delay);
     found.changed_debug(node, &[Seg::Field("quorum")], quorum, &b.quorum);
     diff_extensions(node, extensions, &b.extensions, found);
-    found.changed_debug(node, &[Seg::Field("children_before")], &place_a, &place_b);
+    let field = [Seg::Field("children_before")];
+    if place_a.count == place_b.count {
+        found.changed(node, &field, place_a, place_b);
+    } else {
+        found.changed(node, &field, &place_a.count, &place_b.count);
+    }
 }
 
 /// The extension attributes of one element compared by position at
@@ -1437,7 +1551,7 @@ fn diff_extensions<'a>(node: usize, a: &'a [Extension], b: &'a [Extension], foun
     }
 }
 
-fn describe_transition(t: &Transition, place: u32) -> String {
+fn describe_transition(t: &Transition, place: &Place<'_>) -> String {
     let Transition {
         event,
         guard,
@@ -1455,7 +1569,7 @@ fn describe_transition(t: &Transition, place: u32) -> String {
         describe_actions(actions)
     );
     // Only a transition placed after a child describes its place.
-    if place > 0 {
+    if place.count > 0 {
         text.push_str(&format!(" children_before={place}"));
     }
     // Only a transition that has extension attributes describes them.
@@ -1658,6 +1772,100 @@ mod tests {
         )
     }
 
+    /// Each action differs from every other in one field at least, and is the same as itself alone.
+    #[test]
+    fn same_actions_reads_every_field() {
+        let choice = |cond: &str, event: &str, else_ifs: &[(&str, &str)], other: Option<&str>| {
+            let raise = |event: &str| vec![Action::raise(event)];
+            let branch = |&(cond, event): &(&str, &str)| ElseIf {
+                cond: cond.into(),
+                actions: raise(event),
+            };
+            Action {
+                kind: ActionKind::If {
+                    cond: cond.into(),
+                    actions: raise(event),
+                    else_ifs: else_ifs.iter().map(branch).collect(),
+                    else_actions: other.map(raise),
+                },
+            }
+        };
+        let each = |array: &str, item: &str, index: Option<&str>, event: &str| Action {
+            kind: ActionKind::Foreach {
+                array: array.into(),
+                item: item.into(),
+                index: index.map(Into::into),
+                actions: vec![Action::raise(event)],
+            },
+        };
+        let mut sent = vec![Action::send("e"); 6];
+        for (field, action) in sent.iter_mut().enumerate() {
+            let ActionKind::Send {
+                message,
+                target,
+                send_type,
+                id,
+                delay,
+            } = &mut action.kind
+            else {
+                unreachable!("a send")
+            };
+            let value = || Some(crate::model::ValueOrExpr::Value("v".into()));
+            match field {
+                1 => *message = SendMessage::event("f"),
+                2 => *target = value(),
+                3 => *send_type = value(),
+                4 => *id = value(),
+                5 => *delay = value(),
+                _ => {}
+            }
+        }
+        let mut custom = Action::custom("a");
+        if let ActionKind::Custom { params, .. } = &mut custom.kind {
+            params.push(("p".into(), "1".into()));
+        }
+        let mut actions = vec![
+            Action::raise("e"),
+            Action::raise("f"),
+            Action::assign("x", "1"),
+            Action::assign("x", "2"),
+            Action::assign("y", "1"),
+            Action::log(Some("a".into()), None),
+            Action::log(Some("a".into()), Some("1".into())),
+            Action::log(None, Some("1".into())),
+            Action::cancel("a"),
+            Action::cancel("b"),
+            Action::script("a"),
+            Action::script("b"),
+            Action::custom("a"),
+            Action::custom("b"),
+            custom,
+            choice("c", "e", &[], None),
+            choice("d", "e", &[], None),
+            choice("c", "f", &[], None),
+            choice("c", "e", &[("d", "e")], None),
+            choice("c", "e", &[("e", "e")], None),
+            choice("c", "e", &[("d", "f")], None),
+            choice("c", "e", &[("d", "e"), ("d", "e")], None),
+            choice("c", "e", &[], Some("e")),
+            choice("c", "e", &[], Some("f")),
+            each("a", "x", None, "e"),
+            each("b", "x", None, "e"),
+            each("a", "y", None, "e"),
+            each("a", "x", Some("i"), "e"),
+            each("a", "x", None, "f"),
+        ];
+        actions.extend(sent);
+        for (i, one) in actions.iter().enumerate() {
+            for (j, other) in actions.iter().enumerate() {
+                let (one, other) = (std::slice::from_ref(one), std::slice::from_ref(other));
+                assert_eq!(same_actions(one, other), i == j, "{one:?} and {other:?}");
+            }
+        }
+        assert!(!same_actions(&actions, &actions[1..]));
+        assert!(same_actions(&actions, &actions.clone()));
+    }
+
     #[test]
     fn identical_charts_no_diff() {
         let a = simple_chart();
@@ -1777,7 +1985,14 @@ mod tests {
         one.extensions = vec![extension("x", "1"), extension("y", "2")];
         let mut other = Transition::new("go", "b");
         other.extensions = vec![extension("x=\"1\", gnomes:y", "2")];
-        assert_eq!(describe_transition(&one, 0), describe_transition(&other, 0));
+        let place = Place {
+            count: 0,
+            child: None,
+        };
+        assert_eq!(
+            describe_transition(&one, &place),
+            describe_transition(&other, &place)
+        );
         assert_ne!(one, other);
         let chart = |transitions: Vec<Transition>| {
             let mut s = State::atomic("s");

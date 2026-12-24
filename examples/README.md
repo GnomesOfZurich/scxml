@@ -98,7 +98,7 @@ cargo run --example resume --features interpret
 
 ## Using the charts from Rust
 
-```rust,no_run
+```rust
 use scxml::{parse_xml, validate, resolve, export};
 
 let xml = std::fs::read_to_string("examples/settlement.scxml").unwrap();

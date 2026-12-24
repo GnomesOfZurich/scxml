@@ -5,7 +5,8 @@
 # resolver to and scripts/ci/check-cooldown.sh enforces on the lockfile.
 version: 2
 updates:
-  # The workspace's one lockfile covers the bindings in wasm/ too; wasm/ needs no entry.
+  # The workspace's one lockfile covers the bindings in wasm/ and the
+  # language server in lsp/ too; neither needs an entry.
   - package-ecosystem: cargo
     directory: "/"
     target-branch: release/next
@@ -42,3 +43,15 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+
+  # The VS Code extension, pinned exactly in package.json and bun.lock. The types of VS Code stay at the oldest release the
+  # extension supports (engines.vscode).
+  - package-ecosystem: bun
+    directory: "/editors/vscode"
+    target-branch: release/next
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "@types/vscode"

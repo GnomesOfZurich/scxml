@@ -927,6 +927,10 @@ fn through(_id: usize) -> &'static [usize] {
     &[]
 }
 
+fn overlapping(_id: usize) -> &'static [usize] {
+    &[]
+}
+
 /// The rows of `through` that are internal, in order.
 const INTERNAL_ROWS: &[usize] = &[];
 
@@ -1302,14 +1306,15 @@ pub enum StepError<E> {
         /// The index of the action in the chart's action table.
         action: usize,
     },
-    /// A microstep would enter a configuration that is not legal, because the records or
-    /// defaults that replace the history states of a list give a state the wrong active
-    /// children. `resolve` admits such a list when some records make it legal. The
+    /// A microstep would enter a configuration that is not legal, or takes a transition with
+    /// a target below another one, because of the records or defaults that replace the history
+    /// states of a list. The second is refused also where the states entered would be a legal
+    /// configuration. `resolve` admits such a list when some records make it legal. The
     /// microstep enters nothing.
     IllegalEntry {
         /// The transitions of the microstep; none for the chart's first entry.
         transitions: Vec<Transition>,
-        /// What is wrong with the configuration.
+        /// What is wrong with the configuration or with the targets.
         error: ConfigError,
     },
 }
@@ -1361,7 +1366,10 @@ impl<E: std::fmt::Display> std::fmt::Display for StepError<E> {
             }
             StepError::IllegalEntry { transitions, error } => {
                 let ids: Vec<String> = transitions.iter().map(|t| t.id().to_string()).collect();
-                let what = "a configuration that is not legal";
+                let what = match error {
+                    ConfigError::TargetBelow { .. } => "targets that are not legal together",
+                    _ => "a configuration that is not legal",
+                };
                 if ids.is_empty() {
                     write!(f, "the first entry enters {what}: {error}")
                 } else {
@@ -1522,7 +1530,7 @@ pub struct Micro {
     actions: Vec<ActionRef>,
     outcome: Outcome,
     queue: VecDeque<Name>,
-    produced: Vec<(usize, Name)>,
+    produced: Vec<Produced>,
     count: usize,
     trace: Vec<usize>,
     limits: Limits,
@@ -1552,6 +1560,58 @@ impl Micro {
     pub fn outcome(&self) -> Outcome {
         self.outcome
     }
+
+    /// Record that the caller did not run the action at `index` of `actions`,
+    /// or that it failed: the event the engine queued for it is not queued
+    /// when the step resumes. An action that queues no event, and an index
+    /// past the list, change nothing.
+    pub fn skip(&mut self, index: usize) {
+        self.produced
+            .retain(|p| p.by != By::Action || p.after.checked_sub(1) != Some(index));
+    }
+
+    /// Report an event no action raised, such as an error in the `<donedata>`
+    /// of a final state: it is queued before the events of the action at
+    /// `index` of `actions` and of those after it, and before a
+    /// `done.state.<id>` queued at that place. Events reported at one place
+    /// keep the order of the calls. An `index` past the list reports the event
+    /// after the last action.
+    pub fn raise_before(&mut self, index: usize, event: &str) {
+        let after = index.min(self.actions.len());
+        let at = self
+            .produced
+            .partition_point(|p| p.after < after || (p.after == after && p.by != By::Engine));
+        self.produced.insert(
+            at,
+            Produced {
+                after,
+                by: By::Caller,
+                event: Name::Owned(event.to_string()),
+            },
+        );
+    }
+}
+
+/// What raised an internal event of a microstep.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum By {
+    /// The last action before it, whose event the engine queues.
+    Action,
+    /// The caller, through `Micro::raise_before`.
+    Caller,
+    /// The engine: `done.state.<id>` and `error.execution`.
+    Engine,
+}
+
+/// An internal event of a microstep, queued when the step resumes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Produced {
+    /// The number of the microstep's actions before it.
+    after: usize,
+    /// What raised it.
+    by: By,
+    /// The event's name.
+    event: Name,
 }
 
 /// An event the caller's actions raised while it ran a microstep's actions:
@@ -2344,6 +2404,14 @@ pub enum ConfigError {
         /// The region.
         region: &'static str,
     },
+    /// A target of a transition with another target below it, each history state replaced by
+    /// its record or its default. Only `StepError::IllegalEntry` holds it.
+    TargetBelow {
+        /// The upper target.
+        state: &'static str,
+        /// The target below it.
+        below: &'static str,
+    },
     /// A history record keyed by a state that is no history state.
     NotHistory {
         /// The state.
@@ -2395,6 +2463,9 @@ impl std::fmt::Display for ConfigError {
             }
             ConfigError::MissingRegion { state, region } => {
                 write!(f, "'{state}' is active and its region '{region}' is not")
+            }
+            ConfigError::TargetBelow { state, below } => {
+                write!(f, "the targets hold '{state}' and '{below}' below it")
             }
             ConfigError::NotHistory { state } => {
                 write!(f, "'{state}' holds a record and is no history state")
@@ -3075,7 +3146,8 @@ impl Config {
     /// first. The engine queues the events of top-level `<raise>` actions, and
     /// of top-level sends to `#_internal` whose event is a value, itself, so a
     /// caller does not pass them again; the events of an action `needs_content`
-    /// marks are the caller's to pass. Guards and quorums are
+    /// marks are the caller's to pass. The event of an action the caller did not
+    /// run is left out by `Micro::skip` before the call. Guards and quorums are
     /// asked here, and the microstep counts against the bound, as in a step.
     pub fn resume<G: Guards>(
         micro: Micro,
@@ -3089,12 +3161,12 @@ impl Config {
         let mut fresh: Vec<(usize, u8, Name)> = raised
             .iter()
             .map(|r| (r.after.saturating_add(1), 0, Name::Owned(r.event.clone())))
-            .chain(micro.produced.into_iter().map(|(at, e)| (at, 1, e)))
+            .chain(micro.produced.into_iter().map(|p| (p.after, 1, p.event)))
             .collect();
         fresh.sort_by_key(|&(at, rank, _)| (at, rank));
         run.queue = micro.queue;
         for (_, _, event) in fresh {
-            run.enqueue(event)?;
+            run.enqueue(event, By::Engine)?;
         }
         if !run.advance()? {
             return Ok(None);
@@ -3385,8 +3457,9 @@ struct Run<'g, G: Guards> {
     /// returns none.
     records: bool,
     /// For each internal event the current microstep queued, the number of
-    /// its actions before it; those events are the last of `queue`.
-    produced_at: Vec<usize>,
+    /// its actions before it and what raised it; those events are the last of
+    /// `queue`.
+    produced_at: Vec<(usize, By)>,
 }
 
 impl<'g, G: Guards> Run<'g, G> {
@@ -3417,7 +3490,12 @@ impl<'g, G: Guards> Run<'g, G> {
             actions: self.actions,
             outcome,
             queue: self.queue,
-            produced: self.produced_at.into_iter().zip(fresh).collect(),
+            produced: self
+                .produced_at
+                .into_iter()
+                .zip(fresh)
+                .map(|((after, by), event)| Produced { after, by, event })
+                .collect(),
             count: self.micro,
             trace: self.trace,
             limits: self.limits,
@@ -3537,7 +3615,7 @@ impl<'g, G: Guards> Run<'g, G> {
             Err(_) => self.select_marked(event_name, &mut Marks::default()),
         }?;
         for _ in 0..failed {
-            self.enqueue(Name::Borrowed("error.execution"))?;
+            self.enqueue(Name::Borrowed("error.execution"), By::Engine)?;
         }
         Ok((cands, failed > 0))
     }
@@ -3773,19 +3851,20 @@ impl<'g, G: Guards> Run<'g, G> {
                 action: &ACTIONS[id],
             });
             if let Some(event) = raised(id) {
-                self.enqueue(Name::Borrowed(event))?;
+                self.enqueue(Name::Borrowed(event), By::Action)?;
             }
         }
         Ok(())
     }
 
-    /// Queue an internal event, refusing one past the bound.
-    fn enqueue(&mut self, event: Name) -> Result<(), StepError<G::Error>> {
+    /// Queue an internal event, refusing one past the bound. `by` says what
+    /// raised it.
+    fn enqueue(&mut self, event: Name, by: By) -> Result<(), StepError<G::Error>> {
         let bound = self.limits.max_queued_events;
         if self.queue.len() >= bound {
             return Err(StepError::TooManyQueuedEvents { bound });
         }
-        self.produced_at.push(self.actions.len());
+        self.produced_at.push((self.actions.len(), by));
         self.queue.push_back(event);
         Ok(())
     }
@@ -3862,7 +3941,9 @@ impl<'g, G: Guards> Run<'g, G> {
 
     /// Refuse the microstep of `cands` as `StepError::IllegalEntry` when the states it enters,
     /// `set`, with the active states its exits left, are not a configuration of the chart
-    /// (`entry_fault`). `start` marks the chart's first entry, which has no candidate.
+    /// (`entry_fault`), or when a target of a candidate lies below another one
+    /// (`target_below`), which section 3.11 does not allow even where the states entered are
+    /// a configuration. `start` marks the chart's first entry, which has no candidate.
     fn check_entry(
         &self,
         cands: &[Cand],
@@ -3873,7 +3954,34 @@ impl<'g, G: Guards> Run<'g, G> {
             transitions: cands.iter().map(|c| Transition::ALL[c.row]).collect(),
             error,
         };
-        self.entry_fault(cands, start, set).map_err(refuse)
+        self.entry_fault(cands, start, set)
+            .and_then(|()| cands.iter().try_for_each(|c| self.target_below(c.row)))
+            .map_err(refuse)
+    }
+
+    /// Refuse the row `id` when its targets, each history state replaced by its record after
+    /// the exits or by its default, hold a state and one below it. A subtree is one run of
+    /// positions, so in document order such a state is followed by one below it.
+    fn target_below(&self, id: usize) -> Result<(), ConfigError> {
+        let targets = overlapping(id);
+        if targets.is_empty() {
+            return Ok(());
+        }
+        let mut states = BTreeSet::new();
+        substitute(&self.config.history, targets, &mut |taken| match taken {
+            Taken::State(s) => {
+                states.insert(s);
+            }
+            Taken::Record(record) => states.extend(record.iter().copied()),
+            Taken::Default(..) => {}
+        });
+        for (&upper, &next) in states.iter().zip(states.iter().skip(1)) {
+            if below(upper).contains(&next) {
+                let (state, below) = (state_id(upper), state_id(next));
+                return Err(ConfigError::TargetBelow { state, below });
+            }
+        }
+        Ok(())
     }
 
     /// What `check_entry` refuses. The configuration before the microstep is legal, so only
@@ -3992,13 +4100,13 @@ impl<'g, G: Guards> Run<'g, G> {
             let Some(p) = parent(s) else {
                 continue;
             };
-            self.enqueue(Name::Borrowed(DONE[p]))?;
+            self.enqueue(Name::Borrowed(DONE[p]), By::Engine)?;
             let mut below = p;
             while let Some(g) = parent(below) {
                 if kind(g) != Kind::Parallel || !self.in_final(g, &mut known) {
                     break;
                 }
-                self.enqueue(Name::Borrowed(DONE[g]))?;
+                self.enqueue(Name::Borrowed(DONE[g]), By::Engine)?;
                 below = g;
             }
         }

@@ -667,7 +667,7 @@ dependencies = [
 
 [[package]]
 name = "scxml"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "compact_str",
  "criterion",
@@ -681,8 +681,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "scxml-lsp"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "scxml",
+ "serde_json",
+]
+
+[[package]]
 name = "scxml-wasm"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "scxml",
  "serde",

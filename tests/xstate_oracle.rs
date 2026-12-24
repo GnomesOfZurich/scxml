@@ -1763,6 +1763,7 @@ fn refusal_name(err: &scxml::ScxmlError) -> String {
                 Limit::ElementNesting => "ElementNesting",
                 Limit::JsonNesting => "JsonNesting",
                 Limit::EntryIds => "EntryIds",
+                Limit::HistorySteps => "HistorySteps",
             };
             return format!("LimitExceeded::{what}");
         }

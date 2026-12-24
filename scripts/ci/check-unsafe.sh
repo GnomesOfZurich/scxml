@@ -7,7 +7,8 @@
 #
 # Fails on the keyword `unsafe` followed by a brace, `fn`, `impl`, `extern`
 # or `trait`, outside comments, string literals and character literals, in
-# any .rs file under src/ or wasm/src/, and in build.rs or wasm/build.rs. A
+# any .rs file under src/, wasm/src/ or lsp/src/, and in build.rs,
+# wasm/build.rs or lsp/build.rs. A
 # message that names the word, such as "contains unsafe character", is a
 # string literal and passes.
 #
@@ -30,13 +31,15 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 # brace, fn, impl, extern or trait in the files read, after blanking every
 # comment, string literal and character literal (line breaks kept, so line
 # numbers stay true, and a keyword and its brace may stand on two lines).
-# The files read: every .rs file under src/ and wasm/src/, build.rs and
-# wasm/build.rs.
+# The files read: every .rs file under src/, wasm/src/ and lsp/src/, and
+# build.rs, wasm/build.rs and lsp/build.rs.
 sources() {
   find "$root/src" -name '*.rs' -type f
   [[ -d "$root/wasm/src" ]] && find "$root/wasm/src" -name '*.rs' -type f
+  [[ -d "$root/lsp/src" ]] && find "$root/lsp/src" -name '*.rs' -type f
   [[ -f "$root/build.rs" ]] && echo "$root/build.rs"
   [[ -f "$root/wasm/build.rs" ]] && echo "$root/wasm/build.rs"
+  [[ -f "$root/lsp/build.rs" ]] && echo "$root/lsp/build.rs"
   return 0
 }
 
@@ -67,7 +70,7 @@ check() {
     echo "no .rs file under $root/src"
     return 1
   fi
-  for crate_root in src/lib.rs wasm/src/lib.rs; do
+  for crate_root in src/lib.rs wasm/src/lib.rs lsp/src/main.rs; do
     if [[ ! -f "$root/$crate_root" ]] || ! has_forbid "$root/$crate_root"; then
       echo "$crate_root does not carry #![forbid(unsafe_code)] (outside comments)"
       failed=1
@@ -75,12 +78,12 @@ check() {
   done
   hits=$(find_unsafe)
   if [[ -n "$hits" ]]; then
-    echo "unsafe code under src/ or wasm/src/, or in a build script:"
+    echo "unsafe code under src/, wasm/src/ or lsp/src/, or in a build script:"
     printf '%s\n' "$hits" | sed "s|^$root/||"
     failed=1
   fi
   [[ $failed -eq 1 ]] && return 1
-  echo "OK: no unsafe code under src/ or wasm/src/, and src/lib.rs and wasm/src/lib.rs forbid it"
+  echo "OK: no unsafe code under src/, wasm/src/ or lsp/src/, and src/lib.rs, wasm/src/lib.rs and lsp/src/main.rs forbid it"
 }
 
 self_test() {
@@ -102,10 +105,11 @@ self_test() {
     fi
   }
   # expect <want> <name> <fragment> <body>: src/lib.rs holds the forbid attribute and the body,
-  # wasm/src/lib.rs the forbid attribute.
+  # wasm/src/lib.rs and lsp/src/main.rs the forbid attribute.
   expect() {
     find "$dir" -mindepth 1 -delete
-    mkdir -p "$dir/src" "$dir/wasm/src"
+    mkdir -p "$dir/src" "$dir/wasm/src" "$dir/lsp/src"
+    printf '%s\n' "$forbid" > "$dir/lsp/src/main.rs"
     printf '%s\n%s\n' "$forbid" "$4" > "$dir/src/lib.rs"
     printf '%s\n' "$forbid" > "$dir/wasm/src/lib.rs"
     judge "$1" "$2" "$3"
@@ -113,15 +117,25 @@ self_test() {
   # expect_lib <want> <name> <fragment> <lib.rs text exactly>; wasm/src/lib.rs forbids.
   expect_lib() {
     find "$dir" -mindepth 1 -delete
-    mkdir -p "$dir/src" "$dir/wasm/src"
+    mkdir -p "$dir/src" "$dir/wasm/src" "$dir/lsp/src"
+    printf '%s\n' "$forbid" > "$dir/lsp/src/main.rs"
     printf '%s\n' "$4" > "$dir/src/lib.rs"
     printf '%s\n' "$forbid" > "$dir/wasm/src/lib.rs"
+    judge "$1" "$2" "$3"
+  }
+  # expect_lsp <want> <name> <fragment> <lsp/src/main.rs text exactly>; the other two forbid.
+  expect_lsp() {
+    find "$dir" -mindepth 1 -delete
+    mkdir -p "$dir/src" "$dir/wasm/src" "$dir/lsp/src"
+    printf '%s\n' "$forbid" | tee "$dir/src/lib.rs" > "$dir/wasm/src/lib.rs"
+    printf '%s\n' "$4" > "$dir/lsp/src/main.rs"
     judge "$1" "$2" "$3"
   }
   # expect_wasm <want> <name> <fragment> <wasm/src/lib.rs text exactly>; src/lib.rs forbids.
   expect_wasm() {
     find "$dir" -mindepth 1 -delete
-    mkdir -p "$dir/src" "$dir/wasm/src"
+    mkdir -p "$dir/src" "$dir/wasm/src" "$dir/lsp/src"
+    printf '%s\n' "$forbid" > "$dir/lsp/src/main.rs"
     printf '%s\n' "$forbid" > "$dir/src/lib.rs"
     printf '%s\n' "$4" > "$dir/wasm/src/lib.rs"
     judge "$1" "$2" "$3"
@@ -153,17 +167,23 @@ self_test() {
   expect_wasm fail "an unsafe block in the bindings" "wasm/src/lib.rs:2: unsafe" $'#![forbid(unsafe_code)]\nfn f() { unsafe { g() } }'
   expect_wasm fail "wasm/src/lib.rs without the forbid attribute" "wasm/src/lib.rs does not carry #![forbid(unsafe_code)]" 'fn f() {}'
   expect_wasm pass "a wasm_bindgen attribute" "OK" $'#![forbid(unsafe_code)]\n#[wasm_bindgen(js_name = "x")] pub fn f() {}'
+  expect_lsp fail "an unsafe block in the language server" "lsp/src/main.rs:2: unsafe" $'#![forbid(unsafe_code)]\nfn main() { unsafe { g() } }'
+  expect_lsp fail "lsp/src/main.rs without the forbid attribute" "lsp/src/main.rs does not carry #![forbid(unsafe_code)]" 'fn main() {}'
   find "$dir" -mindepth 1 -delete
   mkdir -p "$dir/src"
   printf '%s\n' "$forbid" > "$dir/src/lib.rs"
   judge fail "no wasm/src/lib.rs" "wasm/src/lib.rs does not carry"
-  mkdir -p "$dir/wasm/src"
-  printf '%s\n' "$forbid" > "$dir/wasm/src/lib.rs"
+  judge fail "no lsp/src/main.rs" "lsp/src/main.rs does not carry"
+  mkdir -p "$dir/wasm/src" "$dir/lsp/src"
+  printf '%s\n' "$forbid" | tee "$dir/wasm/src/lib.rs" > "$dir/lsp/src/main.rs"
   printf 'fn main() { unsafe { f() } }\n' > "$dir/build.rs"
   judge fail "an unsafe block in build.rs" "build.rs:1"
   rm -f -- "$dir/build.rs"
   printf 'fn main() { unsafe { f() } }\n' > "$dir/wasm/build.rs"
   judge fail "an unsafe block in wasm/build.rs" "wasm/build.rs:1"
+  rm -f -- "$dir/wasm/build.rs"
+  printf 'fn main() { unsafe { f() } }\n' > "$dir/lsp/build.rs"
+  judge fail "an unsafe block in lsp/build.rs" "lsp/build.rs:1"
   find "$dir" -mindepth 1 -delete
   mkdir -p "$dir"
   judge fail "no source at all" "no .rs file"

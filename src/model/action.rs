@@ -166,7 +166,8 @@ pub enum ActionKind {
         send_type: Option<ValueOrExpr>,
         /// The `id` a `<cancel sendid>` names, or the `idlocation`.
         id: Option<ValueOrExpr>,
-        /// The `delay` pair; `None` sends at once.
+        /// The `delay` pair, its value a CSS2 time (`1s`, `250ms`) or an ISO
+        /// 8601 duration (`PT1S`); `None` sends at once.
         delay: Option<ValueOrExpr>,
     },
 

@@ -16,7 +16,8 @@
 # main.rs (tests/common/, the golden files) are modules or data, not targets.
 #
 # Exits non-zero when a feature does neither, when wasm/Cargo.toml is
-# missing, or when a target file has no entry. Needs python3 (tomllib).
+# missing, when lsp/Cargo.toml (the language server) has a feature that gates
+# no code under lsp/src, or when a target file has no entry. Needs python3 (tomllib).
 #
 # Usage: scripts/gates/check-features.sh
 
@@ -77,6 +78,16 @@ else
     fi
   done <<< "$(feature_table wasm/Cargo.toml)"
 fi
+
+while read -r name value; do
+  [[ -z "$name" || "$name" == default ]] && continue
+  if grep -rqF "feature = \"$name\"" lsp/src; then
+    echo "ok   lsp/$name: gates code under lsp/src"
+  else
+    echo "FAIL lsp/$name: a feature of the language server that gates no code under lsp/src"
+    failed=1
+  fi
+done <<< "$(feature_table lsp/Cargo.toml)"
 
 # Every target file has its entry.
 if ! command -v python3 > /dev/null 2>&1; then

@@ -80,7 +80,9 @@ use super::types::*;
 ///   never runs a history state's own transitions; a history default that
 ///   names no target, which W3C SCXML 3.10 forbids; a history default that
 ///   names a history state, which SCXML follows to that state's own default
-///   and XState enters as a state; a history default outside its parent (a
+///   and XState enters as a state; a history state without a default under a
+///   compound state whose default entry is a history state, for the same
+///   reason; a history default outside its parent (a
 ///   shallow default that is not a child of the parent, or a deep one that
 ///   is not a descendant); and an internal transition into a deep history
 ///   state whose default names its source, which SCXML exits and enters,
@@ -98,6 +100,8 @@ use super::types::*;
 ///   below it in either order. Targets in separate regions of a parallel
 ///   state and one target named twice are written in the chart's order,
 ///   and no target is ever added or moved;
+/// - a transition with a target that names no state of the chart, with which
+///   XState creates no machine and which no reader of this crate reads;
 /// - a transition whose domain in XState is a parallel state: one between
 ///   regions of a parallel state, or an external self-transition of a
 ///   region, which XState runs without leaving the parallel state, where
@@ -188,6 +192,7 @@ use super::types::*;
 /// - `HistoryTransitionConditional`: a history default with an event or a guard.
 /// - `HistoryTransitionWithoutTarget`: a history default that names no target.
 /// - `HistoryTargetOutsideParent`: a history default outside its parent.
+/// - `UnknownTarget`: a transition with a target that names no state of the chart, which XState refuses when it creates the machine.
 /// - `XStateMismatch::ChartAttribute`: a late binding, a version other than `1.0` or a namespace other than SCXML's.
 /// - `XStateMismatch::ChartScript`: the chart's script.
 /// - `XStateMismatch::DatamodelLanguage`: the chart's data model language.
@@ -205,7 +210,7 @@ use super::types::*;
 /// - `XStateMismatch::MatchOrder`: descriptors in an order XState does not follow, and a descriptor below a parallel state that can match an event one on it or above it matches.
 /// - `XStateMismatch::WildcardBelowDelay`: a `*` transition below a state with a delay.
 /// - `XStateMismatch::WildcardTakesDelay`: a `*` transition a delay's event can reach on or above the delayed state, or in another region.
-/// - `XStateMismatch::HistoryDefault`: a history default with actions, a delay or the internal type, one that names a history state, an internal transition into a deep history state whose default names its source, a history state without a default under a compound state with initial content, and a history state that enters directly a compound state with initial content.
+/// - `XStateMismatch::HistoryDefault`: a history default with actions, a delay or the internal type, one that names a history state, an internal transition into a deep history state whose default names its source, a history state without a default under a compound state with initial content or whose default entry is a history state, and a history state that enters directly a compound state with initial content.
 /// - `XStateMismatch::TargetSet`: targets XState does not enter as one configuration, or one of which lies below another.
 /// - `XStateMismatch::Domain`: a transition with a parallel domain, into a history state as well.
 /// - `XStateMismatch::EventWithDelay`: a transition with both an event and a delay.
@@ -850,14 +855,8 @@ pub(crate) fn target_clash<N: Copy + Eq + std::hash::Hash>(
 
 /// The first two of the targets of transition `t` that XState does not
 /// enter as one configuration (see [`target_clash`]), as `(first, second)`.
-/// A target that names no state of the chart is left out.
 fn clashing_targets(t: &Transition, tree: &Tree<'_>) -> Option<(String, String)> {
-    let targets: Vec<&str> = t
-        .targets
-        .iter()
-        .map(|x| x.as_str())
-        .filter(|x| tree.kind.contains_key(*x))
-        .collect();
+    let targets: Vec<&str> = t.targets.iter().map(|x| x.as_str()).collect();
     let clash = target_clash(
         &targets,
         |id| tree.parent.get(id).copied(),
@@ -1715,8 +1714,12 @@ fn unrepresentable_state<'a>(
         // XState enters a history node without a target, before a record
         // exists, through its parent's initial with the initial's actions;
         // the chart's default entry of a history state without a default
-        // runs no initial content.
-        if !state.initial_actions.is_empty()
+        // runs no initial content, and passes over an initial that is a
+        // history state, which XState enters as a state.
+        let enters_history = crate::resolve::default_entry(state)
+            .iter()
+            .any(|entry| matches!(tree.kind.get(entry.as_str()), Some(StateKind::History(_))));
+        if (enters_history || !state.initial_actions.is_empty())
             && let Some(history) = state
                 .children
                 .iter()
@@ -1815,6 +1818,14 @@ fn unrepresentable_state<'a>(
     }
     for (n, t) in state.transitions.iter().enumerate() {
         let at = |gap| Some(mismatch(Some(id), Some(n), gap));
+        let known = |target: &&CompactString| tree.kind.contains_key(target.as_str());
+        if let Some(target) = t.targets.iter().find(|target| !known(target)) {
+            return Some(ScxmlError::UnknownTarget {
+                state: id.to_string(),
+                transition: n,
+                target: target.to_string(),
+            });
+        }
         if let Some((first, second)) = clashing_targets(t, tree) {
             return at(XStateGap::TargetSet { first, second });
         }

@@ -247,6 +247,10 @@ self_test() {
     || ! grep -qx "@msrv msrv-all-targets" <<< "$listed" || ! grep -qx "@msrv codegen-floor" <<< "$listed"; then
     echo "FAIL --list: clippy-codegen, clippy-interpret, msrv-all-targets or codegen-floor is not listed in its group: $listed"
     failures=$((failures + 1))
+  elif ! grep -qx "@tests test-lsp-crate" <<< "$listed" || ! grep -qx "@lint clippy-lsp-crate" <<< "$listed" \
+    || ! grep -qx "@docs rustdoc-lsp-crate" <<< "$listed" || ! grep -qx "@msrv msrv-lsp-crate" <<< "$listed"; then
+    echo "FAIL --list: a step of the language server is not listed in its group: $listed"
+    failures=$((failures + 1))
   elif ! grep -qx "named lean-build" <<< "$listed" || ! grep -qx "named lean-oracle" <<< "$listed"; then
     echo "FAIL --list: lean-build or lean-oracle is not listed as a named step: $listed"
     failures=$((failures + 1))
@@ -254,7 +258,7 @@ self_test() {
     echo "FAIL --list: a step of a removed feature is listed: $(grep -E -- "-(dot|flatten|wasm)$" <<< "$listed")"
     failures=$((failures + 1))
   else
-    echo "ok   --list names the steps of both crates, clippy for each feature alone, msrv over every target, the generated-code floor, the Lean steps, and none of a removed feature (pass)"
+    echo "ok   --list names the steps of the three crates, clippy for each feature alone, msrv over every target, the generated-code floor, the Lean steps, and none of a removed feature (pass)"
   fi
   # The parts CI runs @tests in: every step of @tests but test-all-features in
   # one part, and test-all-features as its three parts, each in one part.
@@ -491,6 +495,7 @@ for feature in $features; do
 done
 step clippy-wasm-crate cargo clippy --locked -p scxml-wasm --all-targets -- -D warnings
 step clippy-wasm-crate-xstate cargo clippy --locked -p scxml-wasm --all-targets --features xstate -- -D warnings
+step clippy-lsp-crate cargo clippy --locked -p scxml-lsp --all-targets -- -D warnings
 # The bindings for wasm32 take their library target only: --all-targets would
 # build wasm/tests, which needs the wasm test runner's crate.
 if has_target wasm32-unknown-unknown; then
@@ -525,6 +530,7 @@ done
 step test-wasm-crate cargo test --locked -p scxml-wasm --all-targets
 step doctest-wasm-crate cargo test --locked -p scxml-wasm --doc
 step test-wasm-crate-xstate cargo test --locked -p scxml-wasm --all-targets --features xstate
+step test-lsp-crate cargo test --locked -p scxml-lsp --all-targets
 # The XState bridge reads a number that serde_json hands over as a map under
 # arbitrary_precision; the default features keep tests/xstate.rs in the run,
 # and json the tests of the chart's JSON reader and writer.
@@ -591,6 +597,7 @@ for feature in $features; do
   step "rustdoc-$feature" with_rustdocflags "-D warnings" cargo doc --locked --no-deps --no-default-features --features "$feature"
 done
 step rustdoc-wasm-crate with_rustdocflags "-D warnings" cargo doc --locked -p scxml-wasm --no-deps --features xstate
+step rustdoc-lsp-crate with_rustdocflags "-D warnings" cargo doc --locked -p scxml-lsp --no-deps --document-private-items
 # The build docs.rs makes (see [package.metadata.docs.rs]).
 if cargo "+$nightly" -V > /dev/null 2>&1; then
   on_toolchain=$nightly
@@ -617,6 +624,9 @@ if cargo "+$msrv_toolchain" -V > /dev/null 2>&1; then
   msrv_check() {
     cargo "+$msrv_toolchain" check --locked --lib --target-dir "$msrv_target" "$@"
   }
+  msrv_check_lsp() {
+    cargo "+$msrv_toolchain" check --locked -p scxml-lsp --all-targets --target-dir "$msrv_target"
+  }
   msrv_check_all_targets() {
     cargo "+$msrv_toolchain" check --locked --all-targets --all-features --target-dir "$msrv_target"
   }
@@ -635,9 +645,10 @@ if cargo "+$msrv_toolchain" -V > /dev/null 2>&1; then
     step "msrv-$feature" msrv_check --no-default-features --features "$feature"
   done
   step msrv-all-targets msrv_check_all_targets
+  step msrv-lsp-crate msrv_check_lsp
   on_toolchain=""
 else
-  for name in msrv-toolchain msrv-metadata msrv-default msrv-all-features msrv-no-default $(for feature in $features; do echo "msrv-$feature"; done) msrv-all-targets; do
+  for name in msrv-toolchain msrv-metadata msrv-default msrv-all-features msrv-no-default $(for feature in $features; do echo "msrv-$feature"; done) msrv-all-targets msrv-lsp-crate; do
     skip "$name" "toolchain $msrv_toolchain not installed"
   done
 fi

@@ -4,7 +4,8 @@
 # tests/ test the supported subset of the standard and say what they check
 # in their own words; a W3C test number on one would claim the assertion of
 # that conformance test. Fails on a number claim in any text file under tests/
-# or src/, or under wasm/src/ or wasm/tests/ (the bindings), not only .rs
+# or src/, under wasm/src/ or wasm/tests/ (the bindings), or under lsp/src/
+# or lsp/tests/ (the language server), not only .rs
 # files, in any letter case:
 #   - "Test <n>:" (any number of digits), and "test" followed by a three-digit
 #     number after spaces, underscores, hyphens or `#` ("test 144", "test_144",
@@ -34,16 +35,17 @@ check() {
     echo "no tests/ folder under $root"
     return 1
   fi
-  hits=$(grep -rniIE "$PATTERN" "$root/tests" "$root/src" "$root/wasm/src" "$root/wasm/tests" 2> /dev/null \
+  hits=$(grep -rniIE "$PATTERN" "$root/tests" "$root/src" "$root/wasm/src" "$root/wasm/tests" \
+    "$root/lsp/src" "$root/lsp/tests" 2> /dev/null \
     | awk -v table="$root/tests/w3c/" -v file="$root/tests/w3c_conformance.rs:" \
       'index($0, table) != 1 && index($0, file) != 1' || true)
   if [[ -n "$hits" ]]; then
     count=$(printf '%s\n' "$hits" | wc -l | tr -d ' ')
-    echo "W3C test numbers under tests/, src/ or wasm/ ($count labels):"
+    echo "W3C test numbers under tests/, src/, wasm/ or lsp/ ($count labels):"
     printf '%s\n' "$hits" | sed "s|^$root/||"
     return 1
   fi
-  echo "OK: no W3C test number under tests/, src/, wasm/src/ or wasm/tests/"
+  echo "OK: no W3C test number under tests/, src/, wasm/src/, wasm/tests/, lsp/src/ or lsp/tests/"
 }
 
 self_test() {
@@ -82,6 +84,7 @@ self_test() {
   expect fail "the label in a source file under src/" src/lib.rs '//! Covers test 144 of the conformance suite.'
   expect fail "the label in a test of the bindings" wasm/tests/exports.rs '// W3C test 576 through the exports'
   expect fail "the label in the source of the bindings" wasm/src/lib.rs '/// Checks test_144 in the browser.'
+  expect fail "the label in a test of the language server" lsp/tests/stdio.rs '// W3C test 576 in the editor'
   expect pass "a test named after what it checks" tests/sub/t.rs $'/// A state with no children is atomic.\n#[test]\nfn state_without_children_is_atomic() {}'
   expect pass "a number without the label form" tests/sub/t.rs '// see section 3.13 of the standard'
   expect pass "a count of cases" tests/sub/t.rs '// test 12 cases per run'

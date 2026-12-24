@@ -1,0 +1,116 @@
+{
+  "name": "scxml",
+  "displayName": "SCXML",
+  "description": "Diagnostics, outline, navigation, rename, hover and completion for W3C SCXML statecharts.",
+  "version": "0.5.0",
+  "private": true,
+  "publisher": "gnomes",
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#0d4a54",
+    "theme": "dark"
+  },
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GnomesOfZurich/scxml.git",
+    "directory": "editors/vscode"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "keywords": [
+    "scxml",
+    "statechart",
+    "state machine",
+    "w3c"
+  ],
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "main": "./out/extension.js",
+  "activationEvents": [],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "The language server starts from your own settings or the PATH, never from a path the workspace gives.",
+      "restrictedConfigurations": [
+        "scxml.server.path"
+      ]
+    },
+    "virtualWorkspaces": {
+      "supported": "limited",
+      "description": "Highlighting only: the language server takes files on disk and unsaved documents."
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "scxml",
+        "aliases": [
+          "SCXML"
+        ],
+        "extensions": [
+          ".scxml"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./images/file-light.svg",
+          "dark": "./images/file-dark.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "scxml",
+        "scopeName": "text.xml.scxml",
+        "path": "./syntaxes/scxml.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "SCXML",
+      "properties": {
+        "scxml.server.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "The full path of the `scxml-lsp` binary. Empty: the `scxml-lsp` on the `PATH`. After a change, run **SCXML: Restart Language Server**."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "scxml.restartServer",
+        "category": "SCXML",
+        "title": "Restart Language Server"
+      },
+      {
+        "command": "scxml.showLog",
+        "category": "SCXML",
+        "title": "Show Language Server Log"
+      }
+    ]
+  },
+  "scripts": {
+    "check": "tsc --project .",
+    "build": "bun build ./src/extension.ts --target=node --format=cjs --external=vscode --outfile=out/extension.js",
+    "test": "bun test",
+    "test:vscode": "bun run build && bun scripts/test-in-vscode.mjs",
+    "pack": "bun run check && bun scripts/pack.mjs"
+  },
+  "dependencies": {
+    "vscode-languageclient": "12.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.3.14",
+    "@types/vscode": "1.91.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "7.0.2",
+    "vscode-languageserver-protocol": "3.18.7"
+  },
+  "trustedDependencies": []
+}

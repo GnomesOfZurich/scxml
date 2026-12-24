@@ -2,11 +2,12 @@
 //! built through the model API, so the file needs no feature.
 
 use proptest::prelude::*;
+use scxml::Extension;
 use scxml::diff::{DiffKind, DiffPath, Difference, diff, is_equivalent};
 use scxml::model::{
     Action, ActionKind, Binding, Content, DataItem, DataModel, DataValue, DoneData, ElseIf,
-    HistoryKind, Invoke, InvokeSource, Param, ParamValue, SendMessage, State, Statechart,
-    Transition, ValueOrExpr,
+    HistoryKind, Invoke, InvokeData, InvokeSource, Param, ParamValue, SendMessage, State,
+    Statechart, Transition, ValueOrExpr,
 };
 
 /// A chart with every field of the model set.
@@ -253,13 +254,13 @@ fn every_model_field_shows_in_the_diff() {
         assert_ne!(changed, base, "the edit for {path} changes nothing");
         let diffs = diff(&base, &changed);
         assert!(
-            paths(&diffs).contains(&path.to_string()),
+            paths(&diffs).iter().any(|held| held == path),
             "no difference at {path}: {diffs:#?}"
         );
         assert!(!is_equivalent(&base, &changed), "{path}");
         let back = diff(&changed, &base);
         assert!(
-            paths(&back).contains(&path.to_string()),
+            paths(&back).iter().any(|held| held == path),
             "no difference at {path} the other way: {back:#?}"
         );
     }
@@ -343,7 +344,11 @@ fn action_contents_show_in_the_diff() {
     p.children.push(State::history("h", HistoryKind::Shallow));
     let mut deep = history.clone();
     state(&mut deep, "p").children[2] = State::history("h", HistoryKind::Deep);
-    assert!(paths(&diff(&history, &deep)).contains(&"states.p.children.h.kind".to_string()));
+    assert!(
+        paths(&diff(&history, &deep))
+            .iter()
+            .any(|held| held == "states.p.children.h.kind")
+    );
 }
 
 #[test]
@@ -395,6 +400,43 @@ fn added_and_removed_transitions_are_reported_by_content() {
     assert!(matches!(&diffs[0].kind, DiffKind::Added { value } if value.contains("first")));
 }
 
+/// A transition is paired with its equal whatever its actions hold, so one added beside it is the
+/// only difference.
+#[test]
+fn a_transition_with_nested_actions_is_paired_with_its_equal() {
+    let branch = |cond: &str, event: &str| ElseIf {
+        cond: cond.into(),
+        actions: vec![Action::raise(event)],
+    };
+    let choice = |else_actions| Action {
+        kind: ActionKind::If {
+            cond: "c".into(),
+            actions: vec![Action::raise("first")],
+            else_ifs: vec![branch("d", "second"), branch("e", "third")],
+            else_actions,
+        },
+    };
+    let each = Action {
+        kind: ActionKind::Foreach {
+            array: "list".into(),
+            item: "x".into(),
+            index: Some("i".into()),
+            actions: vec![choice(None), Action::script("x = 1")],
+        },
+    };
+    let mut go = Transition::new("go", "z");
+    go.actions = vec![choice(Some(vec![Action::cancel("one")])), each];
+    let chart = |transitions: Vec<Transition>| {
+        let mut s = State::atomic("s");
+        s.transitions = transitions;
+        Statechart::new("s", vec![s, State::final_state("z")])
+    };
+    let one = chart(vec![go.clone()]);
+    let two = chart(vec![Transition::new("more", "z"), go]);
+    assert_eq!(paths(&diff(&one, &two)), ["states.s.transitions.new[0]"]);
+    assert_eq!(paths(&diff(&two, &one)), ["states.s.transitions.old[0]"]);
+}
+
 #[test]
 fn a_transitions_place_is_compared_where_it_stands() {
     // `p` has two children. A count past them places a transition after the
@@ -434,6 +476,61 @@ fn a_transitions_place_is_compared_where_it_stands() {
     );
 }
 
+/// The place of a transition is compared by the children before it whether or not the two states
+/// have as many transitions.
+#[test]
+fn a_transition_that_crosses_a_child_is_reported_when_another_is_added() {
+    let chart = |children: [&str; 2], more: bool| {
+        let children = children.map(State::atomic).to_vec();
+        let mut p = State::compound("p", "c1", children);
+        p.transitions = vec![
+            Transition::new("first", "z"),
+            Transition::new("go", "z").with_children_before(1),
+        ];
+        if more {
+            let last = Transition::new("more", "z").with_children_before(2);
+            p.transitions.push(last);
+        }
+        Statechart::new("p", vec![p, State::final_state("z")])
+    };
+    let described = |event: &str, place: &str| {
+        format!(
+            "event=Some({event:?}) guard=None targets=[\"z\"] type=External actions=[] \
+             delay=None quorum=None{place}"
+        )
+    };
+    let more = described("more", " children_before=2");
+    let after = described("go", " children_before=1, after \"c1\"");
+    let before = described("go", " children_before=1, before \"c1\"");
+    let at = |last: &str| format!("states.p.transitions.{last}");
+    let (short, long) = (chart(["c1", "c2"], false), chart(["c2", "c1"], true));
+    let added = |value: &str| DiffKind::Added {
+        value: value.into(),
+    };
+    let removed = |value: &str| DiffKind::Removed {
+        value: value.into(),
+    };
+    assert_eq!(
+        texts(diff(&short, &long)),
+        [
+            (at("old[1]"), removed(&after)),
+            (at("new[1]"), added(&before)),
+            (at("new[2]"), added(&more)),
+        ]
+    );
+    assert_eq!(
+        texts(diff(&long, &short)),
+        [
+            (at("old[1]"), removed(&before)),
+            (at("old[2]"), removed(&more)),
+            (at("new[1]"), added(&after)),
+        ]
+    );
+    // With the children in one order, the transition keeps its place.
+    let same = chart(["c1", "c2"], true);
+    assert_eq!(texts(diff(&short, &same)), [(at("new[2]"), added(&more))]);
+}
+
 #[test]
 fn child_order_matters_only_without_an_explicit_initial() {
     let children = || vec![State::atomic("c1"), State::atomic("c2")];
@@ -456,6 +553,244 @@ fn child_order_matters_only_without_an_explicit_initial() {
             .all(|d| d.path.to_string().starts_with("states.p.children")),
         "{diffs:#?}"
     );
+}
+
+/// A chart of the one state `s`, as `edit` leaves it.
+fn one_state(edit: impl FnOnce(&mut State)) -> Statechart {
+    let mut s = State::final_state("s");
+    edit(&mut s);
+    Statechart::new("s", vec![s])
+}
+
+fn param(name: &str, expr: &str) -> Param {
+    Param {
+        name: name.into(),
+        value: ParamValue::Expr(expr.into()),
+    }
+}
+
+/// Each pair differs in one value alone, and `diff` gives that value on both sides at its own
+/// path, not the element that holds it.
+#[test]
+fn a_changed_value_is_reported_at_its_own_path() {
+    let entry = |action: Action| one_state(|s| s.on_entry = vec![action]);
+    let invoke = |data: InvokeData| {
+        one_state(|s| {
+            s.invokes = vec![Invoke {
+                data,
+                ..Invoke::new()
+            }];
+        })
+    };
+    let names = |list: &[&str]| {
+        let names = list.iter().map(|&name| name.into()).collect();
+        invoke(InvokeData::Namelist(names))
+    };
+    let params = |expr| invoke(InvokeData::Params(vec![param("p", "0"), param("q", expr)]));
+    let done =
+        |expr: &str| one_state(|s| s.donedata = DoneData::Content(Content::Expr(expr.into())));
+    let cases = [
+        (
+            entry(Action::cancel("one")),
+            entry(Action::cancel("two")),
+            "on_entry[0].sendid",
+            [r#"Value("one")"#, r#"Value("two")"#],
+        ),
+        (
+            entry(Action::script("x = 1")),
+            entry(Action::script("x = 2")),
+            "on_entry[0].content",
+            [r#""x = 1""#, r#""x = 2""#],
+        ),
+        (
+            done("one"),
+            done("two"),
+            "donedata.content",
+            [r#"Expr("one")"#, r#"Expr("two")"#],
+        ),
+        (
+            names(&["x", "y"]),
+            names(&["x", "z"]),
+            "invokes[0].data.namelist",
+            [r#"["x", "y"]"#, r#"["x", "z"]"#],
+        ),
+        (
+            params("1"),
+            params("2"),
+            "invokes[0].data.params[1]",
+            [
+                r#"Param { name: "q", value: Expr("1") }"#,
+                r#"Param { name: "q", value: Expr("2") }"#,
+            ],
+        ),
+    ];
+    for (one, other, path, [old, new]) in cases {
+        let changed = |old: &str, new: &str| {
+            let (old, new) = (old.into(), new.into());
+            [(format!("states.s.{path}"), DiffKind::Changed { old, new })]
+        };
+        assert_eq!(texts(diff(&one, &other)), changed(old, new));
+        assert_eq!(texts(diff(&other, &one)), changed(new, old));
+        for chart in [&one, &other] {
+            assert_eq!(diff(chart, chart), vec![], "{path}");
+        }
+    }
+}
+
+/// An `<elseif>` and an invocation only one chart has are reported with what they hold.
+#[test]
+fn an_added_branch_or_invocation_is_reported_by_content() {
+    let branches = |else_ifs: Vec<ElseIf>| {
+        let kind = ActionKind::If {
+            cond: "c".into(),
+            actions: Vec::new(),
+            else_ifs,
+            else_actions: None,
+        };
+        one_state(|s| s.on_entry = vec![Action { kind }])
+    };
+    let branch = ElseIf {
+        cond: "d".into(),
+        actions: vec![Action::raise("inner")],
+    };
+    let invokes = |invokes: Vec<Invoke>| one_state(|s| s.invokes = invokes);
+    let invocation = Invoke {
+        id: Some(ValueOrExpr::Value("child".into())),
+        data: InvokeData::Params(vec![param("p", "1")]),
+        finalize: vec![Action::raise("ended")],
+        ..Invoke::new()
+    };
+    let cases = [
+        (
+            branches(Vec::new()),
+            branches(vec![branch]),
+            "states.s.on_entry[0].else_ifs[0]",
+            vec!["elseif", "\"d\"", "inner"],
+        ),
+        (
+            invokes(Vec::new()),
+            invokes(vec![invocation]),
+            "states.s.invokes[0]",
+            vec!["invoke", "child", "\"p\"", "ended"],
+        ),
+    ];
+    for (without, with, path, held) in cases {
+        let (added, removed) = (diff(&without, &with), diff(&with, &without));
+        assert_eq!(paths(&added), [path]);
+        assert_eq!(paths(&removed), [path]);
+        let DiffKind::Added { value } = &added[0].kind else {
+            panic!("{added:#?}")
+        };
+        for text in held {
+            assert!(value.contains(text), "{text} in {value}");
+        }
+        let value = value.clone();
+        assert_eq!(removed[0].kind, DiffKind::Removed { value });
+    }
+}
+
+/// The text of an added action names every field, whatever its kind, and so does the text of a
+/// transition that holds it.
+#[test]
+fn an_added_action_is_described_by_every_field() {
+    let send = Action {
+        kind: ActionKind::Send {
+            message: SendMessage::Content(Content::Inline("m".into())),
+            target: Some(ValueOrExpr::Value("t".into())),
+            send_type: Some(ValueOrExpr::Expr("k".into())),
+            id: None,
+            delay: Some(ValueOrExpr::Value("1s".into())),
+        },
+    };
+    let mut custom = Action::custom("own");
+    if let ActionKind::Custom { params, .. } = &mut custom.kind {
+        params.push(("p".into(), "1".into()));
+    }
+    let branch = |cond: &str, actions: Vec<Action>| ElseIf {
+        cond: cond.into(),
+        actions,
+    };
+    let choice = |else_ifs, else_actions| Action {
+        kind: ActionKind::If {
+            cond: "c".into(),
+            actions: vec![Action::raise("a"), Action::raise("b")],
+            else_ifs,
+            else_actions,
+        },
+    };
+    let each = Action {
+        kind: ActionKind::Foreach {
+            array: "list".into(),
+            item: "x".into(),
+            index: Some("i".into()),
+            actions: vec![Action::script("x")],
+        },
+    };
+    let cases = [
+        (Action::raise("e"), r#"raise event="e""#),
+        (
+            send,
+            r#"send message=Content(Inline("m")) target=Some(Value("t")) type=Some(Expr("k")) id=None delay=Some(Value("1s"))"#,
+        ),
+        (
+            Action::assign("x", "1"),
+            r#"assign location="x" value=Expr("1")"#,
+        ),
+        (
+            Action::log(Some("l".into()), None),
+            r#"log label=Some("l") expr=None"#,
+        ),
+        (Action::cancel("t"), r#"cancel sendid=Value("t")"#),
+        (Action::script("x = 1"), r#"script content="x = 1""#),
+        (custom, r#"custom name="own" params=[("p", "1")]"#),
+        (
+            choice(Vec::new(), None),
+            r#"if cond="c" actions=[raise event="a", raise event="b"] else_ifs=[] else=none"#,
+        ),
+        (
+            choice(
+                vec![
+                    branch("d", vec![Action::raise("e")]),
+                    branch("f", Vec::new()),
+                ],
+                Some(vec![Action::raise("g")]),
+            ),
+            r#"if cond="c" actions=[raise event="a", raise event="b"] else_ifs=[elseif cond="d" actions=[raise event="e"], elseif cond="f" actions=[]] else=[raise event="g"]"#,
+        ),
+        (
+            each,
+            r#"foreach array="list" item="x" index=Some("i") actions=[script content="x"]"#,
+        ),
+    ];
+    let none = one_state(|_| {});
+    for (action, text) in cases {
+        let entry = one_state(|s| s.on_entry = vec![action.clone()]);
+        let value = text.to_string();
+        assert_eq!(
+            texts(diff(&none, &entry)),
+            [("states.s.on_entry[0]".into(), DiffKind::Added { value })]
+        );
+
+        let mut t = Transition::new("go", "s");
+        t.actions = vec![action];
+        let extension = |name: &str| Extension {
+            name: name.into(),
+            value: "v".into(),
+        };
+        t.extensions = vec![extension("one"), extension("two")];
+        let held = one_state(|s| s.transitions = vec![t]);
+        let value = format!(
+            "event=Some(\"go\") guard=None targets=[\"s\"] type=External actions=[{text}] \
+             delay=None quorum=None extensions=[gnomes:one=\"v\", gnomes:two=\"v\"]"
+        );
+        assert_eq!(
+            texts(diff(&none, &held)),
+            [(
+                "states.s.transitions.new[0]".into(),
+                DiffKind::Added { value }
+            )]
+        );
+    }
 }
 
 // ── Order ───────────────────────────────────────────────────────────────
@@ -547,7 +882,7 @@ fn repeated_data_ids_are_matched_by_position() {
         "{diffs:#?}"
     );
     assert!(
-        paths(&diffs).contains(&"datamodel.x.value".to_string()),
+        paths(&diffs).iter().any(|held| held == "datamodel.x.value"),
         "{diffs:#?}"
     );
 
@@ -662,7 +997,9 @@ fn repeated_equal_transitions_pair_in_order() {
     // a: t u; b: u t t. t pairs with b[1], u with b[0]: the order changed.
     let diffs = diff(&mk(vec![t(), u()]), &mk(vec![u(), t(), t()]));
     assert!(
-        paths(&diffs).contains(&"states.s.transitions".to_string()),
+        paths(&diffs)
+            .iter()
+            .any(|held| held == "states.s.transitions"),
         "{diffs:#?}"
     );
 }
@@ -705,7 +1042,9 @@ fn sibling_states_with_one_id_are_all_compared() {
     let b = nest(vec![State::atomic("x")]);
     assert!(!is_equivalent(&a, &b));
     assert!(
-        paths(&diff(&a, &b)).contains(&"states.p.children.x[1]".to_string()),
+        paths(&diff(&a, &b))
+            .iter()
+            .any(|held| held == "states.p.children.x[1]"),
         "{:#?}",
         diff(&a, &b)
     );
@@ -880,6 +1219,110 @@ fn child_order_is_reported_at_the_children_list() {
             .all(|d| d.path.to_string() != "states.p.children.order"
                 || matches!(d.kind, DiffKind::Added { .. })),
         "{diffs:#?}"
+    );
+}
+
+/// The order of the children is compared only where it decides a run, so children in another
+/// order are no difference of their own in any of these.
+#[test]
+fn child_order_that_decides_nothing_is_not_reported() {
+    let history = |id: &str, actions: Vec<Action>| {
+        let mut default = Transition::eventless("c1");
+        default.actions = actions;
+        let mut h = State::history(id, HistoryKind::Shallow);
+        h.transitions = vec![default];
+        h
+    };
+    let acting = |id: &str| {
+        let mut state = State::atomic(id);
+        let mut t = Transition::new("e", "c1");
+        t.actions = vec![Action::raise("x")];
+        state.transitions = vec![t];
+        state
+    };
+    let chart = |initial: &str, children| {
+        Statechart::new("p", vec![State::compound("p", initial, children)])
+    };
+    let reversed = |initial: &str, mut children: Vec<State>| {
+        children.reverse();
+        chart(initial, children)
+    };
+    let atoms = || vec![State::atomic("c1"), State::atomic("c2")];
+    for (what, initial, children) in [
+        (
+            "the initial names a history state that has a default",
+            "h",
+            [vec![history("h", vec![])], atoms()].concat(),
+        ),
+        (
+            "history states whose defaults run nothing",
+            "c1",
+            [atoms(), vec![history("h1", vec![]), history("h2", vec![])]].concat(),
+        ),
+        (
+            "children whose own transitions run actions",
+            "c1",
+            vec![acting("c1"), acting("c2")],
+        ),
+    ] {
+        let (one, other) = (
+            chart(initial, children.clone()),
+            reversed(initial, children),
+        );
+        assert_eq!(diff(&one, &other), vec![], "{what}");
+        assert!(is_equivalent(&one, &other), "{what}");
+    }
+
+    // Where one chart alone reads the order, what makes it do so is the difference.
+    let explicit = chart("c1", atoms());
+    let mut without = reversed("c1", atoms());
+    without.states[0].initial.clear();
+    assert_eq!(paths(&diff(&explicit, &without)), ["states.p.initial[0]"]);
+    assert_eq!(paths(&diff(&without, &explicit)), ["states.p.initial[0]"]);
+
+    // A history state that is added is one difference, not a change of the order too.
+    let runs = |ids: &[&str]| {
+        let histories = ids.iter().map(|id| history(id, vec![Action::raise("x")]));
+        chart("c1", atoms().into_iter().chain(histories).collect())
+    };
+    let (one, two) = (runs(&["h1"]), runs(&["h1", "h2"]));
+    assert_eq!(paths(&diff(&one, &two)), ["states.p.children.h2"]);
+    assert_eq!(paths(&diff(&two, &one)), ["states.p.children.h2"]);
+}
+
+/// A transition crosses a child only where both charts have the child and the transition.
+#[test]
+fn a_child_or_a_transition_of_one_chart_alone_crosses_nothing() {
+    let chart = |children: [&str; 2], transitions: Vec<Transition>| {
+        let children = children.map(State::atomic).to_vec();
+        let mut p = State::compound("p", "c2", children);
+        p.transitions = transitions;
+        Statechart::new("p", vec![p])
+    };
+    let go = || vec![Transition::new("go", "c2").with_children_before(1)];
+    // `c1` before the transition gives way to `c3`.
+    let (one, other) = (chart(["c1", "c2"], go()), chart(["c3", "c2"], go()));
+    assert_eq!(
+        paths(&diff(&one, &other)),
+        ["states.p.children.c1", "states.p.children.c3"]
+    );
+    // The transitions are all added: a place is told by the number alone, and one before every
+    // child is not told.
+    let both = [vec![Transition::new("first", "c2")], go()].concat();
+    let (none, added) = (chart(["c1", "c2"], vec![]), chart(["c2", "c1"], both));
+    let described = |event: &str, place: &str| DiffKind::Added {
+        value: format!(
+            "event=Some({event:?}) guard=None targets=[\"c2\"] type=External actions=[] \
+             delay=None quorum=None{place}"
+        ),
+    };
+    let at = |k: usize| format!("states.p.transitions.new[{k}]");
+    assert_eq!(
+        texts(diff(&none, &added)),
+        [
+            (at(0), described("first", "")),
+            (at(1), described("go", " children_before=1")),
+        ]
     );
 }
 

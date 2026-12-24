@@ -81,7 +81,8 @@ impl Chart {
 
     /// Every error of an SCXML document: the bounded read of
     /// [`from_xml`](Self::from_xml) and then every validation error under
-    /// the depth limit of `limits`, or the read's refusal as the one entry.
+    /// the depth limit of `limits`, up to its bound on the steps through
+    /// history defaults, or the read's refusal as the one entry.
     /// Empty for a valid document.
     ///
     /// # Errors
@@ -89,16 +90,15 @@ impl Chart {
     /// An invalid `limits`; a document that does not read is an entry.
     pub fn validate_xml(xml: &str, limits: Option<&str>) -> Result<Vec<Failure>, Failure> {
         let limits = Limits::read(limits)?;
-        let max_depth = limits.input.max_depth();
-        Ok(
-            match parse_xml_with(xml, &XmlOptions::untrusted(limits.input)) {
-                Ok(parsed) => scxml::validate_all_with(&parsed.chart, max_depth)
-                    .iter()
-                    .map(Failure::from)
-                    .collect(),
-                Err(error) => vec![Failure::from(error)],
-            },
-        )
+        let options = XmlOptions::untrusted(limits.input);
+        Ok(match parse_xml_with(xml, &options) {
+            Ok(_) => scxml::diagnose(xml, &options)
+                .errors
+                .iter()
+                .map(|error| Failure::from(&error.item))
+                .collect(),
+            Err(error) => vec![Failure::from(error)],
+        })
     }
 
     /// The chart.

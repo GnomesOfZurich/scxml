@@ -1,6 +1,6 @@
 [package]
 name = "scxml"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "W3C SCXML statechart library: parse, validate, resolve, export, interpret and generate Rust code for Harel statecharts. Framework-agnostic, WASM-ready, rkyv zero-copy."
@@ -10,27 +10,28 @@ documentation = "https://docs.rs/scxml"
 keywords = ["scxml", "statechart", "state-machine", "workflow", "xstate"]
 categories = ["data-structures", "parser-implementations", "wasm", "visualization", "simulation"]
 rust-version = "1.88"
-exclude = ["demo/", "pkg/", "target/", ".github/", ".claude/", ".cargo/", "fuzz/", "tools/", "scripts/", "wasm/", "lean/"]
+exclude = ["demo/", "pkg/", "target/", ".github/", ".claude/", ".cargo/", "fuzz/", "tools/", "scripts/", "wasm/", "lsp/", "editors/", "lean/"]
 
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
-# The workspace: this library, and the WebAssembly bindings in wasm/ (the
-# crate scxml-wasm, from which scripts/build-wasm-package.sh builds the npm
-# package; it is not published to crates.io). A cargo command run here
-# without -p builds the library only. fuzz/ is a workspace of its own, with
+# The workspace: this library, the WebAssembly bindings in wasm/ (the crate
+# scxml-wasm, from which scripts/build-wasm-package.sh builds the npm
+# package) and the language server in lsp/ (the crate scxml-lsp). Neither is
+# published to crates.io. A cargo command run here without -p builds the
+# library only. fuzz/ is a workspace of its own, with
 # a lockfile of its own.
 [workspace]
-members = [".", "wasm"]
+members = [".", "wasm", "lsp"]
 exclude = ["fuzz"]
 
 # The unused-dependency lint (cargo 1.100 and later) fails a build for a
 # declared normal or build dependency that no target of the selected build
 # uses and that no other dependency of the build also pulls in (a crate that
 # is in the tree anyway is exempt). It never reads dev-dependencies. The
-# table is the workspace's: this library and the bindings in wasm/ take it
-# with `[lints] workspace = true` (without it the lint only warns, its
+# table is the workspace's: this library, the bindings in wasm/ and the
+# server in lsp/ take it with `[lints] workspace = true` (without it the lint only warns, its
 # default level in cargo 1.100). It is silent in a build of a library target
 # alone (`cargo build --lib`, `cargo check --lib`) and reports in `cargo
 # clippy --all-targets` and `cargo check --all-targets`, and for this
@@ -137,6 +138,10 @@ name = "xstate"
 required-features = ["xstate", "xml", "export"]
 
 [[test]]
+name = "xstate_bridge"
+required-features = ["xstate", "validate", "interpret"]
+
+[[test]]
 name = "xstate_oracle"
 required-features = ["xstate"]
 
@@ -151,6 +156,18 @@ required-features = ["rkyv", "validate"]
 [[test]]
 name = "parser_hardening"
 required-features = ["xml", "export"]
+
+[[test]]
+name = "positions"
+required-features = ["xml", "validate"]
+
+[[test]]
+name = "diagnose"
+required-features = ["xml", "validate"]
+
+[[test]]
+name = "near_valid"
+required-features = ["xml", "validate"]
 
 [[test]]
 name = "untrusted_entry"
@@ -171,6 +188,10 @@ required-features = ["validate", "xml"]
 [[test]]
 name = "history_legal"
 required-features = ["validate", "xml"]
+
+[[test]]
+name = "history_runs"
+required-features = ["export", "interpret", "validate", "xml"]
 
 [[test]]
 name = "resolve_inheritance"
@@ -197,6 +218,10 @@ required-features = ["export", "xml"]
 
 [[test]]
 name = "diff_fields"
+
+[[test]]
+name = "diff_runs"
+required-features = ["interpret", "validate"]
 
 [[test]]
 name = "archive_limits"
@@ -283,8 +308,16 @@ name = "generated_replay"
 required-features = ["codegen", "interpret", "xml", "json"]
 
 [[test]]
+name = "compose"
+required-features = ["xml", "validate", "interpret"]
+
+[[test]]
 name = "ir_sources"
 required-features = ["xml", "validate"]
+
+[[test]]
+name = "cut"
+required-features = ["interpret", "xml"]
 
 [[test]]
 name = "ir_behaviour"
@@ -316,7 +349,15 @@ required-features = ["json", "xstate"]
 
 [[test]]
 name = "lean_oracle"
-required-features = ["interpret", "json"]
+required-features = ["interpret", "json", "export"]
+
+[[test]]
+name = "doc_claims"
+required-features = ["xml", "json", "export", "xstate", "interpret", "codegen"]
+
+[[test]]
+name = "doc_figures"
+required-features = ["xml", "export", "rkyv"]
 
 [[test]]
 name = "perf_validate"

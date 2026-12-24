@@ -260,6 +260,21 @@ fn flatten_multi_target_transition() {
     assert_eq!(transitions.len(), 2);
 }
 
+/// The declarations of the chart and those of its states, nested ones among
+/// them, are counted together.
+#[test]
+fn stats_count_the_data_of_the_chart_and_of_every_state() {
+    let with = |mut state: State, ids: &[&str]| {
+        state.datamodel.items = ids.iter().map(|&id| DataItem::new(id)).collect();
+        state
+    };
+    let inner = with(State::atomic("t"), &["d"]);
+    let outer = with(State::compound("s", "t", vec![inner]), &["b", "c"]);
+    let mut chart = Statechart::new("s", vec![outer]);
+    chart.datamodel.items = vec![DataItem::new("a")];
+    assert_eq!(stats(&chart).data_items, 4);
+}
+
 // ── stats edge cases ────────────────────────────────────────────────────────
 
 #[test]

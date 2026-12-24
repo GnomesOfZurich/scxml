@@ -32,9 +32,9 @@ use harness::{
     BARE_HISTORY, COMPILE_DEADLINE, DEFAULT_PATH, DELAYS_AND_CONTENT, HISTORY_DOMAIN, Has,
     INITIAL_HISTORY, LIVELOCK, RUNS, asks_transition, charts, events_for, from_xml, gen_engine,
     gen_shared_source, gen_source, generated_chart, lowered, marked, marked_action,
-    multi_driver_source, output_within, output_within_for, region_default, run_generated,
-    run_source, rustc, script, script_for, seed_of, shared_multi_driver_source, work_dir,
-    write_into,
+    micro_script_for, multi_driver_source, output_within, output_within_for, region_default,
+    run_generated, run_source, rustc, script, script_for, seed_of, shared_multi_driver_source,
+    work_dir, write_into,
 };
 use oracle::{Answer, Holds, Oracle};
 use scxml::codegen::{CodegenOptions, generate};
@@ -60,6 +60,8 @@ const LIST_FORMS_TEST: &str =
     "the_generated_engine_replaces_two_history_states_in_every_list_form_and_order";
 const ILLEGAL_ENTRY_TEST: &str =
     "a_microstep_into_an_illegal_configuration_is_refused_by_both_engines";
+const ABOVE_ANOTHER_TEST: &str =
+    "a_target_below_another_one_after_replacement_is_refused_by_both_engines";
 const ACTIONS_TEST: &str = "transition_with_actions_returns_the_first_microsteps_actions";
 const FAILING_TEST: &str = "a_failing_guard_refuses_the_step_in_both_engines";
 const LIVELOCK_TEST: &str = "the_livelock_chart_reports_its_bound_on_both_sides";
@@ -90,6 +92,8 @@ const CANDIDATES_TEST: &str = "the_generated_candidates_ask_no_guard";
 const FIRE_STEP_TEST: &str = "firing_an_enabled_row_equals_stepping_its_event_in_both_engines";
 const FIRE_REFUSES_TEST: &str = "the_generated_fire_refuses_by_name";
 const HOST_TEST: &str = "a_generated_host_that_runs_actions_between_microsteps_sees_their_effect";
+const SKIP_TEST: &str =
+    "an_action_skipped_raises_nothing_and_an_event_between_two_keeps_its_place_in_both_engines";
 const LOOP_TEST: &str = "the_generated_step_equals_its_begin_resume_loop";
 const MICRO_TEST: &str = "the_generated_code_agrees_with_the_interpreter_microstep_by_microstep";
 const FOLLOW_UP_TEST: &str = "transition_equals_the_first_microstep_on_a_chart_with_follow_ups";
@@ -123,6 +127,7 @@ const APPENDIX_D_TEST: &str =
     "the_generated_engine_enters_no_state_outside_the_domain_of_the_appendix_d_chart";
 const APPENDIX_D_RECORD_TEST: &str =
     "the_generated_engine_enters_no_state_outside_the_domain_with_a_record";
+const PAGE_TEST: &str = "the_charts_of_the_appendix_d_page_run_as_the_page_says_in_both_engines";
 const UPPER_KEPT_TEST: &str =
     "the_generated_engine_keeps_the_upper_domain_when_the_restored_states_lie_beside_the_source";
 const LINEAR_DOMAIN_TEST: &str = "a_generated_effective_domain_is_linear_in_the_restored_states";
@@ -815,6 +820,108 @@ fn a_microstep_into_an_illegal_configuration_is_refused_by_both_engines() {
             "OK active=P,Q,q1 history= actions=",
             "OK active=P,Q,q1 history=hq:q1 actions=",
             "OK active=P,Q,q2 history=hq:q1 actions=",
+            refused.as_str(),
+        ]
+    );
+}
+
+/// `e` from `Q` names `h`, whose default leads to `Q`, and `hq`, which then
+/// records `q2`: a state and one below it.
+const ABOVE_ANOTHER: &str = r#"<parallel id="P">
+  <history id="h" type="deep"><transition target="hr"/></history>
+  <state id="R" initial="q2">
+    <history id="hr" type="deep"><transition target="Q"/></history>
+    <state id="Q" initial="q1">
+      <transition event="e" target="h hq"/>
+      <transition event="alone" target="h"/>
+      <transition event="beside" target="hq b"/>
+      <history id="hq" type="deep"><transition target="q1"/></history>
+      <state id="q1"/>
+      <state id="q2"/>
+    </state>
+  </state>
+  <state id="b"/>
+</parallel>"#;
+
+/// `e` from `W` names `h`, whose default leads to `W`, and `hq` of the region
+/// `Q` of `W`, which then records `q1`, the child `Q` starts at: the states
+/// the two enter are a legal configuration all the same.
+const ABOVE_REGION: &str = r#"<parallel id="P">
+  <history id="h" type="deep"><transition target="hr"/></history>
+  <state id="R" initial="W">
+    <history id="hr" type="deep"><transition target="W"/></history>
+    <parallel id="W">
+      <transition event="e" target="h hq"/>
+      <state id="Q" initial="q1">
+        <history id="hq" type="deep"><transition target="q1"/></history>
+        <state id="q1"/>
+        <state id="q2"/>
+      </state>
+      <state id="v"/>
+    </parallel>
+  </state>
+  <state id="b"/>
+</parallel>"#;
+
+/// `w` from `v1` names `h0` alone, whose default names `h1`, whose default is
+/// `U`, and `hq`, which then records `u1` and `v1`: one written target that
+/// stands for `U` and a state below it.
+const ABOVE_BY_DEFAULT: &str = r#"<state id="W" initial="P">
+  <history id="h0" type="deep"><transition target="h1 hq"/></history>
+  <state id="P" initial="S">
+    <history id="h1" type="deep"><transition target="U"/></history>
+    <parallel id="S">
+      <history id="hq" type="deep"><transition target="v1"/></history>
+      <state id="U" initial="u1"><state id="u1"/></state>
+      <state id="V" initial="v1"><state id="v1"><transition event="w" target="h0"/></state></state>
+    </parallel>
+  </state>
+</state>"#;
+
+/// Both engines refuse a row whose targets, each history state replaced,
+/// hold a state and one below it, whether or not the states it would enter
+/// are a legal configuration, name the upper state, and take the rows that
+/// name one of the history states alone or beside a state apart from it.
+#[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
+fn a_target_below_another_one_after_replacement_is_refused_by_both_engines() {
+    let row_of = |ir: &ResolvedChart, source: &str| {
+        ir.transitions
+            .iter()
+            .position(|t| ir.states[t.source.index()].id == source)
+            .expect("the row of e")
+    };
+    let ir = lowered("above_another", "P", ABOVE_ANOTHER);
+    let script = "RUN 0\ne\nalone\nRUN 0\nbeside\n";
+    let lines = both_engines(ABOVE_ANOTHER_TEST, "above_another", &ir, script);
+    let refused = format!("ERR illegal-entry {} Q", row_of(&ir, "Q"));
+    assert_eq!(
+        lines,
+        [
+            "OK active=P,R,Q,q2,b history= actions=",
+            refused.as_str(),
+            "OK active=P,R,Q,q1,b history=hq:q2 actions=",
+            "OK active=P,R,Q,q2,b history= actions=",
+            "OK active=P,R,Q,q2,b history=h:q2,b;hq:q2;hr:q2 actions=",
+        ]
+    );
+    let ir = lowered("above_region", "P", ABOVE_REGION);
+    let lines = both_engines(ABOVE_ANOTHER_TEST, "above_region", &ir, "RUN 0\ne\n");
+    let refused = format!("ERR illegal-entry {} W", row_of(&ir, "W"));
+    assert_eq!(
+        lines,
+        [
+            "OK active=P,R,W,Q,q1,v,b history= actions=",
+            refused.as_str(),
+        ]
+    );
+    let ir = lowered("above_by_default", "W", ABOVE_BY_DEFAULT);
+    let lines = both_engines(ABOVE_ANOTHER_TEST, "above_by_default", &ir, "RUN 0\nw\n");
+    let refused = format!("ERR illegal-entry {} U", row_of(&ir, "v1"));
+    assert_eq!(
+        lines,
+        [
+            "OK active=W,P,S,U,u1,V,v1 history= actions=",
             refused.as_str(),
         ]
     );
@@ -1727,6 +1834,63 @@ fn the_generated_code_agrees_with_the_interpreter_microstep_by_microstep() {
     }
     println!("microsteps compared one by one: {micros}");
     assert!(micros > 1_000, "{micros}");
+}
+
+#[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
+fn an_action_skipped_raises_nothing_and_an_event_between_two_keeps_its_place_in_both_engines() {
+    // Raises in the transition and in the entry of a final state, so that
+    // the events of a skipped raise and `done.state.p` meet at one place.
+    let ir = from_xml(
+        "skipped",
+        r##"<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="a">
+             <state id="a"><transition event="go" target="p"><raise event="one"/><raise event="two"/></transition></state>
+             <state id="p" initial="f">
+               <transition event="*"/>
+               <final id="f"><onentry><send event="three" target="#_internal"/><raise event="four"/></onentry></final>
+             </state>
+           </scxml>"##,
+    );
+    let lines = agreed(
+        SKIP_TEST,
+        "skipped",
+        &ir,
+        "RUN 0\nMICRO go\nRUN 0\nSKIP go\n",
+    );
+    let events = |line: &str| -> Vec<String> {
+        line.split(" / ")
+            .filter_map(|m| m.split(' ').nth(1)?.split('|').next().map(str::to_string))
+            .collect()
+    };
+    assert_eq!(
+        events(&lines[1]),
+        ["go", "one", "two", "three", "four", "done.state.p"]
+    );
+    assert_eq!(
+        events(&lines[3]),
+        ["go", "one", "extra", "three", "done.state.p"]
+    );
+
+    let mut dropped = 0;
+    for (n, (name, ir)) in charts().into_iter().enumerate() {
+        let script = |prefix: &str| -> String {
+            events_for(&ir, seed_of(n))
+                .lines()
+                .take(200)
+                .map(|l| {
+                    if l.starts_with("RUN ") {
+                        format!("{l}\n")
+                    } else {
+                        format!("{prefix} {l}\n")
+                    }
+                })
+                .collect()
+        };
+        let skipped = agreed(SKIP_TEST, &name, &ir, &script("SKIP"));
+        dropped += usize::from(skipped != interpreter_lines(&ir, &script("MICRO")).0);
+    }
+    println!("charts whose run a skipped action changes: {dropped}");
+    assert!(dropped > 0, "no chart raises an event a skip drops");
 }
 
 #[test]
@@ -2742,6 +2906,15 @@ fn the_differential_notices_each_listed_mutation() {
         let actual = run_source(MUTATION_TEST, &format!("{name}_mutated"), &mutated, script);
         assert_ne!(actual, expected, "{what} went unnoticed");
     }
+    // A row whose targets the engine does not compare, so that it completes
+    // a step the interpreter refuses.
+    let ir = lowered("above_region", "P", ABOVE_REGION);
+    let (expected, _) = interpreter_lines(&ir, "RUN 0\ne\n");
+    let source = gen_source("above_region", &ir);
+    let unread = drop_list(&source, "OVERLAPPING", 0);
+    assert_ne!(unread, source, "targets not compared: not applied");
+    let actual = run_source(MUTATION_TEST, "above_region_mutated", &unread, "RUN 0\ne\n");
+    assert_ne!(actual, expected, "targets not compared went unnoticed");
     // The contents of history defaults run in the order the entry took the
     // defaults, not in the document order of the history states.
     let ir = chart("chained_defaults", "out", CHAINED_DEFAULTS);
@@ -2788,10 +2961,15 @@ fn drawn_charts() -> Vec<(u64, ResolvedChart)> {
     drawn
 }
 
-/// The script of the drawn chart of `seed`: a bound of 50 microsteps keeps
-/// each refused step of a chart that cycles short on both sides.
+/// The script of the drawn chart of `seed`, step by step and then microstep
+/// by microstep: a bound of 50 microsteps keeps each refused step of a chart
+/// that cycles short on both sides.
 fn drawn_script(ir: &ResolvedChart, seed: u64) -> String {
-    format!("LIMITS 50 10000 1000\n{}", script_for(ir, seed))
+    format!(
+        "LIMITS 50 10000 1000\n{}{}",
+        script_for(ir, seed),
+        micro_script_for(ir, seed)
+    )
 }
 
 #[test]
@@ -5357,5 +5535,89 @@ fn the_content_of_a_microsteps_transitions_runs_in_document_order_in_both_engine
             ],
             "{name}"
         );
+    }
+}
+
+/// The charts of `docs/appendix-d.md`, in the page's order. The page writes
+/// the last one without its `<scxml>`, which is put around it here.
+fn charts_of_the_page() -> Vec<String> {
+    let page = include_str!("../docs/appendix-d.md");
+    page.split("```xml\n")
+        .skip(1)
+        .map(|rest| rest.split("```").next().expect("the block ends"))
+        .map(|chart| {
+            if chart.starts_with("<scxml") {
+                chart.to_owned()
+            } else {
+                format!(
+                    r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="P">{chart}</scxml>"#
+                )
+            }
+        })
+        .collect()
+}
+
+#[test]
+#[cfg_attr(coverage, ignore = "compiles generated code; not run under coverage")]
+fn the_charts_of_the_appendix_d_page_run_as_the_page_says_in_both_engines() {
+    let charts = charts_of_the_page();
+    let run = |position: usize, name: &str, chart: &str, script: &str| -> Vec<String> {
+        let ir = from_xml(name, chart);
+        let lines = both_engines(PAGE_TEST, &format!("page_{position}_{name}"), &ir, script);
+        lines.into_iter().skip(1).collect()
+    };
+    let [below, domain, replaced, order, mirror] = charts.as_slice() else {
+        panic!(
+            "the page holds {} charts, and this test reads five",
+            charts.len()
+        );
+    };
+
+    // "the configuration after `again` is `P, Q, R1, a1, R2, b1`, the same
+    // as before, with `b1` exited and entered once".
+    let lines = run(1, "below", below, "RUN 0\ngo\nMICRO again\n");
+    assert!(lines[0].starts_with("OK active=P,Q,R1,a1,R2,b1 history= "));
+    assert!(
+        lines[1].contains("|b1|b1 OK active=P,Q,R1,a1,R2,b1 "),
+        "{lines:?}"
+    );
+
+    // "`go` exits `A2, A, R, P`, records `A2`, and enters `P, R, A, A2`".
+    let lines = run(2, "domain", domain, "RUN 0\nnext\nMICRO go\n");
+    assert!(lines[0].starts_with("OK active=P,R,A,A2 history= "));
+    assert!(
+        lines[1].contains("|A2,A,R,P|P,R,A,A2 OK active=P,R,A,A2 history=H:A2 "),
+        "{lines:?}"
+    );
+
+    // "`go` enters `P, a, r1, x2, r2, y2` in either written order".
+    let other = replaced.replace("h1 h2", "h2 h1");
+    assert_ne!(replaced, &other);
+    for (name, chart) in [("replaced", replaced), ("replaced_other", &other)] {
+        let lines = run(3, name, chart, "RUN 0\ngo\n");
+        assert!(
+            lines[0].starts_with("OK active=P,a,r1,x2,r2,y2 "),
+            "{lines:?}"
+        );
+    }
+
+    // "`P` is logged, then `a`", and "`b`, then `P`" in the mirror chart.
+    // With `P`'s transition written after `b`, "`a` is logged first".
+    let row = "    <transition event=\"go\"><log label=\"P\"/></transition>\n";
+    let after = order
+        .replace(row, "")
+        .replace("  </parallel>", &format!("{row}  </parallel>"));
+    assert_ne!(order, &after);
+    for (name, chart, first, second) in [
+        ("order", order, ("P", "P"), ("a", "a1")),
+        ("order_after", &after, ("a", "a1"), ("P", "P")),
+        ("mirror", mirror, ("b", "b1"), ("P", "P")),
+    ] {
+        let ir = from_xml(name, chart);
+        let lines = run(4, name, chart, "RUN 0\ngo\n");
+        let active = lines[0].split(' ').nth(1).expect("a configuration");
+        let active = active.trim_start_matches("active=");
+        let steps = [first, second].map(|(label, state)| ("transition", label, state));
+        assert_eq!(lines[0], expect_line(&ir, active, "", &steps), "{name}");
     }
 }

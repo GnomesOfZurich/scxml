@@ -7,6 +7,7 @@ use super::template::{self, Mode, Render};
 use super::{Chart, CodegenOptions, RowFacts, state_at, target_leaf};
 use crate::model::transition::TransitionType;
 use crate::model::{Action, ActionKind, SendMessage, StateKind, ValueOrExpr};
+use crate::resolve::entry_exit::may_overlap;
 use crate::resolve::{Domain, HistoryDefaultTargets, ResolvedTransition};
 
 /// Longest dynamic text copied into an action's display name.
@@ -1880,6 +1881,25 @@ impl<'a> Chart<'a> {
                     .collect(),
             ),
         );
+        listed(
+            out,
+            layout,
+            by_row(
+                "OVERLAPPING",
+                "The targets of each row one of which may, replaced, lie below another, by row.",
+                "fn overlapping(id: usize) -> &'static [usize]",
+                ir.transitions
+                    .iter()
+                    .map(|t| {
+                        if may_overlap(&self.index, &t.targets) {
+                            t.targets.iter().map(|s| s.index()).collect()
+                        } else {
+                            Vec::new()
+                        }
+                    })
+                    .collect(),
+            ),
+        );
         member(
             out,
             layout,
@@ -3268,6 +3288,10 @@ impl engine::Tables for Chart {
 
     fn through(id: usize) -> &'static [usize] {
         through(id)
+    }
+
+    fn overlapping(id: usize) -> &'static [usize] {
+        overlapping(id)
     }
 
     fn internal_row(id: usize) -> bool {

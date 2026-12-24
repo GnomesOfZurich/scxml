@@ -17,6 +17,7 @@ export interface Limits {
   maxActions?: number;
   maxTargets?: number;
   maxTargetsPerTransition?: number;
+  maxHistorySteps?: number;
   maxAttributeBytes?: number;
 }
 

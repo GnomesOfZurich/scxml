@@ -21,7 +21,7 @@
 //! assert!(ir.state_id("seller.done").is_some());
 //! ```
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 use compact_str::{CompactString, format_compact};
 
@@ -227,7 +227,7 @@ fn note_sends<'a>(
 /// extension attributes.
 fn region(name: &str, chart: &Statechart) -> State {
     let prefixed = |id: &str| format_compact!("{name}.{id}");
-    let own: HashSet<&str> = chart.iter_all_states().map(|s| s.id.as_str()).collect();
+    let own: BTreeSet<&str> = chart.iter_all_states().map(|s| s.id.as_str()).collect();
     let mut children = chart.states.clone();
     let mut stack: Vec<&mut State> = children.iter_mut().collect();
     while let Some(state) = stack.pop() {
@@ -263,7 +263,7 @@ fn region(name: &str, chart: &Statechart) -> State {
 /// when no token matches, so the attribute stays as written. Tokens are
 /// split on XML white space and joined by one space, which the descriptors
 /// read alike.
-fn done_events(event: &str, own: &HashSet<&str>, name: &str) -> Option<CompactString> {
+fn done_events(event: &str, own: &BTreeSet<&str>, name: &str) -> Option<CompactString> {
     let mut out = CompactString::default();
     let mut changed = false;
     for (i, token) in event
@@ -296,11 +296,13 @@ fn done_events(event: &str, own: &HashSet<&str>, name: &str) -> Option<CompactSt
 
 /// Whether the descriptor `done.state.<state>` matches the done event of a
 /// state of `own`: one whose id is `state` or continues it after a `.`.
-/// The id itself is one lookup; a longer one is a pass over `own`.
-fn matches_own(state: &str, own: &HashSet<&str>) -> bool {
+/// The ids that continue it stand together in the order of `own`, so each
+/// question is one look-up.
+fn matches_own(state: &str, own: &BTreeSet<&str>) -> bool {
+    let dotted = format_compact!("{state}.");
     own.contains(state)
-        || own.iter().any(|id| {
-            id.strip_prefix(state)
-                .is_some_and(|rest| rest.starts_with('.'))
-        })
+        || own
+            .range(dotted.as_str()..)
+            .next()
+            .is_some_and(|id| id.starts_with(dotted.as_str()))
 }

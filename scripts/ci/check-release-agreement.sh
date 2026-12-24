@@ -4,7 +4,8 @@
 # (what cargo publishes), the version in wasm/Cargo.toml (the bindings
 # crate, from which the npm package takes its version), the tag vX.Y.Z (what
 # the release workflow starts from) and the newest heading of CHANGELOG.md,
-# `## [X.Y.Z] - YYYY-MM-DD` (what a user reads before upgrading). This script
+# `## [X.Y.Z] - YYYY-MM-DD` (what a user reads before upgrading), an empty
+# `## [Unreleased]` above it passed over. This script
 # fails, naming the difference, unless they agree. A missing wasm/Cargo.toml
 # is refused.
 #
@@ -121,7 +122,11 @@ check() {
       refuse "the tag $tag is not v$version, the version in Cargo.toml"
     fi
   fi
-  heading=$(grep -m1 '^## ' "$root/CHANGELOG.md" 2> /dev/null)
+  # An Unreleased section with no text under it is passed over; one with an
+  # entry is refused, since the release would leave that entry out.
+  heading=$(awk '/^## / { if ($0 == "## [Unreleased]" && !held) { held = $0; next } print; found = 1; exit }
+    held && NF { print held; found = 1; exit }
+    END { if (!found && held) print held }' "$root/CHANGELOG.md" 2> /dev/null)
   if [[ ! "$heading" =~ ^##\ \[([^]]*)\]\ -\ ([0-9]{4}-[0-9]{2}-[0-9]{2})$ ]]; then
     refuse "the newest heading of CHANGELOG.md is not '## [X.Y.Z] - YYYY-MM-DD': $heading"
   elif [[ -n "$version" && "${BASH_REMATCH[1]}" != "$version" ]]; then
@@ -175,7 +180,9 @@ self_test() {
   case_ pass "version and heading agree, no tag" 1.2.3 "## [1.2.3] - 2026-11-14"
   case_ fail "the heading names another version" 1.2.3 "## [1.2.2] - 2026-11-14" v1.2.3
   case_ fail "the heading is undated" 1.2.3 "## [1.2.3] - unreleased" v1.2.3
-  case_ fail "the newest heading is Unreleased" 1.2.3 "## [Unreleased]" v1.2.3
+  case_ fail "Unreleased holds an entry the release would leave out" 1.2.3 "## [Unreleased]" v1.2.3
+  case_ pass "an empty Unreleased section above the release" 1.2.3 $'## [Unreleased]\n\n## [1.2.3] - 2026-11-14' v1.2.3
+  case_ fail "an empty Unreleased section above another version" 1.2.3 $'## [Unreleased]\n\n## [1.2.2] - 2026-11-14' v1.2.3
   case_ fail "the tag names another version" 1.2.3 "## [1.2.3] - 2026-11-14" v1.2.4
   case_ fail "the tag has no v" 1.2.3 "## [1.2.3] - 2026-11-14" 1.2.3
   case_ fail "the tag carries a command substitution" 1.2.3 "## [1.2.3] - 2026-11-14" 'v1.2.3$(touch pwned)'

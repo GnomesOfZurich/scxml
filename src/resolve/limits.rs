@@ -13,6 +13,7 @@ pub struct ResolveLimits {
     max_rows: usize,
     max_entry_ids: usize,
     max_json_bytes: usize,
+    max_history_steps: usize,
 }
 
 impl ResolveLimits {
@@ -90,6 +91,23 @@ impl ResolveLimits {
         self.max_json_bytes = value;
         self
     }
+
+    /// The most steps through the defaults of history states that the check
+    /// of a resolved chart's JSON may take (default: 1,000,000), as
+    /// `InputLimits::max_history_steps` counts them. Only
+    /// `ResolvedChart::from_json_with` applies it, and refuses more as
+    /// [`LimitExceeded`](crate::ScxmlError::LimitExceeded) with
+    /// [`Limit::HistorySteps`](crate::Limit::HistorySteps); `resolve_with`
+    /// and `check_with` do not.
+    pub const fn max_history_steps(&self) -> usize {
+        self.max_history_steps
+    }
+
+    /// The same limits with another [`max_history_steps`](Self::max_history_steps).
+    pub const fn with_max_history_steps(mut self, value: usize) -> Self {
+        self.max_history_steps = value;
+        self
+    }
 }
 
 impl Default for ResolveLimits {
@@ -100,6 +118,7 @@ impl Default for ResolveLimits {
             max_rows: 1_000_000,
             max_entry_ids: 10_000_000,
             max_json_bytes: 67_108_864,
+            max_history_steps: 1_000_000,
         }
     }
 }

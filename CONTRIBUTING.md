@@ -71,7 +71,7 @@ Every job of `.github/workflows/ci.yml` runs on a pull request into
   `--self-test`, and `scripts/gates/check-features.sh`, which has none.
   `coverage.sh` judges the library's line coverage against 95.6% and prints
   the bindings' figure (`bindings (wasm/src), not counted`) after it, not
-  judged. CI measures it in parts (`coverage.sh --parts` names them), each
+  judged; it does not measure the language server in lsp/. CI measures it in parts (`coverage.sh --parts` names them), each
   on a runner of its own; the check "Coverage" merges them and passes only
   when every part passed.
 - `tombi lint --offline` over every tracked TOML file, with the rules of
@@ -87,11 +87,11 @@ Every job of `.github/workflows/ci.yml` runs on a pull request into
   "Lean model", with `SCXML_LEAN_ORACLE_SEED=0` and
   `SCXML_LEAN_ORACLE_CASES=500`), on the Lean release `lean/lean-toolchain`
   names: `lake build --wfail` checks the proofs of the model in `lean/` and
-  builds its oracle, then the ignored test `tests/lean_oracle.rs` compares
-  the interpreter and the validator with it. `bash
-  scripts/ci/require-tests.sh --logs <matrix logs> --list
-  scripts/ci/required-tests-lean.txt` fails unless that test ran and
-  passed. Without `lake` on the path, lean-build is skipped.
+  builds its oracle, then the ignored tests of `tests/lean_oracle.rs`
+  compare the interpreter, the validator, `compose` and
+  `configuration_graph` with it. `bash scripts/ci/require-tests.sh --logs
+  <matrix logs> --list scripts/ci/required-tests-lean.txt` fails unless
+  those tests ran and passed. Without `lake` on the path, lean-build is skipped.
 - `scripts/gates/matrix.sh <results-file> codegen-floor` (in `@msrv`)
   compiles the code generator's goldens with the Rust release
   `GENERATED_CODE_MIN_RUST` names (1.85.0), which must be installed beside
@@ -124,12 +124,14 @@ gives both). Bless, then remove the marker before the release:
 
 ## How a release is made
 
-1. On `release/next`, set the version in Cargo.toml and wasm/Cargo.toml
+1. On `release/next`, set the version in Cargo.toml, wasm/Cargo.toml and
+   editors/vscode/package.json
    (the npm package takes its version from the second, and the release
    refuses the two when they differ) and in Cargo.lock and fuzz/Cargo.lock.
-   Turn the `## [Unreleased]` heading at the top of CHANGELOG.md into
-   `## [X.Y.Z] - YYYY-MM-DD`, dated the day the pull request is merged, and
-   its link reference at the end of the file into `[X.Y.Z]`, the comparison
+   Under the `## [Unreleased]` heading at the top of CHANGELOG.md, which
+   stays and is then empty, add the heading `## [X.Y.Z] - YYYY-MM-DD` over
+   the entries, dated the day the pull request is merged, and turn its link
+   reference at the end of the file into `[X.Y.Z]`, the comparison
    of the previous tag with `vX.Y.Z`.
 2. Open the release pull request from `release/next` into `main` and merge
    it as one squashed commit.

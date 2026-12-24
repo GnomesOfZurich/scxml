@@ -6,6 +6,9 @@
 //! every other limit is the default. The resolved chart then goes through
 //! the check, the fingerprint, the code generator and the interpreter (see
 //! `common/engines.rs`).
+//!
+//! The text is also diagnosed, whether or not it reads: the refusal of the
+//! reader is among the findings, and every range is one of the text.
 
 #![no_main]
 
@@ -20,6 +23,17 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let limits = InputLimits::default();
+    let options = scxml::XmlOptions::untrusted(limits.clone());
+    let found = scxml::diagnose(text, &options);
+    if let Err(refusal) = scxml::parse_xml_located(text, &options) {
+        assert!(
+            found.errors.contains(&refusal),
+            "the refusal is not among the findings: {refusal:?}"
+        );
+    }
+    for error in &found.errors {
+        assert!(text.get(error.span.range()).is_some(), "{error:?}");
+    }
     let Ok(chart) = parse_untrusted(text, &limits) else {
         return;
     };

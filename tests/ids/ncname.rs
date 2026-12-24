@@ -413,3 +413,26 @@ fn the_strict_xstate_entry_keeps_a_key_that_is_not_an_ncname() {
         Err(not_ncname(Field::StateId, Some("2"), None, "2", '2'))
     );
 }
+
+/// The untrusted JSON and XState readers keep a data id that is no NCName,
+/// as they keep a state id, and `validate` refuses it as nothing else.
+#[cfg(all(feature = "json", feature = "xstate"))]
+#[test]
+fn the_untrusted_json_and_xstate_readers_keep_a_data_id_that_is_not_an_ncname() {
+    let limits = InputLimits::default();
+    let json = r#"{"initial": ["a"], "states": [{"id": "a", "kind": "final"}],
+        "datamodel": {"items": [{"id": ":count"}]}}"#;
+    let xstate =
+        r#"{"initial": "a", "context": {":count": null}, "states": {"a": {"type": "final"}}}"#;
+    for read in [
+        scxml::parse::sanitize::parse_json_untrusted(json, &limits),
+        scxml::xstate::parse_xstate_untrusted(xstate, &limits),
+    ] {
+        let chart = read.expect("the reader keeps the id");
+        assert_eq!(chart.datamodel.items[0].id, ":count");
+        assert_eq!(
+            scxml::validate_all(&chart),
+            [not_ncname(Field::DataId, None, None, ":count", ':')]
+        );
+    }
+}

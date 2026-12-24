@@ -47,18 +47,21 @@ Goals: SCXML round-trip fidelity; validation and review tooling for workflow doc
 - `src/flatten.rs`: flat graph projection
 - `src/resolve/`: `ResolvedChart`, the executable IR (entry and exit sets, canonical ordering, interned guards and actions, fingerprint, JSON form, `SourceMap`, `MoveMap`)
 - `src/compose.rs`: `compose`, charts as the regions of one parallel state
+- `src/cut.rs`: `cut`, one state of a chart as a chart of its own, and `narrow`, the smallest part that shows a finding
 - `schema/`: JSON Schemas of the IR's JSON form, of the state graph and of the interpreter's configuration
 - `src/diff.rs`: structural diff
 - `src/interpret/`: reference interpreter (feature `interpret`): `Machine` and its step, selection, entry and history, snapshots, reachability and the configuration graph
 - `src/codegen/`: Rust source generation (feature `codegen`): `generate`, the fixed engine text, naming
 - `src/simulate.rs`: test simulator, a client of the interpreter (feature `interpret`)
 - `wasm/`: `scxml-wasm`, the wasm-bindgen `Chart` class the npm package and the demo use
+- `lsp/`: `scxml-lsp`, the language server: diagnostics, outline, navigation, rename, hover and completion over standard input and output
+- `editors/vscode/`: the VS Code extension, a thin client that starts `scxml-lsp`; its checks are `bun install --frozen-lockfile`, `bun test` and `bun run pack` there
 - `tests/`: round-trip, invariants, examples, XState, W3C subset
 - `examples/`: SCXML examples, XState JSON counterparts and five Rust examples
 - `benches/`: criterion benchmarks
-- `lean/`: a Lean 4 model of the core of the interpretation algorithm, outside the crate package: proofs of the validator's reachability closure, conflict-free selection and legal configurations, and the oracle `tests/lean_oracle.rs` compares the interpreter and the validator with the model on generated charts
+- `lean/`: a Lean 4 model of the core of the interpretation algorithm, outside the crate package: proofs of the validator's reachability closure, conflict-free selection, legal configurations, `compose`, parts cut out of a chart, the graph of configurations, the lists of `flatten` and the comparison of two charts, and the oracle `tests/lean_oracle.rs` compares the interpreter and the validator with the model on generated charts
 - `demo/`: browser demo over the generated WASM package and synced example files
-- `docs/`: reference pages linked from the README (capabilities, architecture, performance, FAQ, where the crate differs from Appendix D)
+- `docs/`: reference pages linked from the README (capabilities, architecture, performance, FAQ, where the crate differs from Appendix D, conformance by statement)
 - `scripts/build-wasm-package.sh`: WASM build and demo sync
 
 ## Coding rules
@@ -81,7 +84,7 @@ Goals: SCXML round-trip fidelity; validation and review tooling for workflow doc
 - Structural validation recurses from top-level states. Never validate a nested state as a root.
 - Liveness analysis respects inherited transitions.
 - `Transition` has fluent `with_*` and mutable `set_*` methods.
-- `delay` values use ISO 8601 duration syntax.
+- `delay` values use ISO 8601 duration syntax; on a `<send>` a CSS2 time (`1s`, `500ms`) is valid too.
 - `gnomes:quorum` is a Gnomes extension and stays additive to standard SCXML.
 - `diff::diff()` matches states by id, not by array position.
 - `xstate::types` stays `pub(crate)`. XState integration goes through the parse and export functions.
@@ -131,6 +134,7 @@ cargo test --test codegen --features codegen                         # goldens, 
 cargo test --test codegen_differential --features codegen,interpret   # generated code against the interpreter
 cargo test --test examples
 cargo test --test w3c_subset
+cargo test -p scxml-lsp                                              # the language server, driven over stdio
 cargo clippy --all-features --all-targets
 cargo bench --bench statechart --features json
 cargo bench --bench rkyv_bench --features rkyv
@@ -159,7 +163,7 @@ After editing examples, demo behaviour, the figures in `docs/performance.md` or 
 
 - `docs/performance.md` matches the measured benchmarks.
 - `demo/README.md` matches the demo's behaviour.
-- The README's "Departures from the Recommendation" lists every place the crate departs from the W3C text by design, and `docs/appendix-d.md` every place it differs from Appendix D's informative pseudocode. A change to the interpreter's or the resolver's reading of the text updates both.
+- The README's "Departures from the Recommendation" lists every place the crate departs from the W3C text by design, and `docs/appendix-d.md` every place it differs from Appendix D's informative pseudocode; `docs/conformance.md` gives the status of each normative statement. A change to the interpreter's or the resolver's reading of the text updates all three.
 - Keep benchmarks, examples, demo and docs consistent with each other.
 - No stale counts, example inventories or build steps in instruction files.
 - One canonical explanation per topic; no drifting copies.

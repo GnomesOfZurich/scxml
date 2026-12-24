@@ -118,7 +118,7 @@
 //!
 //! Always compiled: the model ([`Statechart`], [`State`], [`Transition`],
 //! [`Action`]), the [`builder`], [`resolve()`] with the IR types and
-//! [`ResolvedChart::fingerprint`], [`compose`], [`StateIndex`], [`diff`] and
+//! [`ResolvedChart::fingerprint`], [`compose`], [`mod@cut`], [`StateIndex`], [`diff`] and
 //! [`stats()`]. Everything else is behind a feature:
 //!
 //! | Feature | Default | What it gates |
@@ -149,6 +149,7 @@ pub mod builder;
 #[cfg(feature = "codegen")]
 pub mod codegen;
 pub mod compose;
+pub mod cut;
 /// The bounded depth type of the depth limits.
 mod depth;
 /// Semantic comparison of two statecharts.
@@ -408,7 +409,10 @@ pub use model::{
 #[cfg(feature = "json")]
 pub use parse::json::parse_json_with;
 #[cfg(feature = "xml")]
-pub use parse::xml::{Doctype, ParsedXml, Span, SpanTable, XmlOptions, parse_xml_with};
+pub use parse::xml::{
+    Doctype, IdReference, Located, ParsedXml, Position, Span, SpanTable, XmlOptions,
+    parse_xml_located, parse_xml_with,
+};
 #[cfg(feature = "json")]
 pub use resolve::RESOLVED_CHART_SCHEMA;
 pub use resolve::{
@@ -421,7 +425,7 @@ pub use resolve::{
 pub use stats::{StatechartStats, stats};
 
 #[cfg(all(feature = "validate", feature = "xml"))]
-pub use validate::validate_report_for_input;
+pub use validate::{Diagnosis, diagnose, validate_report_for_input};
 #[cfg(feature = "validate")]
 pub use validate::{
     ValidationReport, validate, validate_all, validate_all_with, validate_report,

@@ -769,10 +769,12 @@ fn own_fault(error: &serde_json::Error, own: &str, segments: &[Segment], json: &
         .rev()
         .find(|segment| segment.own <= at)
         .map_or(at, |segment| segment.text + (at - segment.own));
-    let before = &json[..in_text.min(json.len())];
-    let line = 1 + before.bytes().filter(|b| *b == b'\n').count();
+    // The place can lie inside a character, so the text before it is bytes.
+    let before = &json.as_bytes()[..in_text.min(json.len())];
+    let line = 1 + before.iter().filter(|b| **b == b'\n').count();
     let column = before
-        .rfind('\n')
+        .iter()
+        .rposition(|b| *b == b'\n')
         .map_or(before.len(), |nl| before.len() - nl - 1);
     ScxmlError::Json(format!(
         "{} at line {line} column {column}",

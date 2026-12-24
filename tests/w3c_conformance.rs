@@ -7,41 +7,43 @@
 //! document the manifest names, with its id, its verdict, the reason, and the
 //! text of the assertion it tests.
 //!
-//! A document is run when the test-side data model of `tests/w3c/model.rs` can
-//! stand for the data model it needs: integer and string variables, `+`,
-//! comparison and `In()`, assigned by `<assign>` and read by conditions. The
-//! document is rewritten as the suite's conformance stylesheet for ECMAScript
-//! rewrites it, `conf:targetpass` to a target `pass`, `conf:idVal="1=2"` to
-//! the condition `Var1 == 2`, `conf:nonBoolean` to the condition `return`,
-//! which the model cannot evaluate, and so on, read with `parse_xml` and
-//! resolved, and then run twice to its final state, a condition the model
-//! cannot evaluate taken as false with `error.execution` queued, as the
-//! standard requires (`Limits::with_guard_errors_as_false` in both engines):
+//! A document is run when the caller written in `tests/w3c/model.rs` can stand
+//! for what it asks of its platform: a data model of integer, string and list
+//! variables with `+`, comparison, `In()` and the system variables, the
+//! executable content but for `<script>`, the external queue, sends with a
+//! delay on a clock that never waits, and a session for each `<invoke>` of a
+//! chart, its document written inline or beside the test's. The document is
+//! rewritten as the suite's conformance stylesheet for ECMAScript rewrites it,
+//! `conf:targetpass` to a target `pass`, `conf:idVal="1=2"` to the condition
+//! `Var1 == 2`, `conf:nonBoolean` to the condition `return`, which the model
+//! cannot evaluate, and so on, a few written in the model's own words (`Var1
+//! === undefined` for `typeof Var1 === 'undefined'`). It is read with
+//! `parse_xml` and resolved, and then run twice to its final state, a
+//! condition the model cannot evaluate taken as false with `error.execution`
+//! queued, as the standard requires (`Limits::with_guard_errors_as_false` in
+//! both engines):
 //!
 //! - through `Machine::begin_initial`, `begin` and `resume` of the
 //!   interpreter, the host answering guards from the model and running each
-//!   microstep's actions on it before the next is selected, an event sent with
-//!   no target joining an external queue that is read when a macrostep ends;
+//!   microstep's actions on it before the next is selected, a failed action
+//!   ending its block;
 //! - through the module `codegen::generate` writes, every module of the table
 //!   compiled with one driver in one `rustc` run, which runs the same host.
 //!
 //! A run that reaches the final state `pass` in both gives the verdict pass;
-//! any other answer gives fail, with both answers as the reason. A document
-//! that needs what this host does not stand for is not applicable, with the
-//! first reason in this order: it is judged by hand; it invokes; it sends with
-//! a delay or cancels; it reads system variables or event fields; it carries
-//! event data or content; it sends to another target or I/O processor; it
-//! needs ECMAScript or XPath data; it binds its data late, which the test-side
-//! model, binding every item when the document starts, does not.
+//! any other answer gives fail, with both answers as the reason, and so does a
+//! document the crate refuses. Every document that fails is one of
+//! [`DEPARTURES`], which the README states. A document that needs what this
+//! host does not stand for is not applicable, with the first reason in the
+//! order of [`Why`].
 //!
-//! The crate has no data model and runs no executable content: the caller
-//! does both. A document whose assertion is from a section of the
-//! recommendation on the data model (5.3 data, 5.4 assign, B.2 the ECMAScript
-//! data model) or on executable content the caller runs (4.3 if, 4.6 foreach,
-//! 5.8 script) is run like any other, but when both runners reach `pass` the
-//! test-side model has met the assertion, not the crate: the row is not
-//! applicable, with the part the caller decides as the reason. Any other
-//! answer still gives fail.
+//! The crate has no data model, runs no executable content and sends nothing:
+//! the caller does. A document whose assertion is about one of these is run
+//! like any other, but when both runners reach `pass` the test-side host has
+//! met the assertion, not the crate: the row is not applicable, with the part
+//! the caller decides as the reason ([`host_part`]). It says that the crate
+//! gives a caller what the requirement needs. Any other answer still gives
+//! fail.
 //!
 //! The table is regenerated and compared with the file by the rule of
 //! every golden file (`tests/common/golden.rs`). It is frozen: a bless
@@ -60,21 +62,25 @@ pub mod harness;
 #[path = "w3c/model.rs"]
 pub mod model;
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 
 use golden::{MARKER, Marker};
 use harness::{COMPILE_DEADLINE, output_within, output_within_for, rustc, work_dir, write_into};
-use model::{Act, Effects, Model};
-use scxml::codegen::{CodegenOptions, generate};
-use scxml::interpret::{Env, Event, GuardError, Limits, Machine, Raised, guard_fn};
-use scxml::{
-    Action, ActionKind, Content, ResolvedChart, SendMessage, State, Statechart, ValueOrExpr,
+use model::{
+    Act, Arg, Document, Engine, Invocation, Microstep, Payload, Phase, Rest, Run, Send, Shared,
+    Source, Step,
 };
-
-/// The most external events one run takes before its answer says it ran on.
-const MAX_EVENTS: usize = 100;
+use scxml::codegen::{CodegenOptions, generate};
+use scxml::interpret::{
+    self, Configuration, Env, Event, GuardError, Limits, Machine, Micro, Raised, guard_fn,
+};
+use scxml::sanitize::{InputLimits, check};
+use scxml::{
+    Action, ActionKind, Content, DoneData, InvokeData, InvokeSource, ParamValue, ResolvedChart,
+    ScxmlError, SendMessage, State, Statechart, ValueOrExpr,
+};
 
 /// The work directory's name, for every test here.
 const WORK: &str = "w3c_conformance";
@@ -186,119 +192,40 @@ fn manifest() -> Vec<Doc> {
 /// Why a document is not applicable, in the order the first one is named.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Why {
-    Invoke,
-    Delayed,
-    SystemVariables,
-    EventData,
-    SendTarget,
+    Http,
     Ecmascript,
-    LateBinding,
+    Outside,
+    EventAndContent,
     Other,
 }
 
 impl Why {
     fn text(self) -> &'static str {
         match self {
-            Why::Invoke => "invoke",
-            Why::Delayed => "a delayed send or cancel",
-            Why::SystemVariables => "system variables or event fields",
-            Why::EventData => "event data or content",
-            Why::SendTarget => "a send to another target or I/O processor",
+            Why::Http => "the Basic HTTP Event I/O Processor",
             Why::Ecmascript => "ECMAScript or XPath data",
-            Why::LateBinding => "late data binding",
+            Why::Outside => "data read from another document",
+            Why::EventAndContent => {
+                "a send with both an event and a content, which section 6.2.3 forbids"
+            }
             Why::Other => "a construct of the conformance stylesheet this host does not write",
         }
     }
 
     /// The reason a `conf:` attribute or element of this name is not written.
     fn of_conf(name: &str) -> Why {
-        const SYSTEM: &[&str] = &[
-            "systemVarExpr",
-            "systemVarLocation",
-            "systemVarIsBound",
-            "idSystemVarVal",
-            "eventName",
-            "eventType",
-            "eventSendid",
-            "eventField",
-            "eventRaw",
-            "eventDataFieldValue",
-            "eventDataParamValue",
-            "eventDataNamelistValue",
-            "scxmlEventIOLocation",
-            "eventNameVal",
-            "eventvarVal",
-            "eventdataVal",
-            "eventdataSomeVal",
-            "emptyEventData",
-            "nameVarVal",
-            "eventFieldsAreBound",
-            "eventDataHasField",
-            "eventFieldHasNoValue",
-            "eventLanguageMatchesDatamodel",
-            "originTypeEq",
-            "invalidSessionID",
-            "eventNamedParamHasValue",
-            "eventIdParamHasValue",
-        ];
-        const DATA: &[&str] = &[
-            "someInlineVal",
-            "contentFoo",
-            "illegalContent",
-            "namelist",
-            "invalidNamelist",
-            "messageBodyEquals",
-        ];
-        const SEND: &[&str] = &[
-            "targetVar",
-            "targetExpr",
-            "typeExpr",
-            "eventExpr",
-            "sendIDExpr",
-            "idlocation",
-            "illegalTarget",
-            "unreachableTarget",
-            "invalidSendType",
-            "invalidSendTypeExpr",
+        const HTTP: &[&str] = &[
             "basicHTTPAccessURITarget",
             "methodIsPost",
-            "sendToSender",
-            "srcExpr",
+            "eventRaw",
+            "eventNamedParamHasValue",
+            "eventIdParamHasValue",
+            "messageBodyEquals",
         ];
-        if SYSTEM.contains(&name) {
-            Why::SystemVariables
-        } else if DATA.contains(&name) {
-            Why::EventData
-        } else if SEND.contains(&name) {
-            Why::SendTarget
-        } else if name == "delay" || name == "delayFromVar" {
-            Why::Delayed
-        } else if [
-            "script",
-            "scriptBadSrc",
-            "array",
-            "array123",
-            "arrayVar",
-            "arrayTextVar",
-            "arrayExpr123",
-            "illegalArray",
-            "extendArray",
-            "item",
-            "illegalItem",
-            "index",
-            "illegalExpr",
-            "invalidLocation",
-            "unboundVar",
-            "varNonexistentStruct",
-            "VarEqVarStruct",
-            "varPrefix",
-            "varChildExpr",
-            "noValue",
-            "compareIDVal",
-            "concatVars",
-        ]
-        .contains(&name)
-        {
+        const ECMASCRIPT: &[&str] = &["script", "scriptBadSrc", "varNonexistentStruct"];
+        if HTTP.contains(&name) {
+            Why::Http
+        } else if ECMASCRIPT.contains(&name) {
             Why::Ecmascript
         } else {
             Why::Other
@@ -437,32 +364,86 @@ fn conf_attr(name: &str, value: &str) -> Result<Option<(String, String)>, Why> {
         "location" => kept("location", var(value)),
         "expr" => kept("expr", value.into()),
         "quoteExpr" => kept("expr", format!("'{value}'")),
-        "varExpr" => kept("expr", var(value)),
-        "idVal" => comparison(value, false).map_or(Err(Why::Other), |c| kept("cond", c)),
+        "varExpr" | "varChildExpr" => kept("expr", var(value)),
+        "srcExpr" => kept("srcexpr", var(value)),
+        "arrayVar" | "arrayTextVar" => kept("array", var(value)),
+        "illegalArray" => kept("expr", "7".into()),
+        "item" => kept("item", var(value)),
+        "illegalItem" => kept("item", "'continue'".into()),
+        "index" => kept("index", var(value)),
+        "compareIDVal" => match value.split_once('<') {
+            Some((a, b)) => kept("cond", format!("{} < {}", var(a), var(b))),
+            None => Err(Why::Other),
+        },
+        "idVal" | "namelistIdVal" => {
+            comparison(value, false).map_or(Err(Why::Other), |c| kept("cond", c))
+        }
         "idQuoteVal" => comparison(value, true).map_or(Err(Why::Other), |c| kept("cond", c)),
-        "VarEqVar" => match value.split_once(' ') {
+        "VarEqVar" | "VarEqVarStruct" => match value.split_once(' ') {
             Some((a, b)) => kept("cond", format!("{} === {}", var(a), var(b))),
+            None => Err(Why::Other),
+        },
+        "varPrefix" => match value.split_once(' ') {
+            Some((a, b)) => kept("cond", format!("StartsWith({}, {})", var(b), var(a))),
             None => Err(Why::Other),
         },
         "inState" => kept("cond", format!("In('{value}')")),
         "true" => kept("cond", "true".into()),
         "false" => kept("cond", "false".into()),
-        "nonBoolean" => kept("cond", model::NON_BOOLEAN.into()),
+        "nonBoolean" => kept("cond", model::NO_VALUE.into()),
         "isBound" => kept("cond", format!("{} !== undefined", var(value))),
+        "unboundVar" => kept("cond", format!("{} === undefined", var(value))),
+        "noValue" => kept("cond", format!("!{}", var(value))),
+        "name" => kept("name", var(value)),
+        // Expressions and locations that fail.
+        "illegalExpr" => kept("expr", model::NO_VALUE.into()),
+        "invalidLocation" => kept("location", "foo.bar.baz".into()),
+        "invalidNamelist" => kept("namelist", "\"foo".into()),
+        // The arguments of a send and a cancel.
+        "delay" => kept("delayexpr", format!("'{value}s'")),
+        "delayFromVar" => kept("delayexpr", var(value)),
+        "eventExpr" => kept("eventexpr", var(value)),
+        "targetExpr" | "targetVar" => kept("targetexpr", var(value)),
+        "typeExpr" => kept("typeexpr", var(value)),
+        "sendIDExpr" => kept("sendidexpr", var(value)),
+        "idlocation" => kept("idlocation", var(value)),
+        "namelist" => kept("namelist", var(value)),
+        "illegalTarget" => kept("target", "baz".into()),
+        "unreachableTarget" => kept("target", "#_scxml_foo".into()),
+        "invalidSendType" => kept("type", "27".into()),
+        "invalidSendTypeExpr" | "invalidSessionID" => kept("expr", "27".into()),
+        // The system variables.
+        "systemVarExpr" => kept("expr", value.into()),
+        "systemVarLocation" => kept("location", value.into()),
+        "systemVarIsBound" => kept("cond", format!("{value} !== undefined")),
+        "idSystemVarVal" => comparison(value, false).map_or(Err(Why::Other), |c| kept("cond", c)),
+        "nameVarVal" => kept("cond", format!("_name === '{value}'")),
+        "scxmlEventIOLocation" => kept("expr", "_ioprocessors.scxml.location".into()),
+        "eventName" => kept("expr", "_event.name".into()),
+        "eventType" => kept("expr", "_event.type".into()),
+        "eventSendid" => kept("expr", "_event.sendid".into()),
+        "eventField" => kept("expr", format!("_event.{value}")),
+        "eventDataFieldValue" | "eventDataParamValue" => {
+            kept("expr", format!("_event.data.{value}"))
+        }
+        "eventDataNamelistValue" => kept("expr", format!("_event.data.{}", var(value))),
+        "eventNameVal" => kept("cond", format!("_event.name == '{value}'")),
+        "eventvarVal" => comparison(value, false).map_or(Err(Why::Other), |c| {
+            kept("cond", format!("_event.data.{c}"))
+        }),
+        "eventdataVal" => kept("cond", format!("_event.data == {value}")),
+        "eventdataSomeVal" => kept("cond", "_event.data == 123".into()),
+        "emptyEventData" => kept("cond", "_event.data === undefined".into()),
+        "eventFieldHasNoValue" => kept("cond", format!("_event.{value} === undefined")),
+        "originTypeEq" => kept("cond", format!("_event.origintype == '{value}'")),
         other => Err(Why::of_conf(other)),
     }
 }
 
-/// Why the expression `text` is not one the model reads, if it is not.
-fn expression(text: &str) -> Option<Why> {
-    if model::parse(text).is_ok() {
-        return None;
-    }
-    if text.trim_start().starts_with('_') || text.contains("_event") {
-        Some(Why::SystemVariables)
-    } else {
-        Some(Why::Ecmascript)
-    }
+/// Whether the model reads the expression `text`, or knows it as one that
+/// has no value.
+fn expression(text: &str) -> bool {
+    text == model::NO_VALUE || model::parse(text).is_ok()
 }
 
 /// What a document asks of the host.
@@ -490,8 +471,10 @@ fn prepare(txml: &str) -> Prepared {
     for node in nodes(txml) {
         match node {
             Node::Text(text) => {
-                if !text.trim().is_empty() && parents.last().is_some_and(|p| p == "data") {
-                    why.insert(Why::EventData);
+                if !text.trim().is_empty()
+                    && parents.last().is_some_and(|p| p == "data" || p == "assign")
+                {
+                    why.insert(Why::Ecmascript);
                 }
                 out.push_str(&text);
             }
@@ -515,9 +498,20 @@ fn prepare(txml: &str) -> Prepared {
                             let id = get("id").unwrap_or_default();
                             out.push_str(&format!("<assign location=\"Var{id}\" expr=\"Var{id} + 1\"/>"));
                         }
-                        "sumVars" => {
+                        "sumVars" | "concatVars" => {
                             let (a, b) = (get("id1").unwrap_or_default(), get("id2").unwrap_or_default());
                             out.push_str(&format!("<assign location=\"Var{a}\" expr=\"Var{a} + Var{b}\"/>"));
+                        }
+                        "contentFoo" => out.push_str("<content>foo</content>"),
+                        "array123" => out.push_str("[1,2,3]"),
+                        "extendArray" => {
+                            let id = get("id").unwrap_or_default();
+                            out.push_str(&format!("<assign location=\"Var{id}\" expr=\"Var{id} + [4]\"/>"));
+                        }
+                        "someInlineVal" => out.push_str("123"),
+                        "sendToSender" => {
+                            let event = get("name").unwrap_or_default();
+                            out.push_str(&format!("<send event=\"{event}\" targetexpr=\"_event.origin\" typeexpr=\"_event.origintype\"/>"));
                         }
                         other => {
                             why.insert(Why::of_conf(other));
@@ -526,17 +520,17 @@ fn prepare(txml: &str) -> Prepared {
                     continue;
                 }
                 match name.as_str() {
-                    "invoke" | "finalize" => {
-                        why.insert(Why::Invoke);
-                    }
-                    "cancel" => {
-                        why.insert(Why::Delayed);
-                    }
-                    "script" | "foreach" => {
+                    "script" => {
                         why.insert(Why::Ecmascript);
                     }
-                    "donedata" | "content" | "param" => {
-                        why.insert(Why::EventData);
+                    "content"
+                        if parents
+                            .iter()
+                            .rev()
+                            .nth(1)
+                            .is_some_and(|p| p == "send+event") =>
+                    {
+                        why.insert(Why::EventAndContent);
                     }
                     _ => {}
                 }
@@ -562,52 +556,26 @@ fn prepare(txml: &str) -> Prepared {
                 {
                     why.insert(Why::Ecmascript);
                 }
-                if name == "scxml" && value("binding").is_some_and(|b| b == "late") {
-                    why.insert(Why::LateBinding);
-                }
-                if name == "data" && value("src").is_some() {
-                    why.insert(Why::EventData);
+                if (name == "data" || name == "script") && value("src").is_some() {
+                    why.insert(Why::Outside);
                 }
                 if name == "send" {
-                    for (k, v) in &kept {
-                        match (k.as_str(), v.as_str()) {
-                            ("event", _) | ("target", "#_internal") => {}
-                            ("delay" | "delayexpr", _) => {
-                                why.insert(Why::Delayed);
-                            }
-                            ("target", t)
-                                if t.starts_with("#_parent")
-                                    || t.starts_with("#_child")
-                                    || t.starts_with("#_invoke") =>
-                            {
-                                why.insert(Why::Invoke);
-                            }
-                            _ => {
-                                why.insert(Why::SendTarget);
-                            }
-                        }
+                    if value("type").is_some_and(|t| t.contains("BasicHTTP")) {
+                        why.insert(Why::Http);
                     }
-                    if value("event").is_none() {
-                        why.insert(Why::EventData);
+                    if let Some(open) = parents.last_mut()
+                        && !empty
+                        && (value("event").is_some() || value("eventexpr").is_some())
+                    {
+                        *open = "send+event".to_string();
                     }
                 }
                 for k in ["cond", "expr", "location"] {
                     if name == "log" {
                         break;
                     }
-                    if let Some(text) = value(k) {
-                        if k == "cond" && text == model::NON_BOOLEAN {
-                            continue;
-                        }
-                        let bad = if k == "location" {
-                            (!model::is_location(&text))
-                                .then(|| expression(&text).unwrap_or(Why::Ecmascript))
-                        } else {
-                            expression(&text)
-                        };
-                        if let Some(w) = bad {
-                            why.insert(w);
-                        }
+                    if value(k).is_some_and(|text| !expression(&text)) {
+                        why.insert(Why::Ecmascript);
                     }
                 }
                 out.push_str(&tag(&name, &kept, empty));
@@ -620,38 +588,131 @@ fn prepare(txml: &str) -> Prepared {
     }
 }
 
-/// What the caller of the crate decides in an assertion of the section
-/// `section`, when it is the caller's and not the crate's: the crate has no
-/// data model and runs no executable content, so a run of such a document
-/// reaches its final state through the test-side model alone.
-fn host_part(section: &str) -> Option<&'static str> {
-    match section {
-        "data" | "assign" | "ecma-profile" => Some("the data model, which the caller supplies"),
-        "if" | "foreach" | "script" => Some("executable content, which the caller runs"),
+/// What the caller of the crate decides in the assertion of `doc`, when it is
+/// the caller's and not the crate's: the crate has no data model, runs no
+/// executable content and sends nothing, so a run of such a document reaches
+/// its final state through the test-side host.
+fn host_part(doc: &Doc) -> Option<&'static str> {
+    const DATA: &str = "the data model, which the caller supplies";
+    const CONTENT: &str = "executable content, which the caller runs";
+    const SENDING: &str = "sends and cancels, which the caller carries out";
+    const EVENT: &str = "the system variables and the data of events, which the caller keeps";
+    const INVOKING: &str = "invocations, which the caller carries out";
+    match (doc.section.as_str(), doc.id.as_str()) {
+        // A send to `#_internal` of a named event: the engine queues it.
+        ("SCXMLEventProcessor", "189") => None,
+        // A guard that fails: the engine raises the error.
+        ("Expressions", "311" | "312") => Some(DATA),
+        // An error of content: the caller raises it and ends the block.
+        ("events", "401") | ("EvaluationofExecutableContent", "159") => Some(CONTENT),
+        // `In()` in content, answered from the order of the exits and entries.
+        ("SelectingTransitions", "409" | "411") => Some(CONTENT),
+        ("data" | "assign" | "ecma-profile", _) => Some(DATA),
+        ("if" | "foreach" | "script", _) => Some(CONTENT),
+        ("send" | "cancel" | "SCXMLEventProcessor" | "BasicHTTPEventProcessor", _) => Some(SENDING),
+        // The microsteps name the states entered and exited; the caller holds
+        // its invocations back until the macrostep ends.
+        (_, "422") => Some(INVOKING),
+        ("invoke" | "finalize", _) => Some(INVOKING),
+        ("SystemVariables" | "donedata" | "param" | "content", _) => Some(EVENT),
         _ => None,
     }
 }
 
 // ── The host ─────────────────────────────────────────────────────────────────
 
-/// The data items of `chart` in document order, each with its `expr`.
-fn data_of(chart: &Statechart) -> Vec<(String, Option<String>)> {
-    fn walk(states: &[State], out: &mut Vec<(String, Option<String>)>) {
-        for s in states {
-            out.extend(s.datamodel.items.iter().map(item));
-            walk(&s.children, out);
+/// What the host reads of `chart` before it starts.
+fn document_of(chart: &Statechart) -> Document {
+    fn items(owner: &str, model: &scxml::DataModel, doc: &mut Document) {
+        for i in &model.items {
+            let expr = match &i.value {
+                Some(scxml::DataValue::Expr(e) | scxml::DataValue::Content(e)) => {
+                    Some(e.to_string())
+                }
+                _ => None,
+            };
+            doc.data.push((owner.to_string(), i.id.to_string(), expr));
         }
     }
-    fn item(i: &scxml::DataItem) -> (String, Option<String>) {
-        let expr = match &i.value {
-            Some(scxml::DataValue::Expr(e)) => Some(e.to_string()),
-            _ => None,
-        };
-        (i.id.to_string(), expr)
+    fn walk(parent: Option<&State>, states: &[State], doc: &mut Document) {
+        for s in states {
+            items(&s.id, &s.datamodel, doc);
+            if let Some(parent) = parent
+                && s.donedata != DoneData::default()
+            {
+                let payload = match &s.donedata {
+                    DoneData::Params(params) => Payload::Fields(params.iter().map(field).collect()),
+                    DoneData::Content(content) => whole(content),
+                };
+                let event = format!("done.state.{}", parent.id);
+                doc.done.push((s.id.to_string(), event, payload));
+            }
+            doc.invokes
+                .extend(s.invokes.iter().map(|i| invocation(&s.id, i)));
+            walk(Some(s), &s.children, doc);
+        }
     }
-    let mut out: Vec<_> = chart.datamodel.items.iter().map(item).collect();
-    walk(&chart.states, &mut out);
-    out
+    let mut doc = Document {
+        late: chart.binding == scxml::Binding::Late,
+        name: chart.name.as_deref().unwrap_or_default().to_string(),
+        ..Document::default()
+    };
+    items("", &chart.datamodel, &mut doc);
+    walk(None, &chart.states, &mut doc);
+    doc
+}
+
+/// What the host reads of an `<invoke>` of the state `state`.
+fn invocation(state: &str, invoke: &scxml::Invoke) -> Invocation {
+    Invocation {
+        state: state.to_string(),
+        invoke_type: invoke.invoke_type.as_ref().map(arg),
+        source: match invoke.source.as_ref().expect("a document to invoke") {
+            InvokeSource::Src(src) => Source::Uri(arg(src)),
+            InvokeSource::Content(Content::Inline(t)) => Source::Markup(Arg::Value(t.to_string())),
+            InvokeSource::Content(Content::Expr(e)) => Source::Markup(Arg::Expr(e.to_string())),
+        },
+        id: invoke.id.as_ref().map(arg),
+        autoforward: invoke.autoforward,
+        fields: match &invoke.data {
+            InvokeData::Namelist(names) => names
+                .iter()
+                .map(|n| (n.to_string(), n.to_string()))
+                .collect(),
+            InvokeData::Params(params) => params.iter().map(field).collect(),
+        },
+        finalize: invoke
+            .finalize
+            .iter()
+            .filter_map(|a| match act(a) {
+                Act::Assign { location, expr } => Some((location, expr)),
+                Act::Log => None,
+                other => panic!("a finalize holds {other:?}"),
+            })
+            .collect(),
+    }
+}
+
+/// The name of a `<param>` and its expression, or its location, which reads
+/// as one.
+fn field(p: &scxml::Param) -> (String, String) {
+    let (ParamValue::Expr(value) | ParamValue::Location(value)) = &p.value;
+    (p.name.to_string(), value.to_string())
+}
+
+/// What a `<content>` carries.
+fn whole(content: &Content) -> Payload {
+    match content {
+        Content::Expr(e) => Payload::Expr(e.to_string()),
+        Content::Inline(t) => Payload::Inline(t.to_string()),
+    }
+}
+
+fn arg(a: &ValueOrExpr) -> Arg {
+    match a {
+        ValueOrExpr::Value(v) => Arg::Value(v.to_string()),
+        ValueOrExpr::Expr(e) => Arg::Expr(e.to_string()),
+    }
 }
 
 /// What the host runs for the action `a` of the crate's model.
@@ -661,25 +722,42 @@ fn act(a: &Action) -> Act {
         ActionKind::Send {
             message:
                 SendMessage::Event {
-                    event: ValueOrExpr::Value(event),
+                    event,
                     namelist,
                     params,
                 },
             target,
-            send_type: None,
-            id: None,
-            delay: None,
-        } if namelist.is_empty() && params.is_empty() => match target {
-            None => Act::External(event.to_string()),
-            Some(ValueOrExpr::Value(t)) if t == "#_internal" => Act::Internal(event.to_string()),
-            Some(_) => Act::Other("a send to another target".to_string()),
-        },
+            send_type,
+            id,
+            delay,
+        } => Act::Send(Send {
+            event: arg(event),
+            target: target.as_ref().map(arg),
+            send_type: send_type.as_ref().map(arg),
+            id: id.as_ref().map(arg),
+            delay: delay.as_ref().map(arg),
+            payload: Payload::Fields(
+                namelist
+                    .iter()
+                    .map(|n| (n.to_string(), n.to_string()))
+                    .chain(params.iter().map(field))
+                    .collect(),
+            ),
+        }),
+        ActionKind::Cancel { sendid } => Act::Cancel(arg(sendid)),
         ActionKind::Assign {
             location,
             value: Content::Expr(expr),
         } => Act::Assign {
             location: location.to_string(),
             expr: expr.to_string(),
+        },
+        ActionKind::Assign {
+            location,
+            value: Content::Inline(text),
+        } => Act::AssignInline {
+            location: location.to_string(),
+            text: text.to_string(),
         },
         ActionKind::If {
             cond,
@@ -700,94 +778,149 @@ fn act(a: &Action) -> Act {
                     .map_or_else(Vec::new, |l| l.iter().map(act).collect()),
             }
         }
+        ActionKind::Foreach {
+            array,
+            item,
+            index,
+            actions,
+        } => Act::Foreach {
+            array: array.to_string(),
+            item: item.to_string(),
+            index: index.as_ref().map(ToString::to_string),
+            actions: actions.iter().map(act).collect(),
+        },
         ActionKind::Log { .. } => Act::Log,
         other => Act::Other(format!("{other:?}")),
     }
 }
 
-/// The interpreter's answer on `ir`, whose data items are `data`.
-fn interpreter_answer(ir: &ResolvedChart, data: &[(String, Option<String>)]) -> String {
-    let machine = Machine::try_new(ir).expect("a resolved chart builds a machine");
-    let model = Mutex::new(Model::from_data(data));
-    let guards = guard_fn(
-        |_, text: &str, cx: &scxml::interpret::GuardContext<'_>| {
-            model
-                .lock()
-                .expect("the model")
-                .condition(text, &|id: &str| cx.is_active(id))
-                .map_err(GuardError::new)
+/// The microstep `micro` as the host reads it.
+fn microstep(ir: &ResolvedChart, micro: &Micro) -> Microstep {
+    let id = |s: &scxml::StateId| ir.state(*s).expect("a state of the chart").id.to_string();
+    let steps = micro.actions().iter().map(|a| Step {
+        act: act(ir.action(a.id).expect("an action of the chart")),
+        phase: match a.phase {
+            interpret::Phase::Exit => Phase::Exit,
+            interpret::Phase::Transition => Phase::Transition,
+            interpret::Phase::Entry => Phase::Entry,
         },
-        |_, _, _| Ok(true),
-    );
-    let env = Env::new(&guards).with_limits(Limits::default().with_guard_errors_as_false(true));
-    let mut external: VecDeque<String> = VecDeque::new();
-    let mut micro = match machine.begin_initial(&env) {
-        Ok(m) => m,
-        Err(e) => return model::refused(&e.to_string()),
-    };
-    let mut events = 0;
-    loop {
+        state: a.state.to_string(),
+    });
+    micro
+        .microstep()
+        .map_or_else(Microstep::default, |m| Microstep {
+            active: micro
+                .configuration()
+                .active
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+            event: m.event.as_ref().map(|e| e.name.to_string()),
+            sources: m
+                .transitions
+                .iter()
+                .map(|t| id(&ir.transition(*t).expect("a row of the chart").source))
+                .collect(),
+            exited: m.exited.iter().map(id).collect(),
+            entered: m.entered.iter().map(id).collect(),
+            steps: steps.collect(),
+        })
+}
+
+/// The interpreter as the engine of a session.
+struct Interpreted<'a> {
+    ir: &'a ResolvedChart,
+    machine: Machine<&'a ResolvedChart>,
+    host: Shared,
+    at: Option<Configuration>,
+}
+
+impl<'a> Interpreted<'a> {
+    fn new(ir: &'a ResolvedChart, host: Shared) -> Self {
+        Interpreted {
+            ir,
+            machine: Machine::try_new(ir).expect("a resolved chart builds a machine"),
+            host,
+            at: None,
+        }
+    }
+}
+
+impl Engine for Interpreted<'_> {
+    fn macrostep(&mut self, event: Option<&str>) -> Result<Rest, String> {
+        let host = &self.host;
+        let guards = guard_fn(
+            |_, text: &str, cx: &scxml::interpret::GuardContext<'_>| {
+                let event = cx.event.map(|e| e.name.as_str());
+                model::lock(host)
+                    .guard(text, event, &|id: &str| cx.is_active(id))
+                    .map_err(GuardError::new)
+            },
+            |_, _, _| Ok(true),
+        );
+        let env = Env::new(&guards).with_limits(Limits::default().with_guard_errors_as_false(true));
+        let begun = match (&self.at, event) {
+            (Some(at), Some(event)) => self.machine.begin(at, &Event::new(event), &env),
+            _ => self.machine.begin_initial(&env),
+        };
+        let mut micro = begun.map_err(|e| e.to_string())?;
         let end = loop {
-            let mut raised = Vec::new();
-            for (after, a) in micro.actions().iter().enumerate() {
-                let action = ir.action(a.id).expect("an action of the chart");
-                let mut effects = Effects::default();
-                let config = micro.configuration();
-                model.lock().expect("the model").run_top(
-                    &act(action),
-                    &|id: &str| config.is_active(id),
-                    &mut effects,
-                );
-                if let Some(what) = effects.refused {
-                    return model::refused(&what);
-                }
-                raised.extend(effects.raised.into_iter().map(|event| Raised {
+            let told = model::lock(host).run(&microstep(self.ir, &micro));
+            if let Some(what) = told.refused {
+                return Err(what);
+            }
+            for index in told.skipped {
+                micro.skip(index);
+            }
+            for (index, event) in told.between {
+                micro.raise_before(index, Event::new(event));
+            }
+            let raised: Vec<Raised> = told
+                .raised
+                .into_iter()
+                .map(|(after, event)| Raised {
                     after,
                     event: Event::new(event),
-                }));
-                external.extend(effects.external);
-            }
+                })
+                .collect();
             let here = micro.configuration().clone();
-            match machine.resume(micro, &raised, &env) {
+            match self.machine.resume(micro, &raised, &env) {
                 Ok(Some(next)) => micro = next,
                 Ok(None) => break here,
-                Err(e) => return model::refused(&e.to_string()),
+                Err(e) => return Err(e.to_string()),
             }
         };
-        if end.is_halted(&machine) {
-            let active: Vec<&str> = end.active.iter().map(|s| s.as_str()).collect();
-            return model::halted(end.is_active("pass"), end.is_active("fail"), &active);
-        }
-        let Some(event) = external.pop_front() else {
-            return model::waiting(&end.leaves(&machine).collect::<Vec<_>>());
+        let rest = Rest {
+            halted: end.is_halted(&self.machine),
+            active: end.active.iter().map(ToString::to_string).collect(),
+            leaves: end.leaves(&self.machine).map(str::to_string).collect(),
         };
-        events += 1;
-        if events > MAX_EVENTS {
-            return model::ran_on(MAX_EVENTS);
-        }
-        micro = match machine.begin(&end, &Event::new(event), &env) {
-            Ok(m) => m,
-            Err(e) => return model::refused(&e.to_string()),
-        };
+        self.at = Some(end);
+        Ok(rest)
     }
+}
+
+/// The interpreter's run of the documents of `ready`.
+fn interpreter_run(ready: &Ready) -> Run {
+    model::drive(&ready.text, &|at, host| {
+        Box::new(Interpreted::new(&ready.charts[at].0, host))
+    })
 }
 
 /// The items of the driver for one generated module, the module's own types
 /// read through `use super::*`.
-const DRIVE: &str = r##"use std::cell::RefCell;
-use std::collections::VecDeque;
+const DRIVE: &str = r##"use crate::model::{self, Act, Arg, Payload, Rest, Shared};
 
-use crate::model::{self, Act, Effects, Model};
-
-struct Host<'m> {
-    model: &'m RefCell<Model>,
+struct Caller {
+    host: Shared,
 }
 
-impl Guards for Host<'_> {
+impl Guards for Caller {
     type Error = String;
 
     fn holds(&self, guard: Guard, cx: &Context<'_>) -> Result<bool, Self::Error> {
-        self.model.borrow().condition(guard.text(), &|id: &str| cx.config.is_active(id))
+        model::lock(&self.host)
+            .guard(guard.text(), cx.event, &|id: &str| cx.config.is_active(id))
     }
 
     fn quorum_met(&self, _: Transition, _: u32, _: &Context<'_>) -> Result<bool, Self::Error> {
@@ -795,23 +928,49 @@ impl Guards for Host<'_> {
     }
 }
 
+fn arg(a: &ValueOrExpr) -> Arg {
+    match a {
+        ValueOrExpr::Value(v) => Arg::Value(v.to_string()),
+        ValueOrExpr::Expr(e) => Arg::Expr(e.to_string()),
+    }
+}
+
+fn field(p: &Param) -> (String, String) {
+    let (ParamValue::Expr(value) | ParamValue::Location(value)) = p.value;
+    (p.name.to_string(), value.to_string())
+}
+
 fn act(a: &ActionKind) -> Act {
     match a {
         ActionKind::Raise { event } => Act::Raise(event.to_string()),
         ActionKind::Send {
-            message: SendMessage::Event { event: ValueOrExpr::Value(event), namelist: [], params: [] },
+            message: SendMessage::Event { event, namelist, params },
             target,
-            send_type: None,
-            id: None,
-            delay: None,
-        } => match target {
-            None => Act::External(event.to_string()),
-            Some(ValueOrExpr::Value("#_internal")) => Act::Internal(event.to_string()),
-            Some(_) => Act::Other("a send to another target".to_string()),
-        },
+            send_type,
+            id,
+            delay,
+        } => Act::Send(model::Send {
+            event: arg(event),
+            target: target.as_ref().map(arg),
+            send_type: send_type.as_ref().map(arg),
+            id: id.as_ref().map(arg),
+            delay: delay.as_ref().map(arg),
+            payload: Payload::Fields(
+                namelist
+                    .iter()
+                    .map(|n| (n.to_string(), n.to_string()))
+                    .chain(params.iter().map(field))
+                    .collect(),
+            ),
+        }),
+        ActionKind::Cancel { sendid } => Act::Cancel(arg(sendid)),
         ActionKind::Assign { location, value: Content::Expr(expr) } => Act::Assign {
             location: location.to_string(),
             expr: expr.to_string(),
+        },
+        ActionKind::Assign { location, value: Content::Inline(text) } => Act::AssignInline {
+            location: location.to_string(),
+            text: text.to_string(),
         },
         ActionKind::If { cond, actions, else_ifs, else_actions, .. } => {
             let mut branches = vec![(cond.to_string(), actions.iter().map(act).collect())];
@@ -821,99 +980,194 @@ fn act(a: &ActionKind) -> Act {
                 otherwise: else_actions.map_or_else(Vec::new, |l| l.iter().map(act).collect()),
             }
         }
+        ActionKind::Foreach { array, item, index, actions } => Act::Foreach {
+            array: array.to_string(),
+            item: item.to_string(),
+            index: index.map(|i| i.to_string()),
+            actions: actions.iter().map(act).collect(),
+        },
         ActionKind::Log { .. } => Act::Log,
         other => Act::Other(format!("{other:?}")),
     }
 }
 
-pub fn run(data: &[(String, Option<String>)]) -> String {
-    let model = RefCell::new(Model::from_data(data));
-    let host = Host { model: &model };
-    let limits = Limits::default().with_guard_errors_as_false(true);
-    let mut external: VecDeque<String> = VecDeque::new();
-    let mut micro = match Config::begin_initial_with(&host, &limits) {
-        Ok(m) => m,
-        Err(e) => return model::refused(&e.to_string()),
-    };
-    let mut events = 0;
-    loop {
+fn microstep(micro: &Micro) -> model::Microstep {
+    let ids = |list: &[&'static str]| list.iter().map(|s| s.to_string()).collect();
+    let steps = micro.actions().iter().map(|a| model::Step {
+        act: act(a.action),
+        phase: match a.phase {
+            Phase::Exit => model::Phase::Exit,
+            Phase::Transition => model::Phase::Transition,
+            Phase::Entry => model::Phase::Entry,
+        },
+        state: a.state.to_string(),
+    });
+    micro.microstep().map_or_else(model::Microstep::default, |m| model::Microstep {
+        active: ids(&micro.config().active_ids()),
+        event: m.event.clone(),
+        sources: m.transitions.iter().map(|t| t.source_id().to_string()).collect(),
+        exited: ids(&m.exited),
+        entered: ids(&m.entered),
+        steps: steps.collect(),
+    })
+}
+
+/// The module as the engine of a session.
+pub struct Engine {
+    caller: Caller,
+    at: Option<Config>,
+}
+
+impl Engine {
+    pub fn new(host: Shared) -> Engine {
+        Engine { caller: Caller { host }, at: None }
+    }
+}
+
+impl model::Engine for Engine {
+    fn macrostep(&mut self, event: Option<&str>) -> Result<Rest, String> {
+        let limits = Limits::default().with_guard_errors_as_false(true);
+        let begun = match (&self.at, event) {
+            (Some(at), Some(event)) => at.begin_with(event, &self.caller, &limits),
+            _ => Config::begin_initial_with(&self.caller, &limits),
+        };
+        let mut micro = begun.map_err(|e| e.to_string())?;
         let end = loop {
-            let mut raised = Vec::new();
-            for (after, a) in micro.actions().iter().enumerate() {
-                let mut effects = Effects::default();
-                let config = micro.config();
-                model
-                    .borrow_mut()
-                    .run_top(&act(a.action), &|id: &str| config.is_active(id), &mut effects);
-                if let Some(what) = effects.refused {
-                    return model::refused(&what);
-                }
-                raised.extend(effects.raised.into_iter().map(|event| Raised { after, event }));
-                external.extend(effects.external);
+            let told = model::lock(&self.caller.host).run(&microstep(&micro));
+            if let Some(what) = told.refused {
+                return Err(what);
             }
+            for index in told.skipped {
+                micro.skip(index);
+            }
+            for (index, event) in told.between {
+                micro.raise_before(index, &event);
+            }
+            let raised: Vec<Raised> = told.raised.into_iter()
+                .map(|(after, event)| Raised { after, event })
+                .collect();
             let here = micro.config().clone();
-            match Config::resume(micro, &raised, &host) {
+            match Config::resume(micro, &raised, &self.caller) {
                 Ok(Some(next)) => micro = next,
                 Ok(None) => break here,
-                Err(e) => return model::refused(&e.to_string()),
+                Err(e) => return Err(e.to_string()),
             }
         };
-        if end.is_halted() {
-            return model::halted(end.is_active("pass"), end.is_active("fail"), &end.active_ids());
-        }
-        let Some(event) = external.pop_front() else {
-            let leaves: Vec<&str> = end.leaves().iter().map(|s| s.id()).collect();
-            return model::waiting(&leaves);
+        let rest = Rest {
+            halted: end.is_halted(),
+            active: end.active_ids().iter().map(|s| s.to_string()).collect(),
+            leaves: end.leaves().iter().map(|s| s.id().to_string()).collect(),
         };
-        events += 1;
-        if events > MAX_EVENTS {
-            return model::ran_on(MAX_EVENTS);
-        }
-        micro = match end.begin_with(&event, &host, &limits) {
-            Ok(m) => m,
-            Err(e) => return model::refused(&e.to_string()),
-        };
+        self.at = Some(end);
+        Ok(rest)
     }
 }
 "##;
 
 /// The driver of `n` generated modules, `c0.rs` to `c<n-1>.rs`, beside the
-/// model: its first argument names the module, its second the file of the
-/// data items, one per line, the id and the `expr` after a tab.
+/// model: its first argument names the module of the document that is run,
+/// which those it invokes follow, its second the file that
+/// [`model::sources_text`] wrote of them.
 fn driver_source(n: usize) -> String {
-    let mut out = format!("mod model;\n\nconst MAX_EVENTS: usize = {MAX_EVENTS};\n\n");
+    let mut out = String::from("mod model;\n\n");
     for c in 0..n {
         out.push_str(&format!(
-            "mod c{c} {{\n    include!(\"c{c}.rs\");\n\n    pub mod drive {{\n        use super::*;\n        use crate::MAX_EVENTS;\n{DRIVE}\n    }}\n}}\n\n"
+            "mod c{c} {{\n    include!(\"c{c}.rs\");\n\n    pub mod drive {{\n        use super::*;\n{DRIVE}\n    }}\n}}\n\n"
         ));
     }
     out.push_str(
-        "fn main() {\n    let mut args = std::env::args().skip(1);\n    \
-         let chart: usize = args.next().expect(\"chart\").parse().expect(\"chart\");\n    \
-         let path = args.next().expect(\"data path\");\n    \
-         let text = std::fs::read_to_string(path).expect(\"data readable\");\n    \
-         let data: Vec<(String, Option<String>)> = text\n        .lines()\n        \
-         .map(|l| match l.split_once('\\t') {\n            \
-         Some((id, expr)) => (id.to_string(), Some(expr.to_string())),\n            \
-         None => (l.to_string(), None),\n        })\n        .collect();\n    \
-         let answer = match chart {\n",
+        "fn engine(module: usize, host: model::Shared) -> Box<dyn model::Engine> {\n    \
+         match module {\n",
     );
     for c in 0..n {
-        out.push_str(&format!("        {c} => c{c}::drive::run(&data),\n"));
+        out.push_str(&format!(
+            "        {c} => Box::new(c{c}::drive::Engine::new(host)),\n"
+        ));
     }
     out.push_str(
-        "        _ => panic!(\"no chart {chart}\"),\n    };\n    println!(\"{answer}\");\n}\n",
+        "        _ => panic!(\"no module {module}\"),\n    }\n}\n\n\
+         fn main() {\n    let mut args = std::env::args().skip(1);\n    \
+         let first: usize = args.next().expect(\"module\").parse().expect(\"module\");\n    \
+         let path = args.next().expect(\"document path\");\n    \
+         let text = std::fs::read_to_string(path).expect(\"document readable\");\n    \
+         print!(\"{}\", model::drive(&text, &|at, host| engine(first + at, host)).text());\n}\n",
     );
     out
 }
 
 // ── The runs ─────────────────────────────────────────────────────────────────
 
-/// A document read and resolved, ready for both runners.
+/// A document and those it invokes, read and resolved, ready for both
+/// runners.
 struct Ready {
-    ir: ResolvedChart,
-    data: Vec<(String, Option<String>)>,
-    source: String,
+    /// Each document's chart and generated module, the one to run first.
+    charts: Vec<(ResolvedChart, String)>,
+    /// What the host reads of them, as [`model::sources_text`] writes it.
+    text: String,
+}
+
+/// The document `txml`, whose files lie in `folder`, ready to run, or its
+/// outcome without a run.
+///
+/// The documents it may invoke are the files beside it, each under the
+/// `file:` URI with the ending the suite gives a rewritten document, and the
+/// markup its `<invoke>` and `<assign>` elements hold, each prepared and
+/// read as it is.
+fn ready(id: &str, folder: &Path, txml: &str) -> Result<Ready, Outcome> {
+    let prepared = |txml: &str| match prepare(txml) {
+        Prepared::NotApplicable(why) => Err(Outcome::NotApplicable(why.text())),
+        Prepared::Run(text) => Ok(text),
+    };
+    let mut texts = vec![(String::new(), prepared(txml)?)];
+    let beside = std::fs::read_dir(folder).expect("the document's folder");
+    let mut names: Vec<String> = beside
+        .map(|f| f.expect("a file").file_name().to_string_lossy().to_string())
+        .filter(|n| n.contains("sub"))
+        .collect();
+    names.sort();
+    for name in names {
+        let txml = std::fs::read_to_string(folder.join(&name)).expect("a document beside it");
+        let uri = format!("file:{}", name.replace(".txml", ".scxml"));
+        texts.push((uri, prepared(&txml)?));
+    }
+    let mut charts = Vec::new();
+    let mut sources: Vec<(String, Document)> = Vec::new();
+    let mut at = 0;
+    while let Some((name, text)) = texts.get(at).cloned() {
+        let refused =
+            |what: &str, e: &dyn std::fmt::Display| Outcome::Refused(format!("{what}: {e}"));
+        let chart = scxml::parse_xml(&text).map_err(|e| refused("parse_xml", &e))?;
+        let ir = scxml::resolve(&chart).map_err(|e| refused("resolve", &e))?;
+        // Far below the default bound on the steps through history defaults.
+        let few = InputLimits::default().with_max_history_steps(100);
+        if let Err(e @ ScxmlError::LimitExceeded { .. }) = check(&chart, &few) {
+            return Err(refused("check", &e));
+        }
+        let options = CodegenOptions::default().with_source(format!("{id}.scxml"));
+        let source = generate(&ir, &options).map_err(|e| refused("generate", &e))?;
+        let document = document_of(&chart);
+        let assigned = ir.actions.iter().filter_map(|a| match act(a) {
+            Act::AssignInline { text, .. } => Some(text),
+            _ => None,
+        });
+        let invoked = document.invokes.iter().filter_map(|i| match &i.source {
+            Source::Markup(Arg::Value(text)) => Some(text.clone()),
+            _ => None,
+        });
+        for text in invoked.chain(assigned) {
+            let name = model::collapsed(&text);
+            if texts.iter().all(|(n, _)| *n != name) {
+                texts.push((name, text));
+            }
+        }
+        charts.push((ir, source));
+        sources.push((name, document));
+        at += 1;
+    }
+    Ok(Ready {
+        charts,
+        text: model::sources_text(&sources),
+    })
 }
 
 /// What a document of the manifest gave.
@@ -923,10 +1177,10 @@ enum Outcome {
     /// The crate refused the document before any run: the reader, resolve or
     /// the generator, with its message.
     Refused(String),
-    /// The interpreter's answer and the generated code's.
+    /// The interpreter's run and the generated code's.
     Ran {
-        interpreter: String,
-        generated: String,
+        interpreter: Run,
+        generated: Run,
     },
 }
 
@@ -948,11 +1202,11 @@ fn row(doc: &Doc, outcome: &Outcome) -> Row {
         Outcome::Ran {
             interpreter,
             generated,
-        } if interpreter == "pass" && generated == "pass" => match host_part(&doc.section) {
+        } if interpreter.answer == "pass" && generated.answer == "pass" => match host_part(doc) {
             Some(part) => (
                 "not applicable",
                 format!(
-                    "{part}: both runners reach the final state pass through the test-side model"
+                    "{part}: both runners reach the final state pass through the test-side host"
                 ),
             ),
             None => (
@@ -965,7 +1219,10 @@ fn row(doc: &Doc, outcome: &Outcome) -> Row {
             generated,
         } => (
             "fail",
-            format!("the interpreter: {interpreter}; the generated code: {generated}"),
+            format!(
+                "the interpreter: {}; the generated code: {}",
+                interpreter.answer, generated.answer
+            ),
         ),
     };
     Row {
@@ -998,7 +1255,7 @@ fn outcomes() -> &'static Vec<(Doc, Outcome)> {
 fn run_all() -> Vec<(Doc, Outcome)> {
     let docs = manifest();
     let mut outcomes: Vec<Option<Outcome>> = Vec::new();
-    let mut ready: Vec<(usize, Ready)> = Vec::new();
+    let mut documents: Vec<(usize, Ready)> = Vec::new();
     for (at, doc) in docs.iter().enumerate() {
         if doc.manual {
             outcomes.push(Some(Outcome::NotApplicable("judged by hand")));
@@ -1007,51 +1264,19 @@ fn run_all() -> Vec<(Doc, Outcome)> {
         let path = folder().join(&doc.uri);
         let txml =
             std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        let text = match prepare(&txml) {
-            Prepared::NotApplicable(why) => {
-                outcomes.push(Some(Outcome::NotApplicable(why.text())));
-                continue;
+        let folder = path.parent().expect("a document lies in a folder");
+        match ready(&doc.id, folder, &txml) {
+            Ok(document) => {
+                outcomes.push(None);
+                documents.push((at, document));
             }
-            Prepared::Run(text) => text,
-        };
-        let refused =
-            |what: &str, e: &dyn std::fmt::Display| Some(Outcome::Refused(format!("{what}: {e}")));
-        let chart = match scxml::parse_xml(&text) {
-            Ok(c) => c,
-            Err(e) => {
-                outcomes.push(refused("parse_xml", &e));
-                continue;
-            }
-        };
-        let ir = match scxml::resolve(&chart) {
-            Ok(ir) => ir,
-            Err(e) => {
-                outcomes.push(refused("resolve", &e));
-                continue;
-            }
-        };
-        let options = CodegenOptions::default().with_source(format!("{}.scxml", doc.id));
-        let source = match generate(&ir, &options) {
-            Ok(s) => s,
-            Err(e) => {
-                outcomes.push(refused("generate", &e));
-                continue;
-            }
-        };
-        outcomes.push(None);
-        ready.push((
-            at,
-            Ready {
-                data: data_of(&chart),
-                ir,
-                source,
-            },
-        ));
+            Err(outcome) => outcomes.push(Some(outcome)),
+        }
     }
-    let generated = generated_answers(&ready);
-    for ((at, r), generated) in ready.iter().zip(generated) {
+    let generated = generated_runs(&documents);
+    for ((at, r), generated) in documents.iter().zip(generated) {
         outcomes[*at] = Some(Outcome::Ran {
-            interpreter: interpreter_answer(&r.ir, &r.data),
+            interpreter: interpreter_run(r),
             generated,
         });
     }
@@ -1061,15 +1286,19 @@ fn run_all() -> Vec<(Doc, Outcome)> {
         .collect()
 }
 
-/// The generated code's answer on each ready document, all modules built in
+/// The generated code's run of each ready document, all modules built in
 /// one `rustc` run.
-fn generated_answers(ready: &[(usize, Ready)]) -> Vec<String> {
+fn generated_runs(ready: &[(usize, Ready)]) -> Vec<Run> {
     let dir = work_dir(WORK, "documents");
-    for (c, (_, r)) in ready.iter().enumerate() {
-        write_into(&dir, &format!("c{c}.rs"), &r.source);
+    let modules: Vec<&String> = ready
+        .iter()
+        .flat_map(|(_, r)| r.charts.iter().map(|(_, source)| source))
+        .collect();
+    for (c, source) in modules.iter().enumerate() {
+        write_into(&dir, &format!("c{c}.rs"), source);
     }
     write_into(&dir, "model.rs", include_str!("w3c/model.rs"));
-    let driver = write_into(&dir, "driver.rs", &driver_source(ready.len()));
+    let driver = write_into(&dir, "driver.rs", &driver_source(modules.len()));
     let exe = dir.join(format!("driver{}", std::env::consts::EXE_SUFFIX));
     let started = std::time::Instant::now();
     let built = output_within_for(
@@ -1088,22 +1317,16 @@ fn generated_answers(ready: &[(usize, Ready)]) -> Vec<String> {
     );
     println!(
         "{} generated modules built by one rustc in {:?}",
-        ready.len(),
+        modules.len(),
         started.elapsed()
     );
+    let mut next = 0;
     ready
         .iter()
-        .enumerate()
-        .map(|(c, (_, r))| {
-            let lines: Vec<String> = r
-                .data
-                .iter()
-                .map(|(id, expr)| match expr {
-                    Some(e) => format!("{id}\t{e}"),
-                    None => id.clone(),
-                })
-                .collect();
-            let path = write_into(&dir, &format!("c{c}.data"), &lines.join("\n"));
+        .map(|(_, r)| {
+            let c = next;
+            next += r.charts.len();
+            let path = write_into(&dir, &format!("c{c}.document"), &r.text);
             let run = output_within(
                 std::process::Command::new(&exe)
                     .arg(c.to_string())
@@ -1116,10 +1339,7 @@ fn generated_answers(ready: &[(usize, Ready)]) -> Vec<String> {
                 "module c{c}: the driver failed:\n{}",
                 String::from_utf8_lossy(&run.stderr)
             );
-            String::from_utf8(run.stdout)
-                .expect("utf-8")
-                .trim_end()
-                .to_string()
+            Run::read(std::str::from_utf8(&run.stdout).expect("utf-8"))
         })
         .collect()
 }
@@ -1247,9 +1467,8 @@ fn the_conformance_table_is_what_the_runs_give() {
         count("fail"),
         count("not applicable")
     );
-    // The population the table is about: documents of every verdict but
-    // fail run, and most of the suite needs what this host leaves out.
-    assert!(count("pass") >= 15, "{} documents pass", count("pass"));
+    // The population the table is about.
+    assert!(count("pass") >= 35, "{} documents pass", count("pass"));
     assert!(count("not applicable") >= 100);
 }
 
@@ -1324,12 +1543,16 @@ fn a_condition_that_cannot_be_evaluated_counts_as_false_in_both_runners() {
             .iter()
             .find(|(d, _)| d.id == id)
             .expect("a document of the manifest");
+        let Outcome::Ran {
+            interpreter,
+            generated,
+        } = outcome
+        else {
+            panic!("{id}: {outcome:?}");
+        };
         assert_eq!(
-            outcome,
-            &Outcome::Ran {
-                interpreter: "pass".to_string(),
-                generated: "pass".to_string(),
-            },
+            (&*interpreter.answer, &*generated.answer),
+            ("pass", "pass"),
             "{id}"
         );
     }
@@ -1346,16 +1569,16 @@ fn the_interpreter_and_the_generated_code_give_one_verdict_per_document() {
         } = outcome
         {
             ran += 1;
-            if interpreter != generated {
+            if interpreter.answer != generated.answer {
                 differ.push(format!(
-                    "{}: the interpreter: {interpreter}; the generated code: {generated}",
-                    doc.id
+                    "{}: the interpreter: {}; the generated code: {}",
+                    doc.id, interpreter.answer, generated.answer
                 ));
             }
         }
     }
     println!("{ran} documents ran through both runners");
-    assert!(ran >= 20, "only {ran} documents ran");
+    assert!(ran >= 100, "only {ran} documents ran");
     assert!(
         differ.is_empty(),
         "the runners differ:\n{}",
@@ -1363,12 +1586,65 @@ fn the_interpreter_and_the_generated_code_give_one_verdict_per_document() {
     );
 }
 
+/// Every condition asked, microstep and configuration, of the document and of
+/// each session it invokes, is the same in both engines: the events, the
+/// states exited and entered and the actions, each in order.
+#[test]
+fn the_interpreter_and_the_generated_code_take_the_same_microsteps_in_every_document() {
+    let (mut microsteps, mut asked, mut sessions) = (0, 0, 0);
+    let mut differ = Vec::new();
+    for (doc, outcome) in outcomes() {
+        let Outcome::Ran {
+            interpreter,
+            generated,
+        } = outcome
+        else {
+            continue;
+        };
+        let (a, b) = (&interpreter.trace, &generated.trace);
+        let count = |what: &str| a.iter().filter(|line| line.contains(what)).count();
+        microsteps += count(" Microstep {");
+        asked += count(" asks ");
+        sessions += count(" takes None");
+        if let Some(at) = (0..a.len().max(b.len())).find(|&i| a.get(i) != b.get(i)) {
+            differ.push(format!(
+                "{}: line {at}\n  interpreter: {:?}\n  generated:   {:?}",
+                doc.id,
+                a.get(at),
+                b.get(at)
+            ));
+        }
+    }
+    println!("{microsteps} microsteps, {asked} conditions and {sessions} sessions compared");
+    assert!(differ.is_empty(), "{}", differ.join("\n"));
+    assert!(microsteps > 500 && asked > 100 && sessions > 155);
+}
+
+/// The documents that fail, each for a departure the README states.
+const DEPARTURES: &[(&str, &str)] = &[
+    ("376", "the handlers of one state are read into one list"),
+    ("378", "the handlers of one state are read into one list"),
+    ("311", "an `event` of `.*` is refused"),
+    ("312", "an `event` of `.*` is refused"),
+];
+
+#[test]
+fn every_document_that_fails_is_a_departure_the_readme_states() {
+    let failed: Vec<&str> = outcomes()
+        .iter()
+        .filter(|(doc, outcome)| row(doc, outcome).verdict == "fail")
+        .map(|(doc, _)| doc.id.as_str())
+        .collect();
+    let stated: Vec<&str> = DEPARTURES.iter().map(|(id, _)| *id).collect();
+    assert_eq!(failed, stated);
+}
+
 #[test]
 fn no_requirement_the_caller_decides_counts_as_a_pass() {
     let mut ran = 0;
     let mut passed = Vec::new();
     for (doc, outcome) in outcomes() {
-        if host_part(&doc.section).is_none() {
+        if host_part(doc).is_none() {
             continue;
         }
         if matches!(outcome, Outcome::Ran { .. }) {
@@ -1387,17 +1663,29 @@ fn no_requirement_the_caller_decides_counts_as_a_pass() {
     assert!(ran > 0, "no document of those sections ran");
 }
 
-/// A document the host runs but for its `binding`.
-const LATE: &str = r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s0" binding="late"><state id="s0"><datamodel><data id="Var1" expr="1"/></datamodel><transition cond="Var1 == 1" target="pass"/><transition target="fail"/></state><final id="pass"/><final id="fail"/></scxml>"#;
+/// A document whose state `s1` declares `Var1`, which the state before it
+/// reads.
+const LATE: &str = r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s0" binding="late"><state id="s0"><transition cond="Var1 === undefined" target="s1"/><transition target="fail"/></state><state id="s1"><datamodel><data id="Var1" expr="1"/></datamodel><transition cond="Var1 == 1" target="pass"/><transition target="fail"/></state><final id="pass"/><final id="fail"/></scxml>"#;
+
+/// The interpreter's answer on the document `text`.
+fn answer(text: &str) -> String {
+    let Prepared::Run(text) = prepare(text) else {
+        panic!("not applicable: {text}")
+    };
+    let chart = scxml::parse_xml(&text).expect("the document is read");
+    let ir = scxml::resolve(&chart).expect("the document resolves");
+    let text = model::sources_text(&[(String::new(), document_of(&chart))]);
+    let ready = Ready {
+        charts: vec![(ir, String::new())],
+        text,
+    };
+    interpreter_run(&ready).answer
+}
 
 #[test]
-fn a_document_that_binds_its_data_late_is_not_run() {
-    assert!(
-        matches!(prepare(LATE), Prepared::NotApplicable(Why::LateBinding)),
-        "a document with late binding would run with every item bound at the start"
-    );
-    let early = LATE.replace("binding=\"late\"", "binding=\"early\"");
-    assert!(matches!(prepare(&early), Prepared::Run(_)));
+fn data_is_bound_when_its_state_is_entered_only_in_a_document_that_binds_late() {
+    assert_eq!(answer(LATE), "pass");
+    assert_eq!(answer(&LATE.replace("late", "early")), "fail");
 }
 
 #[test]
@@ -1406,21 +1694,34 @@ fn a_variable_bound_to_a_value_that_is_false_counts_as_bound() {
         .expect("isBound is written")
         .expect("as a condition");
     assert_eq!(attr, "cond");
-    let model =
-        |expr: Option<&str>| Model::from_data(&[("Var1".to_string(), expr.map(str::to_string))]);
-    let none = |_: &str| false;
+    let bound = |data: &str| {
+        answer(&format!(
+            r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="s0"><datamodel>{data}</datamodel><state id="s0"><transition cond="{cond}" target="pass"/><transition target="fail"/></state><final id="pass"/><final id="fail"/></scxml>"#
+        ))
+    };
     for value in ["0", "''", "false", "1", "'a'"] {
-        assert!(
-            model(Some(value)).holds(&cond, &none),
+        assert_eq!(
+            bound(&format!(r#"<data id="Var1" expr="{value}"/>"#)),
+            "pass",
             "{cond}: Var1 bound to {value} reads as unbound"
         );
     }
-    assert!(
-        !model(None).holds(&cond, &none),
-        "{cond}: Var1 declared without a value reads as bound"
-    );
-    assert!(
-        !Model::default().holds(&cond, &none),
-        "{cond}: Var1 never declared reads as bound"
-    );
+    assert_eq!(bound(r#"<data id="Var1"/>"#), "fail", "declared, no value");
+    assert_eq!(bound(r#"<data id="Var2" expr="1"/>"#), "fail", "undeclared");
+}
+
+#[test]
+fn a_delay_is_read_as_a_css2_time() {
+    for (text, expected) in [
+        ("1s", Some(1_000)),
+        ("0s", Some(0)),
+        ("1.5s", Some(1_500)),
+        (".5s", Some(500)),
+        ("250ms", Some(250)),
+        ("PT1S", None),
+        ("1", None),
+        ("s", None),
+    ] {
+        assert_eq!(model::milliseconds(text), expected, "{text}");
+    }
 }

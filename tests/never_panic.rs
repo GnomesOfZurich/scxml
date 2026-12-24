@@ -229,6 +229,28 @@ fn parse_everything(text: &str) {
     if let Ok((chart, _)) = scxml::xstate::parse_xstate_with(text, &deep) {
         walk(&chart);
     }
+    diagnosis_holds(text, &options);
+    let untrusted = scxml::XmlOptions::untrusted(InputLimits::default());
+    diagnosis_holds(text, &untrusted);
+}
+
+/// What `diagnose` promises of any text: the refusal of the reader is among
+/// its errors, a document that reads is read as the same chart, and every
+/// range is one of the text.
+fn diagnosis_holds(text: &str, options: &scxml::XmlOptions) {
+    let found = scxml::diagnose(text, options);
+    match scxml::parse_xml_located(text, options) {
+        Ok(parsed) => assert_eq!(found.chart, Some(parsed.chart), "{text}"),
+        Err(refusal) => assert!(
+            found.errors.contains(&refusal),
+            "{refusal:?} is not among {:?} for {text}",
+            found.errors
+        ),
+    }
+    let errors = found.errors.iter().map(|e| e.span);
+    for span in errors.chain(found.warnings.iter().map(|w| w.span)) {
+        assert!(text.get(span.range()).is_some(), "{span:?} of {text}");
+    }
 }
 
 /// What the untrusted XState importer promises of a chart it accepts: it
@@ -592,6 +614,7 @@ fn floor_char_boundary(text: &str, at: usize) -> usize {
 fn arb_duration_text() -> impl Strategy<Value = String> {
     prop_oneof![
         4 => "[ \t\n\r\u{a0}]?P?[0-9YMWDTHS.,]{0,16}[ \t\n\r]?",
+        2 => "[ \t]?[+-]?[0-9]{0,12}(\\.[0-9]{0,11})?[mM]?[sS]?[ \n]?",
         1 => "P([0-9]{1,11}[YMWD]){0,4}(T([0-9]{1,11}[HM]){0,2}([0-9]{1,11}(\\.[0-9]{0,10})?S)?)?",
         1 => any::<String>(),
     ]
@@ -970,7 +993,9 @@ proptest! {
     fn the_duration_parser_returns_on_arbitrary_text(text in arb_duration_text()) {
         let input = text.clone();
         returns_on("the_duration_parser_returns_on_arbitrary_text", &input, move || {
-            let Ok(duration) = IsoDuration::parse(&text) else {
+            let (iso, css) = (IsoDuration::parse(&text), IsoDuration::parse_css_time(&text));
+            assert!(iso.is_err() || css.is_err(), "both forms read {text:?}");
+            let Ok(duration) = iso.or(css) else {
                 return;
             };
             // The rustdoc of Display: parse of the canonical text returns
@@ -1219,12 +1244,17 @@ fn long_multibyte_ids_return() {
     for id in ids {
         // An identifier position: the trusted reader keeps the id whole, the
         // untrusted one refuses it by position for its characters, which it
-        // tests before the length.
+        // tests before the length. A long state id it refuses while it reads,
+        // so before the `initial` that names the state.
         for (position, template) in &positions {
             let read = xml_parsers_return(position, template.replace('@', &id));
             assert!(read.trusted.is_ok(), "{position}: {:?}", read.trusted);
-            assert_refused(&read.untrusted, &[*position, "holds the character"]);
-            assert_refused(&read.deep, &[*position, "holds the character"]);
+            let refused = match *position {
+                "chart initial" if id.len() > 256 => "state id",
+                position => position,
+            };
+            assert_refused(&read.untrusted, &[refused, "holds the character"]);
+            assert_refused(&read.deep, &[refused, "holds the character"]);
         }
         let read = xml_parsers_return(
             "a long multi-byte id",
@@ -1779,10 +1809,10 @@ const KEPT_SEED: [u8; 32] = [0x2a; 32];
 /// none under tests/, says so on standard error ("failed to find lib.rs or
 /// main.rs"), and falls back to the file beside the source. A run that
 /// lost the kept seeds would pass every property it can no longer fail, so
-/// this test fails unless the first case of a run is the value the kept seed
-/// draws.
+/// this test fails unless a run replays the value the kept seed draws. A
+/// property that fails in the same run may add its seed before this one.
 #[test]
-fn the_kept_seed_of_this_file_is_replayed_first() {
+fn the_kept_seed_of_this_file_is_replayed() {
     use proptest::strategy::ValueTree;
     use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
     use std::sync::Mutex;
@@ -1811,10 +1841,9 @@ fn the_kept_seed_of_this_file_is_replayed_first() {
     });
     assert!(result.is_ok(), "the run failed: {result:?}");
     let seen = seen.into_inner().unwrap_or_else(|e| e.into_inner());
-    assert_eq!(
-        seen.first(),
-        Some(&kept),
-        "the first case is not the kept seed's value {kept}: the kept seeds of {} were not read (cases: {seen:?})",
+    assert!(
+        seen.contains(&kept),
+        "no case is the kept seed's value {kept}: the kept seeds of {} were not read (cases: {seen:?})",
         file!()
     );
 }

@@ -1,3 +1,5 @@
+#[cfg(feature = "xml")]
+mod diagnose;
 /// Liveness checks: reachability and deadlock detection.
 pub mod liveness;
 /// Structural well-formedness checks.
@@ -18,6 +20,9 @@ use crate::model::{
 use crate::parse::xml_syntax::{ExtensionFault, extension_fault, first_non_ncname_char};
 pub(crate) use crate::resolve::structure::{PreOrder, Sink, Stop};
 use crate::resolve::{EventDescriptor, Fingerprint, IsoDuration};
+
+#[cfg(feature = "xml")]
+pub use diagnose::{Diagnosis, diagnose};
 
 /// A persistable validation report for audit and governance evidence.
 ///
@@ -120,8 +125,9 @@ pub fn validate_report_with(
 /// [`ValidationReport`] bound to the input: `input_sha256` is the SHA-256 of
 /// the bytes of `xml`, computed here, and `ir_fingerprint` the fingerprint
 /// of the resolved chart when it is valid. The warnings are the reader's,
-/// then those of [`warnings`]. An error the reader's span table can place
-/// ends with ` (line L, column C)`.
+/// then those of [`warnings`]. An error ends with the line and column of the
+/// text it is about, as ` (line L, column C)`; the reader's error about the
+/// markup ends with them in its own words.
 ///
 /// The chart is validated, as [`validate_all_with`] does, and resolved for
 /// its fingerprint under the depth limit it was read with,
@@ -143,12 +149,17 @@ pub fn validate_report_for_input(
     for byte in Sha256::digest(xml.as_bytes()) {
         let _ = write!(input_sha256, "{byte:02x}");
     }
-    let parsed = match crate::parse::xml::parse_xml_with(xml, options) {
+    let parsed = match crate::parse::xml::parse_xml_located(xml, options) {
         Ok(parsed) => parsed,
-        Err(error) => {
+        Err(refusal) => {
+            let text = match &refusal.item {
+                // The text of such an error ends with its line and column.
+                error @ ScxmlError::Xml(_) => error.to_string(),
+                error => placed(error, refusal.span),
+            };
             return ValidationReport {
                 valid: false,
-                errors: vec![error.to_string()],
+                errors: vec![text],
                 state_count: 0,
                 transition_count: 0,
                 chart_name: None,
@@ -161,16 +172,15 @@ pub fn validate_report_for_input(
             };
         }
     };
-    let max_depth = options.max_depth();
-    let order = PreOrder::new(&parsed.chart);
-    let errors = collect_errors(&parsed.chart, &order, max_depth);
-    let texts = errors
-        .iter()
-        .map(|error| match parsed.spans.span_of(error) {
-            Some(span) => format!("{error} (line {}, column {})", span.line, span.column),
-            None => error.to_string(),
-        })
-        .collect();
+    let order = diagnose::order_under(&parsed.chart, options);
+    let (errors, texts): (Vec<ScxmlError>, Vec<String>) =
+        diagnose::placed_errors(&parsed.chart, &order, &parsed.spans, options)
+            .into_iter()
+            .map(|error| {
+                let text = placed(&error.item, error.span);
+                (error.item, text)
+            })
+            .unzip();
     let mut found = parsed.warnings;
     found.extend(warnings_in(&order));
     build_report(
@@ -180,8 +190,14 @@ pub fn validate_report_for_input(
         texts,
         Some(input_sha256),
         found,
-        max_depth,
+        options.max_depth(),
     )
+}
+
+/// The text of `error` with the line and column where `span` starts.
+#[cfg(feature = "xml")]
+fn placed(error: &ScxmlError, span: crate::parse::xml::Span) -> String {
+    format!("{error} (line {}, column {})", span.line, span.column)
 }
 
 /// The report of a chart, its errors and their texts. The states and the
@@ -269,8 +285,9 @@ fn build_report(
 ///   element carries twice
 ///   ([`UnexpectedAttribute`](ScxmlError::UnexpectedAttribute)).
 ///
-/// It also refuses, each by its variant: a transition delay or a send delay
-/// (its value) that [`IsoDuration::parse`] refuses
+/// It also refuses, each by its variant: a transition delay that
+/// [`IsoDuration::parse`] refuses, or a send delay (its value) that both it
+/// and [`IsoDuration::parse_css_time`] refuse
 /// ([`InvalidDelay`](ScxmlError::InvalidDelay)); an event attribute that
 /// [`EventDescriptor::parse_list`] refuses, one that holds no token or a
 /// `.` or `.*` token, as `resolve` does
@@ -421,8 +438,10 @@ fn check_extensions(
     tree: &PreOrder<'_>,
     sink: &mut Sink,
 ) -> std::result::Result<(), Stop> {
+    sink.at(None);
     report_extensions("scxml", None, None, &chart.extensions, sink)?;
-    for node in &tree.nodes {
+    for (i, node) in tree.nodes.iter().enumerate() {
+        sink.at(Some(i));
         let state = node.state;
         let element = match state.kind {
             StateKind::Final => "final",
@@ -510,9 +529,9 @@ impl Row {
 }
 
 /// A send id or an invoke id written a second time: its kind, the state
-/// that writes it, the transition whose actions hold it (`None` for the
+/// that writes it with its pre-order position, the transition whose actions hold it (`None` for the
 /// state's own content and for an invoke) and the id.
-type Repeat<'a> = (IdKind, &'a State, Option<usize>, &'a str);
+type Repeat<'a> = (IdKind, (usize, &'a State), Option<usize>, &'a str);
 
 /// The send ids and invoke ids written as values so far, and the ones
 /// written a second time, in document order. Also the send ids and cancel
@@ -550,6 +569,7 @@ fn check_semantics<'a>(
     let mut delays: Vec<(Option<usize>, &'a str)> = Vec::new();
     let mut ids = WrittenIds::default();
     for (i, node) in tree.nodes.iter().enumerate() {
+        sink.at(Some(i));
         let state = node.state;
         // White space in an id is the structural pass's to report.
         if white_space_in(&state.id).is_none()
@@ -610,7 +630,7 @@ fn check_semantics<'a>(
             rows.push(Row { delay, events });
         }
 
-        let past_bound = walk_actions(state, &mut stack, &mut delays, &mut ids, rule);
+        let past_bound = walk_actions((i, state), &mut stack, &mut delays, &mut ids, rule);
         for (transition, delay) in delays.drain(..) {
             sink.push(ScxmlError::InvalidDelay {
                 state: state.id.to_string(),
@@ -650,7 +670,7 @@ fn check_semantics<'a>(
             }
             if !ids.invokes.insert(id.as_str()) {
                 ids.repeated
-                    .push((IdKind::Invoke, state, None, id.as_str()));
+                    .push((IdKind::Invoke, (i, state), None, id.as_str()));
             }
         }
     }
@@ -736,17 +756,18 @@ fn for_each_action<'a>(
     }
 }
 
-/// One walk over the actions of `state` for three rules: it pushes onto
-/// `delays` each send delay, its value arm, that [`IsoDuration::parse`]
-/// refuses, with its transition (an expression is the caller's to
-/// evaluate); it records each send id written as a value in `ids`, a
+/// One walk over the actions of `state`, at the pre-order position `index`,
+/// for three rules: it pushes onto
+/// `delays` each send delay, its value arm, that is neither a CSS2 time nor
+/// an ISO 8601 duration, with its transition (an expression is the caller's
+/// to evaluate); it records each send id written as a value in `ids`, a
 /// repeat of one, and each send id and cancel `sendid`, written as a
 /// value, that `rule` refuses; and it returns the depth of the first action nested deeper
 /// than [`MAX_ACTION_DEPTH`] below a top-level action, which is always
 /// `MAX_ACTION_DEPTH + 1`, or `None` when every action lies within the
 /// bound, as `action_depth_past_bound` finds it.
 fn walk_actions<'a>(
-    state: &'a State,
+    (index, state): (usize, &'a State),
     stack: &mut ActionStack<'a>,
     delays: &mut Vec<(Option<usize>, &'a str)>,
     ids: &mut WrittenIds<'a>,
@@ -773,6 +794,7 @@ fn walk_actions<'a>(
                     .push((Field::SendId, transition, id.as_str(), c));
             }
             if let Some(ValueOrExpr::Value(delay)) = delay
+                && IsoDuration::parse_css_time(delay).is_err()
                 && IsoDuration::parse(delay).is_err()
             {
                 delays.push((transition, delay.as_str()));
@@ -781,7 +803,7 @@ fn walk_actions<'a>(
                 && !ids.sends.insert(id.as_str())
             {
                 ids.repeated
-                    .push((IdKind::Send, state, transition, id.as_str()));
+                    .push((IdKind::Send, (index, state), transition, id.as_str()));
             }
         }
     });
@@ -879,23 +901,20 @@ fn check_data_model(
     sink: &mut Sink,
 ) -> std::result::Result<(), Stop> {
     let mut seen: HashSet<&str> = HashSet::new();
-    let items =
-        chart
-            .datamodel
-            .items
-            .iter()
-            .map(|item| (None, item))
-            .chain(tree.nodes.iter().flat_map(|node| {
-                let state = node.state.id.as_str();
-                node.state
-                    .datamodel
-                    .items
-                    .iter()
-                    .map(move |item| (Some(state), item))
-            }));
+    let items = chart.datamodel.items.iter().map(|item| (None, item)).chain(
+        tree.nodes.iter().enumerate().flat_map(|(i, node)| {
+            let state = node.state.id.as_str();
+            node.state
+                .datamodel
+                .items
+                .iter()
+                .map(move |item| (Some((i, state)), item))
+        }),
+    );
     for (state, item) in items {
         let id = item.id.as_str();
-        let owner = || state.map(ToString::to_string);
+        sink.at(state.map(|(i, _)| i));
+        let owner = || state.map(|(_, id)| id.to_string());
         if id.is_empty() {
             sink.push(ScxmlError::UnsafeIdentifier {
                 context: Field::DataId,
@@ -933,7 +952,8 @@ fn report_repeated_ids(
     repeated: Vec<Repeat<'_>>,
     sink: &mut Sink,
 ) -> std::result::Result<(), Stop> {
-    for (kind, state, transition, id) in repeated {
+    for (kind, (i, state), transition, id) in repeated {
+        sink.at(Some(i));
         sink.push(ScxmlError::DuplicateId {
             kind,
             state: Some(state.id.to_string()),
@@ -974,11 +994,25 @@ fn warnings_in(order: &PreOrder<'_>) -> Vec<Warning> {
 /// order.
 fn warnings_of<'a>(states: impl Iterator<Item = &'a State>) -> Vec<Warning> {
     let mut out = Vec::new();
-    let mut rows: Vec<EventRow> = Vec::new();
-    let mut stack: ActionStack<'a> = Vec::new();
+    let mut scan = WarningScan::default();
     for state in states {
-        prefix_warnings(state, &mut rows, &mut out);
-        for_each_action(state, &mut stack, |action, transition, depth| {
+        scan.state(state, &mut out);
+    }
+    out
+}
+
+/// Scratch space of the warnings of one state after another.
+#[derive(Default)]
+struct WarningScan<'a> {
+    rows: Vec<EventRow>,
+    stack: ActionStack<'a>,
+}
+
+impl<'a> WarningScan<'a> {
+    /// The warnings of `state`, put at the end of `out`.
+    fn state(&mut self, state: &'a State, out: &mut Vec<Warning>) {
+        prefix_warnings(state, &mut self.rows, out);
+        for_each_action(state, &mut self.stack, |action, transition, depth| {
             let internal = match &action.kind {
                 ActionKind::Raise { .. } => true,
                 ActionKind::Send {
@@ -998,7 +1032,6 @@ fn warnings_of<'a>(states: impl Iterator<Item = &'a State>) -> Vec<Warning> {
             out.push(Warning::HistoryWithoutDefault(state.id.to_string()));
         }
     }
-    out
 }
 
 /// A transition with an event attribute that parses and a delay that
