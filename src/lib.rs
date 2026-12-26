@@ -125,7 +125,7 @@
 //! |---|---|---|
 //! | `xml` | yes | `parse_xml`, `parse::xml`, `sanitize::parse_untrusted`; with `export`, the XML exporter `export::xml`. Turns on `validate`. |
 //! | `json` | no | `parse_json`, `parse_json_with` (depth limit and byte bound of an `InputLimits`), `parse::json`, `sanitize::parse_json_untrusted`; the IR's JSON form (`ResolvedChart::to_json`, `to_json_string`, `from_json` and its forms) and `RESOLVED_CHART_SCHEMA`; with `export`, the JSON exporter `export::json`. Turns on `validate`. |
-//! | `validate` | yes | the `validate` module; `validate`, `validate_all`, `validate_report`, `validate_report_with_hash`; `validate_with`, `validate_all_with`, `validate_report_with` (the caller's depth limit) |
+//! | `validate` | yes | the `validate` module; `validate`, `validate_all`, `validate_report`, `validate_report_with_hash`; `validate_with`, `validate_all_with`, `validate_report_with` (the caller's depth limit); with a parser feature, `validate_all_within` (the depth limit and the bound on steps through history defaults of an `InputLimits`) |
 //! | `export` | yes | the `export` module (DOT, Mermaid, the state graph; XML and JSON with their parser features) and `flatten` |
 //! | `rkyv` | no | rkyv `Archive`, `Serialize` and `Deserialize` on the model and resolved types; `from_archived_bytes`, `from_archived_resolved_bytes`, their `_with` forms, `ArchiveLimits` |
 //! | `xstate` | no | XState v5 machine JSON: `parse_xstate`, `to_xstate` and the `xstate` module with `xstate::parse_xstate_untrusted`. Readers that also return what they dropped: `xstate::parse_xstate_with_warnings`, `xstate::parse_xstate_value_with_warnings`, `xstate::parse_xstate_with` (depth limit and byte bound of an `InputLimits`), `xstate::parse_xstate_value_with` (its depth limit). Writers: `xstate::to_xstate_with`, `xstate::to_xstate_value_with` (the caller's depth limit). Turns on `validate`. |
@@ -424,6 +424,8 @@ pub use resolve::{
 };
 pub use stats::{StatechartStats, stats};
 
+#[cfg(any(feature = "xml", feature = "json", feature = "xstate"))]
+pub use validate::validate_all_within;
 #[cfg(all(feature = "validate", feature = "xml"))]
 pub use validate::{Diagnosis, diagnose, validate_report_for_input};
 #[cfg(feature = "validate")]

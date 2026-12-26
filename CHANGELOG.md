@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-26
+
+### Breaking
+
+- None.
+
+### Added
+
+- The VS Code extension comes with `scxml-lsp` built in, in packages for Linux, macOS and Windows ([editors/vscode/README.md](editors/vscode/README.md)).
+- `validate_all_within` is `validate_all` under the limits of an `InputLimits`.
+
+### Fixed
+
+- The npm `chart.validate()` stops at `maxHistorySteps`, as `chart.check()` does.
+
 ## [0.5.0] - 2026-12-25
 
 ### Breaking
@@ -384,7 +399,8 @@ First public release. A W3C SCXML statechart library for Rust that parses, valid
 - **Benchmarks**: criterion benchmarks for parse, validate, export (DOT/XML/JSON), flatten, stats, diff, and rkyv (serialize/access/deserialize).
 - **Examples**: NPA approval, document lifecycle, settlement, parallel compliance checks.
 
-[Unreleased]: https://github.com/GnomesOfZurich/scxml/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/GnomesOfZurich/scxml/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/GnomesOfZurich/scxml/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/GnomesOfZurich/scxml/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/GnomesOfZurich/scxml/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/GnomesOfZurich/scxml/compare/v0.2.3...v0.3.0

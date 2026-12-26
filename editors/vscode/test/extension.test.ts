@@ -31,12 +31,19 @@ function host(answers: Found[], fail: { start?: boolean; dispose?: boolean } = {
 }
 
 test("a restart stops the running server before the next one starts", async () => {
-  const { host: h, events } = host([{ command: "a" }, { command: "b" }]);
+  const { host: h, events } = host([{ command: "a", source: "the PATH" }, { command: "b", source: "the PATH" }]);
   const control = new ServerControl(h);
   await Promise.all([control.restart(), control.restart()]);
   await control.stop();
   await control.stop();
   assert.deepEqual(events, ["start a", "started a", "stop a", "start b", "started b", "stop b"]);
+});
+
+test("the log names the server and where it came from", async () => {
+  const lines: string[] = [];
+  const { host: h } = host([{ command: "/mine/scxml-lsp", source: "the setting scxml.server.path" }]);
+  await new ServerControl({ ...h, log: (line) => lines.push(line) }).restart();
+  assert.deepEqual(lines, ["Starting /mine/scxml-lsp, from the setting scxml.server.path"]);
 });
 
 test("a missing server is reported once and starts nothing", async () => {
@@ -46,7 +53,7 @@ test("a missing server is reported once and starts nothing", async () => {
 });
 
 test("a server that fails to start or to stop does not block a restart", async () => {
-  const { host: h, events } = host([{ command: "a" }, { command: "b" }], { start: true, dispose: true });
+  const { host: h, events } = host([{ command: "a", source: "the PATH" }, { command: "b", source: "the PATH" }], { start: true, dispose: true });
   const control = new ServerControl(h);
   await control.restart();
   await control.restart();
@@ -58,7 +65,7 @@ test("a server that never answers the start does not block a restart or a stop",
   const commands = ["silent", "silent too", "well"].values();
   const control = new ServerControl(
     {
-      find: () => ({ command: commands.next().value ?? "" }),
+      find: () => ({ command: commands.next().value ?? "", source: "the PATH" }),
       open: (command) => ({
         start: () => (events.push(`start ${command}`), command === "well" ? Promise.resolve() : new Promise(() => {})),
         dispose: async () => void events.push(`stop ${command}`),

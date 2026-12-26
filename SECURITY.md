@@ -51,7 +51,7 @@ The threats it mitigates:
 |--------|------------|
 | XML bombs (XXE, billion laughs, entity expansion) | The reader expands no entity: a reference other than a character reference or one of XML's five predefined entities is an error. `parse_untrusted` refuses any DOCTYPE. |
 | Memory exhaustion (oversized input) | The byte and count bounds above (by default 1 MB, 10,000 states, 100,000 transitions), applied while the input is read, and a bound on what `resolve` builds. |
-| Long validation (history states whose defaults share or chain long lists) | The untrusted readers stop at `max_history_steps`. Validation and `resolve` without limits do not stop, and their time grows with the square of such a chart, or faster. |
+| Long validation (history states whose defaults share or chain long lists) | The untrusted readers stop at `max_history_steps`. Validation and `resolve` without limits do not stop, and their time grows with the square of such a chart, or faster. So can the memory of `validate_all`: an invalid chart of 1 MB can take about 2 GB. |
 | Stack overflow (deep nesting) | The depth and action bounds above (`max_depth` 20 by default). Readers, walkers, writers, checks and drops keep their own stacks. |
 | Identifier injection | State ids, event names, guard names, targets, action names and data item ids hold only `A-Z a-z 0-9 _ - . :`. Free-form fields (expressions, URIs, labels) refuse control characters. |
 | Export injection | The writers refuse a chart their readers would read as another. DOT and Mermaid escape every name and text. |
@@ -63,7 +63,8 @@ the security boundary.
 
 The npm `Chart.fromXml`, `Chart.fromJson` and `Chart.fromXstate` refuse
 input over a limit or with unsafe text, but do not validate: `chart.check()`
-runs the checks of the untrusted entries.
+runs the checks of the untrusted entries, and `chart.validate()` lists every
+error under the chart's `maxDepth` and `maxHistorySteps`.
 
 `compose::compose` applies no limits: its chart is two levels deeper than
 its deepest part and holds every part's states, so run `sanitize::check` on

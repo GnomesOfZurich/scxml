@@ -42,7 +42,7 @@ export class ServerControl {
         this.#host.showProblem(found.problem);
         return;
       }
-      this.#host.log(`Starting ${found.command}`);
+      this.#host.log(`Starting ${found.command}, from ${found.source}`);
       this.#session = this.#host.open(found.command);
       await this.#start(this.#session);
     });

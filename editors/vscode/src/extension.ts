@@ -10,6 +10,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const running = new ServerControl({
     find: () =>
       findServer(configuredPath(vscode.workspace.getConfiguration("scxml").inspect("server.path")), {
+        extension: context.extensionPath,
         searchPath: process.env["PATH"],
         platform: process.platform,
       }),

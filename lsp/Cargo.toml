@@ -1,7 +1,8 @@
 # The language server of the scxml library: a native binary that speaks the
 # Language Server Protocol over standard input and output. The crate is not
-# published to crates.io, and it has its own version: it is not part of the
-# release of the library and the npm package.
+# published to crates.io, and it has its own version. A release carries the
+# binary, built from this crate, in the packages of the VS Code extension
+# (.github/workflows/vscode-extension.yml), which have the library's version.
 #
 # rust-version is the library's, so that the resolver picks releases that
 # build on it.

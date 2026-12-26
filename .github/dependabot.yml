@@ -45,7 +45,8 @@ updates:
       default-days: 7
 
   # The VS Code extension, pinned exactly in package.json and bun.lock. The types of VS Code stay at the oldest release the
-  # extension supports (engines.vscode).
+  # extension supports (engines.vscode), and those of bun at the version ci.yml
+  # runs the tests with (bun-version).
   - package-ecosystem: bun
     directory: "/editors/vscode"
     target-branch: release/next
@@ -55,3 +56,4 @@ updates:
       default-days: 7
     ignore:
       - dependency-name: "@types/vscode"
+      - dependency-name: "@types/bun"
