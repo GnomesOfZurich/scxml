@@ -1,0 +1,266 @@
+name: Publish the VS Code extension to Open VSX
+run-name: Publish the VS Code extension ${{ inputs.tag }} to Open VSX
+
+# Publishes the packages of a GitHub release to Open VSX, under the
+# publisher `gnomes`. It is started by hand from main, after release.yml has
+# attached the packages (vscode-extension.yml builds and checks them):
+#
+#   gh workflow run vscode-publish.yml -f tag=vX.Y.Z
+#
+#   1. settings refuses a tag that is not vX.Y.Z, and the environment
+#      `open-vsx` when it has no required reviewer or admits other refs than
+#      main and tags v*. GitHub makes an environment a job names when there
+#      is none, with no rule, so this is checked before a job names it.
+#   2. publish waits for a maintainer's approval of the deployment to
+#      `open-vsx`. It builds nothing and runs no dependency's code: it
+#      downloads the release's eight packages, checks their sums, and
+#      requires for each an attestation that release.yml made for this tag.
+#      Only then does a step hold the environment's secret.
+#   3. That step posts every package the registry does not hold, the one
+#      without a server last, as the ovsx client does. Open VSX makes a
+#      version visible some time after its upload, so the step then asks for
+#      each until it is there, 15 minutes at most, and compares the file the
+#      registry names for it with the release's, byte for byte.
+#
+# A run that stopped part-way is completed by running it again: what the
+# registry holds is not posted again, only compared, and nothing is replaced.
+#
+# The token reaches curl in a configuration on its standard input: it is in
+# no argument, no URL and no file. A registry whose version cannot be read,
+# or that is older than 1.3.0 and reads tokens from the URL only, is refused.
+#
+# One-time setup by the owner (https://github.com/eclipse-openvsx/openvsx/wiki/Publishing-Extensions):
+# an account at eclipse.org that names the GitHub account in its field
+# "GitHub Username"; a login at open-vsx.org with that GitHub account, from
+# its profile page "Log in with Eclipse", and the Eclipse publisher agreement
+# signed there (without it an upload is refused); an access token from the
+# settings there; the namespace `gnomes`, made with `ovsx create-namespace`.
+# Here: the environment `open-vsx` with a required reviewer, its deployment
+# branches set to `main`, and the token as its secret OPEN_VSX_TOKEN.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag whose packages are published, vX.Y.Z.
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: vscode-publish
+  cancel-in-progress: false
+
+jobs:
+  settings:
+    name: Check the tag and the environment
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read   # read the environment's protection rules
+    steps:
+      - name: The input is a release tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          if ! [[ "$TAG" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
+            echo "::error::refused: '$TAG' is not a release tag vX.Y.Z"
+            exit 1
+          fi
+          echo "OK: $TAG"
+      - name: The environment needs a reviewer and admits main and release tags only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          environment=$(gh api "repos/${GITHUB_REPOSITORY}/environments/open-vsx") || {
+            echo "::error::refused: the environment open-vsx does not exist or cannot be read; create it with a required reviewer, main as its one deployment branch and the secret OPEN_VSX_TOKEN"
+            exit 1
+          }
+          reviewers=$(jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length' <<<"$environment")
+          if [ "$reviewers" -lt 1 ]; then
+            echo "::error::refused: the environment open-vsx has no required reviewer"
+            exit 1
+          fi
+          if [ "$(jq -r '.deployment_branch_policy.custom_branch_policies // false' <<<"$environment")" != true ]; then
+            echo "::error::refused: the environment open-vsx admits more than main and tags v*; set its deployment branches and tags to selected ones, main"
+            exit 1
+          fi
+          policies=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/environments/open-vsx/deployment-branch-policies" \
+            --jq '.branch_policies[] | "\(.type // "branch") \(.name)"')
+          if [ -z "$policies" ] || grep -qvE '^(branch main$|tag v)' <<<"$policies"; then
+            echo "::error::refused: the environment open-vsx admits main and tags v* only; its policies are: $(tr '\n' ';' <<<"$policies")"
+            exit 1
+          fi
+          echo "OK: open-vsx has a required reviewer and admits $(tr '\n' ';' <<<"$policies")"
+
+  publish:
+    name: Publish to Open VSX
+    needs: settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: open-vsx
+    permissions:
+      contents: read       # read the release's files
+      attestations: read   # read their attestations
+    env:
+      REGISTRY: https://open-vsx.org
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Download the release's packages and check their sums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/packages"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/packages" \
+            --pattern '*.vsix' --pattern 'SHA256SUMS-vscode'
+          cd "$RUNNER_TEMP/packages"
+          sha256sum --check --strict SHA256SUMS-vscode
+          count=$(find . -maxdepth 1 -name '*.vsix' | wc -l)
+          listed=$(grep -c '\.vsix$' SHA256SUMS-vscode)
+          if [ "$count" -ne 8 ] || [ "$listed" -ne 8 ]; then
+            echo "::error::refused: $count packages and $listed sums, not 8 and 8"
+            exit 1
+          fi
+          echo "OK: 8 packages, every sum as the release records it"
+
+      - name: Each package is attested by the release of this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          for file in "$RUNNER_TEMP"/packages/*.vsix; do
+            if ! gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --source-ref "refs/tags/${TAG}" \
+                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"; then
+              echo "::error::refused: ${file##*/} has no attestation of release.yml for ${TAG}"
+              exit 1
+            fi
+          done
+
+      - name: Publish each package the registry does not hold yet, and compare what it serves
+        env:
+          OPEN_VSX_TOKEN: ${{ secrets.OPEN_VSX_TOKEN }}
+        run: |
+          set -euo pipefail
+          # The token is written into a line of curl's configuration.
+          if ! [[ "$OPEN_VSX_TOKEN" =~ ^[A-Za-z0-9._~+/=-]+$ ]]; then
+            echo "::error::refused: the environment open-vsx has no secret OPEN_VSX_TOKEN that is an access token"
+            exit 1
+          fi
+          version=${TAG#v}
+          answer="$RUNNER_TEMP/answer"
+          # printable FILE: the first 300 printable bytes of an answer.
+          printable() { LC_ALL=C tr -cd '[:print:]' <"$1" | cut -c 1-300; }
+          # lookup TARGET: whether the registry shows this version for the
+          # target: yes (its metadata is then in $answer), no, or the status
+          # it answers instead.
+          lookup() {
+            local status
+            : >"$answer"
+            status=$(curl -sS --max-time 60 -o "$answer" -w '%{http_code}' "$REGISTRY/api/gnomes/scxml/$1/$version") || status=none
+            case "$status" in
+              200)
+                if jq -e --arg target "$1" --arg version "$version" \
+                     '.targetPlatform == $target and .version == $version' "$answer" > /dev/null 2>&1; then echo yes; else echo no; fi ;;
+              404) echo no ;;
+              *) echo "$status" ;;
+            esac
+          }
+          # target_of FILE: the target a package's name gives it.
+          target_of() {
+            local target=${1#scxml-}
+            target=${target%"$version.vsix"}
+            target=${target%-}
+            echo "${target:-universal}"
+          }
+
+          : >"$answer"
+          curl -sS --max-time 60 --retry 3 -o "$answer" "$REGISTRY/api/version" || true
+          registry=$(jq -r '.version // "" | tostring' "$answer" 2> /dev/null | sed -nE 's/^v?([0-9]+[.][0-9]+[.][0-9]+).*/\1/p') || registry=""
+          if [ -z "$registry" ]; then
+            echo "::error::refused: the version of $REGISTRY could not be read, so it is not known to take a token in a header; it answered: $(printable "$answer")"
+            exit 1
+          fi
+          if [ "$(printf '%s\n' 1.3.0 "$registry" | sort -V | head -n 1)" != 1.3.0 ]; then
+            echo "::error::refused: $REGISTRY is version $registry, and before 1.3.0 a registry reads a token from the URL only"
+            exit 1
+          fi
+
+          # Every package is the tag's, for the target its name gives.
+          cd "$RUNNER_TEMP/packages"
+          files=""
+          for file in *.vsix; do
+            identity=$(unzip -p "$file" extension.vsixmanifest | grep -o '<Identity[^>]*')
+            packed=$(sed -n 's/.* Version="\([^"]*\)".*/\1/p' <<<"$identity")
+            target=$(sed -n 's/.* TargetPlatform="\([^"]*\)".*/\1/p' <<<"$identity")
+            if [ "$packed" != "$version" ] || [ "${target:-universal}" != "$(target_of "$file")" ]; then
+              echo "::error::refused: $file is version $packed for ${target:-universal}, and the tag is $TAG"
+              exit 1
+            fi
+            if [ -n "$target" ]; then files="$files $file"; fi
+          done
+          files="$files scxml-$version.vsix"
+
+          for file in $files; do
+            target=$(target_of "$file")
+            shown=$(lookup "$target")
+            if [ "$shown" = yes ]; then
+              echo "$file: Open VSX holds it already"
+              continue
+            elif [ "$shown" != no ]; then
+              echo "::error::refused: Open VSX answered $shown for gnomes.scxml $target $version: $(printable "$answer")"
+              exit 1
+            fi
+            : >"$answer"
+            status=$(printf 'header = "Authorization: Bearer %s"\n' "$OPEN_VSX_TOKEN" \
+              | curl -sS --max-time 300 --config - -H 'Content-Type: application/octet-stream' \
+                  --data-binary "@$file" -o "$answer" -w '%{http_code}' "$REGISTRY/api/-/publish") || status=none
+            if [[ "$status" = 2?? ]] && jq -e '.namespace == "gnomes" and .name == "scxml"' "$answer" > /dev/null 2>&1; then
+              echo "$file: posted"
+            elif grep -qE "is already published([.]|, but currently isn't active)" "$answer"; then
+              echo "$file: already published, and not visible yet"
+            else
+              echo "::error::refused: Open VSX answered $status to the upload of $file: $(printable "$answer")"
+              exit 1
+            fi
+          done
+
+          # 45 rounds, 20 seconds apart: 15 minutes.
+          waiting=$files
+          for round in $(seq 1 45); do
+            left=""
+            for file in $waiting; do
+              target=$(target_of "$file")
+              if [ "$(lookup "$target")" != yes ]; then
+                left="$left $file"
+                continue
+              fi
+              url=$(jq -r '.files.download // ""' "$answer")
+              if [[ "$url" != "$REGISTRY"/* ]]; then
+                echo "::error::refused: Open VSX names a download of $file that is not its own: ${url:0:300}"
+                exit 1
+              fi
+              if ! curl -sS --fail --globoff --max-time 300 -L -o "$RUNNER_TEMP/served.vsix" "$url"; then
+                left="$left $file"
+                continue
+              fi
+              if ! cmp -s "$file" "$RUNNER_TEMP/served.vsix"; then
+                echo "::error::refused: what Open VSX serves for $target $version is not the release's file $file"
+                exit 1
+              fi
+              echo "OK: $file ($target) is on Open VSX, the same bytes as the release's"
+            done
+            waiting=$left
+            if [ -z "$waiting" ]; then
+              echo "OK: Open VSX serves the eight packages of $TAG"
+              exit 0
+            fi
+            echo "round $round: not visible yet:$waiting"
+            sleep 20
+          done
+          echo "::error::refused: after 15 minutes Open VSX does not show:$waiting. What was posted stays; run this again later, which posts nothing twice and compares the rest"
+          exit 1

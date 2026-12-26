@@ -440,6 +440,53 @@ fn the_constructors_accept_a_draft_and_validate_lists_its_errors() {
     assert_eq!(read_xml(SIMPLE_XML).validate(), Vec::new());
 }
 
+/// A draft whose first transition leads to no state, and whose history
+/// states below take two steps through their defaults for every list that
+/// names one. The constructors' resolve pass stops at the first fault and
+/// counts no step, so they accept the draft under a bound of one step, and
+/// validation of the whole chart meets the bound.
+const HISTORY_DRAFT_XML: &str = r#"<scxml xmlns="http://www.w3.org/2005/07/scxml" version="1.0" initial="x">
+    <state id="x"><transition event="go" target="nowhere"/></state>
+    <state id="p">
+        <history id="h"><transition target="g"/></history>
+        <history id="g"><transition target="a"/></history>
+        <state id="a"><transition event="go" target="h"/></state>
+    </state>
+</scxml>"#;
+
+#[test]
+fn validate_stops_at_the_callers_bound_on_history_steps() {
+    let few = Some(r#"{"maxHistorySteps":1}"#);
+    let xml = Chart::from_xml(HISTORY_DRAFT_XML, few).unwrap_or_else(|e| panic!("fromXml: {e}"));
+    let json = xml.to_json().unwrap_or_else(|e| panic!("toJson: {e}"));
+    let from_json = Chart::from_json(&json, few).unwrap_or_else(|e| panic!("fromJson: {e}"));
+    for (entry, chart) in [("fromXml", &xml), ("fromJson", &from_json)] {
+        let errors = chart.validate();
+        let kinds: Vec<&str> = errors.iter().map(|e| e.kind).collect();
+        assert_eq!(
+            kinds,
+            ["UnknownTarget", "LimitExceeded"],
+            "{entry}: {errors:?}"
+        );
+        assert!(
+            errors[1].message.contains("steps through history defaults"),
+            "{entry}: {errors:?}"
+        );
+    }
+    // The bound is the caller's: by default the same draft lists its
+    // errors in full, as `validateXml` does.
+    let errors = read_xml(HISTORY_DRAFT_XML).validate();
+    assert!(
+        errors.iter().all(|e| e.kind != "LimitExceeded"),
+        "{errors:?}"
+    );
+    let listed = Chart::validate_xml(HISTORY_DRAFT_XML, few).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        listed.iter().map(|e| e.kind).collect::<Vec<_>>(),
+        xml.validate().iter().map(|e| e.kind).collect::<Vec<_>>()
+    );
+}
+
 #[test]
 fn check_refuses_what_the_untrusted_entries_refuse() {
     let limits = scxml::sanitize::InputLimits::default();

@@ -2,7 +2,7 @@
   "name": "scxml",
   "displayName": "SCXML",
   "description": "Diagnostics, outline, navigation, rename, hover and completion for W3C SCXML statecharts.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "publisher": "gnomes",
   "icon": "images/icon.png",
@@ -16,6 +16,10 @@
     "url": "https://github.com/GnomesOfZurich/scxml.git",
     "directory": "editors/vscode"
   },
+  "homepage": "https://github.com/GnomesOfZurich/scxml/blob/main/editors/vscode/README.md",
+  "bugs": {
+    "url": "https://github.com/GnomesOfZurich/scxml/issues"
+  },
   "categories": [
     "Programming Languages",
     "Linters"
@@ -24,7 +28,11 @@
     "scxml",
     "statechart",
     "state machine",
-    "w3c"
+    "harel",
+    "w3c",
+    "xml",
+    "workflow",
+    "language server"
   ],
   "engines": {
     "vscode": "^1.91.0"
@@ -37,7 +45,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "The language server starts from your own settings or the PATH, never from a path the workspace gives.",
+      "description": "The language server starts from your own settings, the extension's own folder or the PATH, never from a path the workspace gives.",
       "restrictedConfigurations": [
         "scxml.server.path"
       ]
@@ -78,7 +86,7 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "markdownDescription": "The full path of the `scxml-lsp` binary. Empty: the `scxml-lsp` on the `PATH`. After a change, run **SCXML: Restart Language Server**."
+          "markdownDescription": "The full path of the `scxml-lsp` binary. Empty: the server bundled with the extension, or else the `scxml-lsp` on the `PATH`. After a change, run **SCXML: Restart Language Server**."
         }
       }
     },
@@ -100,7 +108,8 @@
     "build": "bun build ./src/extension.ts --target=node --format=cjs --external=vscode --outfile=out/extension.js",
     "test": "bun test",
     "test:vscode": "bun run build && bun scripts/test-in-vscode.mjs",
-    "pack": "bun run check && bun scripts/pack.mjs"
+    "pack": "bun run check && bun scripts/pack.mjs",
+    "check-package": "bun scripts/check-package.mjs"
   },
   "dependencies": {
     "vscode-languageclient": "12.0.0"
@@ -109,7 +118,7 @@
     "@types/bun": "1.3.14",
     "@types/vscode": "1.91.0",
     "@vscode/vsce": "4.1.1",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vscode-languageserver-protocol": "3.18.7"
   },
   "trustedDependencies": []

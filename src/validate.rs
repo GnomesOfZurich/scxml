@@ -400,6 +400,46 @@ pub fn validate_all_with(chart: &Statechart, max_depth: Depth) -> Vec<ScxmlError
     collect_errors(chart, &PreOrder::new(chart), max_depth)
 }
 
+/// [`validate_all_with`] under the depth limit of `limits`, with the steps
+/// through the defaults of history states bounded by its
+/// [`max_history_steps`](crate::sanitize::InputLimits::max_history_steps),
+/// as the untrusted readers bound them: the rules on the lists of `initial`
+/// and `target` follow those defaults, and a chart that needs more steps
+/// than the bound ends the list, where the rules stopped, with
+/// [`LimitExceeded`](ScxmlError::LimitExceeded) of
+/// [`Limit::HistorySteps`]. With `usize::MAX` as the bound it is
+/// `validate_all_with` at the depth limit of `limits`.
+///
+/// ```rust
+/// use scxml::model::{HistoryKind, State, Statechart, Transition};
+/// use scxml::sanitize::InputLimits;
+/// use scxml::{Limit, ScxmlError, validate_all_within};
+///
+/// // Entering `h` takes two steps through defaults: to `g`, then to `a`.
+/// let mut h = State::history("h", HistoryKind::Shallow);
+/// h.transitions.push(Transition::eventless("g"));
+/// let mut g = State::history("g", HistoryKind::Shallow);
+/// g.transitions.push(Transition::eventless("a"));
+/// let mut a = State::atomic("a");
+/// a.transitions.push(Transition::new("go", "h"));
+/// let chart = Statechart::new("p", vec![State::compound("p", "a", vec![h, g, a])]);
+///
+/// assert_eq!(validate_all_within(&chart, &InputLimits::default()), Vec::new());
+/// let one = InputLimits::default().with_max_history_steps(1);
+/// assert_eq!(
+///     validate_all_within(&chart, &one),
+///     vec![ScxmlError::LimitExceeded { what: Limit::HistorySteps, limit: 1, actual: 2 }]
+/// );
+/// ```
+#[cfg(any(feature = "xml", feature = "json", feature = "xstate"))]
+pub fn validate_all_within(
+    chart: &Statechart,
+    limits: &crate::sanitize::InputLimits,
+) -> Vec<ScxmlError> {
+    let order = PreOrder::new(chart).with_max_history_steps(limits.max_history_steps());
+    collect_errors(chart, &order, limits.max_depth())
+}
+
 /// Every rule, once, in the order both [`validate`] and [`validate_all`]
 /// report them, with the depth limit `max_depth`, over the states of
 /// `order`, the chart's states in pre-order.

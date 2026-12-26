@@ -114,9 +114,11 @@ impl Chart {
     }
 
     /// Every validation error of the chart under the depth limit it was
-    /// read with, empty when it is valid.
+    /// read with, up to its bound on the steps through history defaults
+    /// (`maxHistorySteps`), past which the list ends with that refusal, as
+    /// [`validate_xml`](Self::validate_xml) does; empty when it is valid.
     pub fn validate(&self) -> Vec<Failure> {
-        scxml::validate_all_with(&self.chart, self.limits.input.max_depth())
+        scxml::validate_all_within(&self.chart, &self.limits.input)
             .iter()
             .map(Failure::from)
             .collect()

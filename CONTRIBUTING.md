@@ -132,7 +132,8 @@ gives both). Bless, then remove the marker before the release:
    stays and is then empty, add the heading `## [X.Y.Z] - YYYY-MM-DD` over
    the entries, dated the day the pull request is merged, and turn its link
    reference at the end of the file into `[X.Y.Z]`, the comparison
-   of the previous tag with `vX.Y.Z`.
+   of the previous tag with `vX.Y.Z`. In editors/vscode/CHANGELOG.md, when
+   it has an `## Unreleased` heading, that heading becomes `## X.Y.Z`.
 2. Open the release pull request from `release/next` into `main` and merge
    it as one squashed commit.
 3. `tag.yml` checks that Cargo.toml, wasm/Cargo.toml and CHANGELOG.md
@@ -143,15 +144,32 @@ gives both). Bless, then remove the marker before the release:
    It runs all of `ci.yml` and the semver check on the tagged commit,
    packages the crate and the npm package once with two SBOMs (library and
    bindings), builds the npm package a second time independently and
-   requires the same bytes, attests the files, and waits for a maintainer's
-   approval.
-5. After the approval it publishes the crate to crates.io. After a second
+   requires the same bytes, and waits for a maintainer's approval. After it
+   the crate, the npm package and the SBOMs are attested.
+5. It then publishes the crate to crates.io. After a second
    approval, once crates.io holds the attested crate, it publishes the npm
    package. Both use trusted publishing (no stored token) and skip a registry
    that already has the version, so a re-run completes a release that
    stopped part-way. It attaches the files to the GitHub release and brings
    `release/next` level with `main`. To re-run a release:
    `gh workflow run release.yml --ref vX.Y.Z`.
+6. Beside this, the same run builds the packages of the VS Code extension
+   (`vscode-extension.yml`: one per platform with the language server,
+   built and started on a runner of that platform, and one without a
+   server), attests them after the approval and attaches them with their
+   sums, `SHA256SUMS-vscode`, to the GitHub release. The crate and the npm
+   package do not wait for them. When one of these jobs fails, re-run the
+   failed jobs of the same run, `gh run rerun <run id> --failed`: another
+   run builds packages of other bytes and does not mix them with the ones
+   the release holds.
+7. To publish the extension to [Open VSX](https://open-vsx.org) under the
+   publisher `gnomes`, start `vscode-publish.yml` by hand with the tag,
+   `gh workflow run vscode-publish.yml -f tag=vX.Y.Z`, and approve its
+   deployment to the environment `open-vsx`. It checks the sums and the
+   attestations of the release's packages, posts each one the registry does
+   not hold, waits until the registry shows them and compares what it serves
+   with the release's files. The owner sets the account, the namespace, the
+   environment and its secret up once, as the head of that file lists.
 
 A dry run is the release run with the approval rejected: the packages, the
 SBOMs and the independent npm build run, nothing is attested or published,

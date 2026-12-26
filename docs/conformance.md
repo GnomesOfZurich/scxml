@@ -2,6 +2,8 @@
 
 Each normative statement (must, must not, should) of sections 3 to 6 of the [W3C SCXML Recommendation](https://www.w3.org/TR/2015/REC-scxml-20150901/), one row each, and each procedure of Appendix D, which is informative. Required attributes and the attributes that exclude each other count as statements.
 
+The [errata](https://www.w3.org/2015/08/scxml-errata.html) of the Recommendation, last updated on 28 December 2016 and read on 25 December 2026, list seven entries, all editorial. None changes a statement below. The one in sections 3 to 6 corrects an example in 3.12.1: `errOr.send`, with a capital letter, does not match the descriptor `error`.
+
 | Status | Meaning |
 |---|---|
 | crate | The crate meets it. For a constraint on documents: the crate refuses a document that breaks it. |

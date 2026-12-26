@@ -59,6 +59,17 @@ name: Release
 # refuses to replace a file the release already holds with a different
 # one), and level brings release/next level with main.
 #
+# Beside these steps, extension calls vscode-extension.yml for the packages
+# of the VS Code extension: one per platform with the language server,
+# built and checked on a runner of that platform, and one without a server.
+# After the approval of step 5 attest-extension attests the eight packages,
+# and attach-extension adds them with their sums to the GitHub release that
+# release made. No job of the crate, the npm package or the GitHub release
+# waits for them: when a runner of one platform fails, the release is made
+# without the extension's packages, and re-running the failed jobs of the
+# same run adds them. Publishing the extension to Open VSX is the separate
+# workflow vscode-publish.yml, started by hand.
+#
 # A tag's run uses this file as the tagged commit has it. Steps 1 to 4
 # therefore bind a tag on a commit that carries this workflow, and say
 # nothing about a tag someone put on a commit with another release.yml: the
@@ -283,6 +294,19 @@ jobs:
     with:
       ref: ${{ needs.verify.outputs.sha }}
 
+  # The packages of the VS Code extension, one per platform with the
+  # language server built for it and one without, each checked on a runner
+  # of its platform. Only attest-extension and attach-extension wait for
+  # it, so a platform's failure stops neither the crate nor the npm package.
+  extension:
+    name: VS Code extension packages
+    needs: verify
+    permissions:
+      contents: read
+    uses: $/.github/workflows/vscode-extension.yml
+    with:
+      ref: ${{ needs.verify.outputs.sha }}
+
   semver:
     name: Semver against the previous release
     needs: verify
@@ -336,11 +360,13 @@ jobs:
   # its download cache is not empty afterwards).
   #
   # rust-toolchain.toml names the stable channel, which moves to each new
-  # release. The release it resolves to here builds every file of the run,
-  # and the job hands it on as an exact release (X.Y.Z, read from rustc
-  # --version): rebuild-npm builds with it again and publish-crate packages
-  # and publishes with it, so a stable released while the run waits for its
-  # approvals changes nothing that is built, signed or published.
+  # release. The release it resolves to here builds the crate, the npm
+  # package and the SBOMs, and the job hands it on as an exact release
+  # (X.Y.Z, read from rustc --version): rebuild-npm builds with it again and
+  # publish-crate packages and publishes with it, so a stable released while
+  # the run waits for its approvals changes nothing that is built, signed or
+  # published. The extension's packages are built apart, each job of
+  # vscode-extension.yml on the stable of its own day.
   package:
     name: Package the crate, the npm package and the SBOMs
     needs: [verify, ci, semver]
@@ -368,7 +394,7 @@ jobs:
             exit 1
           fi
           echo "release=$release" >> "$GITHUB_OUTPUT"
-          echo "OK: every file of this run is built by ${found}."
+          echo "OK: the crate, the npm package and the SBOMs of this run are built by ${found}."
       - name: Install wasm-pack, the wasm-bindgen CLI and cargo-cyclonedx
         run: cargo install --locked wasm-pack@0.15.1 wasm-bindgen-cli@0.2.130 cargo-cyclonedx@0.5.10
       - name: The wasm-bindgen CLI is the version Cargo.lock locks
@@ -474,7 +500,9 @@ jobs:
           fi
           sbom scxml.cdx.json sbom.cdx.json
           sbom "$1" sbom-wasm.cdx.json
-          # The language server in lsp/ is not released, so its SBOM is dropped.
+          # The language server in lsp/ is not published to crates.io; it is
+          # shipped in the extension's packages, which carry its notices and
+          # no SBOM, so its SBOM is dropped.
           rm -f -- lsp/*.cdx.json
 
       - name: Record the sums of the files
@@ -1284,6 +1312,129 @@ jobs:
               echo "OK: ${name} added to the release"
             fi
           done
+
+  # The extension's packages have an attestation of their own, so that the
+  # one of the crate and the npm package keeps its four subjects.
+  # vscode-publish.yml publishes a package only when this workflow attested
+  # it for the release's tag.
+  attest-extension:
+    name: Attest the extension's packages
+    needs: [approve, extension]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write       # the OIDC token for keyless signing
+      attestations: write   # store the attestation
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vscode-packages
+          path: vscode
+      - name: Attest the eight packages
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: vscode/*.vsix
+      - name: The subjects of the attestation
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          signed=$(jq -er '.dsseEnvelope.payload' "$BUNDLE" | base64 -d | jq -er '.subject[].digest.sha256' | sort)
+          held=$(sha256sum -- vscode/*.vsix | cut -d ' ' -f 1 | sort)
+          if [ "$signed" != "$held" ] || [ "$(wc -l <<<"$signed")" -ne 8 ]; then
+            echo "::error::refused: the attestation does not name exactly the eight packages"
+            exit 1
+          fi
+          echo "OK: the eight packages are attested"
+
+  # The packages are not built to the same bytes twice, so the release
+  # carries those of one run: a missing file is added when the ones there
+  # are this run's, a complete attested set of an earlier run is kept, and
+  # anything else ends the job by name with nothing replaced.
+  attach-extension:
+    name: Attach the extension's packages
+    needs: [verify, release, extension, attest-extension]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write      # attach the packages to the GitHub release
+      attestations: read   # read the attestation of packages the release holds
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vscode-packages
+          path: vscode
+      - name: Add the packages to the GitHub release, or check the ones there
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          SHA: ${{ needs.verify.outputs.sha }}
+        run: |
+          set -eu
+          object=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '"\(.object.type) \(.object.sha)"')
+          kind=${object%% *}
+          at=${object#* }
+          while [ "$kind" = tag ]; do
+            object=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${at}" --jq '"\(.object.type) \(.object.sha)"')
+            kind=${object%% *}
+            at=${object#* }
+          done
+          if [ "$at" != "$SHA" ]; then
+            echo "::error::refused: ${TAG} on GitHub is now ${at}, and this run built ${SHA}; no package is attached"
+            exit 1
+          fi
+          # whole DIR: DIR holds eight packages and the sums of exactly these.
+          whole() (
+            cd "$1"
+            [ -f SHA256SUMS-vscode ] && sha256sum --check --strict --quiet SHA256SUMS-vscode || exit 1
+            here=$(printf '%s\n' *.vsix | sort)
+            [ "$(sed 's/^[0-9a-f]*  //' SHA256SUMS-vscode | sort)" = "$here" ] && [ "$(wc -l <<<"$here")" -eq 8 ]
+          )
+          if ! whole vscode; then
+            echo "::error::refused: this run's packages are not eight packages with their sums"
+            exit 1
+          fi
+          held="$RUNNER_TEMP/held-packages"
+          mkdir -p "$held"
+          if ! gh release download "$TAG" --dir "$held" --pattern '*.vsix' --pattern SHA256SUMS-vscode 2> "$RUNNER_TEMP/packages.err" \
+             && ! grep -qi 'no assets' "$RUNNER_TEMP/packages.err"; then
+            echo "::error::refused: the packages on the release of ${TAG} could not be read: $(head -c 300 "$RUNNER_TEMP/packages.err")"
+            exit 1
+          fi
+          other=""
+          for f in vscode/*.vsix vscode/SHA256SUMS-vscode; do
+            name=${f##*/}
+            if [ -f "$held/$name" ] && ! cmp -s "$f" "$held/$name"; then
+              other="$other $name"
+            fi
+          done
+          if [ -z "$other" ]; then
+            for f in vscode/*.vsix vscode/SHA256SUMS-vscode; do
+              name=${f##*/}
+              if [ -f "$held/$name" ]; then
+                echo "OK: ${name} is on the release already, the same bytes"
+              else
+                gh release upload "$TAG" "$f"
+                echo "OK: ${name} added to the release"
+              fi
+            done
+            exit 0
+          fi
+          attested() {
+            for f in "$held"/*.vsix; do
+              gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" --source-ref "refs/tags/${TAG}" \
+                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" > /dev/null || return 1
+            done
+          }
+          if whole "$held" && attested; then
+            echo "OK: the release of ${TAG} holds the eight packages of an earlier run, their sums agree and each is attested; they stay"
+            exit 0
+          fi
+          echo "::error::refused: the release of ${TAG} holds other files than this run built, and they are no complete attested set:${other}. Nothing was replaced. Two runs do not build the same bytes: re-run the failed job of the run that attached the first of them (gh run rerun <run id> --failed), which adds the rest of its own."
+          exit 1
 
   # After a release from main, release/next starts from the released commit.
   # If nothing landed on release/next since the release pull request was

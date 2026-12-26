@@ -1,6 +1,6 @@
 [package]
 name = "scxml"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "W3C SCXML statechart library: parse, validate, resolve, export, interpret and generate Rust code for Harel statecharts. Framework-agnostic, WASM-ready, rkyv zero-copy."

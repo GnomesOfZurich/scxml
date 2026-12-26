@@ -1,6 +1,7 @@
 **
 !package.json
 !README.md
+!CHANGELOG.md
 !LICENSE-*
 !language-configuration.json
 !syntaxes/**
@@ -8,3 +9,4 @@
 !images/file-*.svg
 !out/extension.js
 !out/THIRD-PARTY-NOTICES.txt
+!server/**

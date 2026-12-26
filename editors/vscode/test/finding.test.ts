@@ -19,7 +19,12 @@ function program(folder: string, mode = 0o755): string {
 }
 
 function onPath(...folders: string[]): Place {
-  return { searchPath: folders.join(path.delimiter), platform: process.platform };
+  return { extension: undefined, searchPath: folders.join(path.delimiter), platform: process.platform };
+}
+
+/** The place of an extension installed in `folder`, with `folders` on the PATH. */
+function installed(folder: string, ...folders: string[]): Place {
+  return { ...onPath(...folders), extension: path.join(root, folder) };
 }
 
 function problem(found: ReturnType<typeof findServer>): string {
@@ -27,24 +32,47 @@ function problem(found: ReturnType<typeof findServer>): string {
   return found.problem;
 }
 
-test("the setting names the server, before the PATH", () => {
+test("the setting names the server, before the bundled one and the PATH", () => {
   const set = program("set");
+  program("ext/server");
   program("path");
-  assert.deepEqual(findServer(set, onPath(path.join(root, "path"))), { command: set });
+  const found = findServer(set, installed("ext", path.join(root, "path")));
+  assert.deepEqual(found, { command: set, source: "the setting scxml.server.path" });
 });
 
-test("without a setting the first server on the PATH is taken", () => {
+test("without a setting the server bundled with the extension is taken, before the PATH", () => {
+  const bundled = program("ext/server");
+  program("path");
+  const found = findServer("", installed("ext", path.join(root, "path")));
+  assert.deepEqual(found, { command: bundled, source: "the extension's own folder" });
+});
+
+test("without a setting or a bundled server the first server on the PATH is taken", () => {
   const first = program("first");
   program("second");
-  const place = onPath(path.join(root, "none"), path.join(root, "first"), path.join(root, "second"));
-  assert.deepEqual(findServer("", place), { command: first });
+  const place = installed("plain-ext", path.join(root, "none"), path.join(root, "first"), path.join(root, "second"));
+  assert.deepEqual(findServer("", place), { command: first, source: "the PATH" });
+});
+
+test("the bundled server is looked for under server/ in the extension's folder only", () => {
+  const seen: string[] = [];
+  const place: Place = { extension: "/ext", searchPath: "/usr/bin", platform: "linux" };
+  findServer("", place, (file) => (seen.push(file), false));
+  assert.deepEqual(seen, ["/ext/server/scxml-lsp", "/usr/bin/scxml-lsp"]);
+  const windows: Place = { extension: "C:\\ext", searchPath: "D:\\bin", platform: "win32" };
+  assert.deepEqual(findServer("", windows, (file) => file.startsWith("C:")), {
+    command: "C:\\ext\\server\\scxml-lsp.exe",
+    source: "the extension's own folder",
+  });
 });
 
 test("a missing server gives a message that says how to install it", () => {
-  const text = problem(findServer("", onPath(path.join(root, "none"))));
+  const text = problem(findServer("", installed("plain-ext", path.join(root, "none"))));
+  assert.match(text, /package for your platform/);
   assert.match(text, /cargo install --locked --git \S+ scxml-lsp/);
   assert.match(text, /scxml\.server\.path/);
-  assert.match(problem(findServer("", { searchPath: undefined, platform: process.platform })), /cargo install/);
+  const bare: Place = { extension: undefined, searchPath: undefined, platform: process.platform };
+  assert.match(problem(findServer("", bare)), /cargo install/);
 });
 
 test("a setting that names no program is reported, and the PATH is not tried", () => {
@@ -60,7 +88,7 @@ test("a relative setting is refused, since it would name a file of the workspace
 
 test("a relative or empty PATH entry is passed over, since it would name the workspace", () => {
   const seen: string[] = [];
-  const place: Place = { searchPath: ".::bin:/usr/bin", platform: "linux" };
+  const place: Place = { extension: undefined, searchPath: ".::bin:/usr/bin", platform: "linux" };
   problem(findServer("", place, (file) => (seen.push(file), false)));
   assert.deepEqual(seen, ["/usr/bin/scxml-lsp"]);
 });
@@ -68,13 +96,14 @@ test("a relative or empty PATH entry is passed over, since it would name the wor
 test.skipIf(process.platform === "win32")("a file that cannot be run is passed over", () => {
   program("plain", 0o644);
   const runs = program("runs");
-  assert.deepEqual(findServer("", onPath(path.join(root, "plain"), path.join(root, "runs"))), { command: runs });
+  const found = findServer("", onPath(path.join(root, "plain"), path.join(root, "runs")));
+  assert.deepEqual(found, { command: runs, source: "the PATH" });
 });
 
 test("on Windows the server is scxml-lsp.exe, and a quoted PATH entry is read", () => {
-  const place: Place = { searchPath: 'tools;"C:\\my tools";D:\\bin', platform: "win32" };
+  const place: Place = { extension: undefined, searchPath: 'tools;"C:\\my tools";D:\\bin', platform: "win32" };
   const found = findServer("", place, (file) => file.startsWith("C:"));
-  assert.deepEqual(found, { command: "C:\\my tools\\scxml-lsp.exe" });
+  assert.deepEqual(found, { command: "C:\\my tools\\scxml-lsp.exe", source: "the PATH" });
 });
 
 test("a value of the workspace is never taken, trusted or not", () => {
